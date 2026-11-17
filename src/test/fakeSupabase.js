@@ -1,0 +1,96 @@
+// Um Supabase de mentira, em memória, para os testes.
+// Os métodos de auth usam `this` de propósito, como o SDK real: se alguém
+// voltar a chamar um método "solto", os testes quebram como o app quebrou.
+
+let seq = 0;
+const uid = () => `id-${++seq}`;
+
+class FakeAuth {
+  constructor(db) {
+    this.db = db;
+    this.session = null;
+    this.listeners = [];
+    this.storage = { ok: true };
+    this.calls = [];
+  }
+  _emit(evento) { this.listeners.forEach((fn) => fn(evento, this.session)); }
+  async getSession() { return { data: { session: this.session }, error: null }; }
+  onAuthStateChange(fn) {
+    this.listeners.push(fn);
+    return { data: { subscription: { unsubscribe: () => { this.listeners = this.listeners.filter((f) => f !== fn); } } } };
+  }
+  async signUp({ email, password }) {
+    const ok = this.storage.ok; // lança TypeError se `this` estiver solto, como o SDK
+    this.calls.push(["signUp", email, ok]);
+    if (this.db.users[email]) return { data: {}, error: { message: "User already registered" } };
+    const user = { id: uid(), email };
+    this.db.users[email] = { user, password };
+    this.db.tables.profiles.push({ id: user.id, nome: "", whatsapp: "", plano: "trial", trial_ends_at: new Date(Date.now() + 15 * 86400000).toISOString() });
+    this.session = { user, access_token: "t" };
+    this._emit("SIGNED_IN");
+    return { data: { user, session: this.session }, error: null };
+  }
+  async signInWithPassword({ email, password }) {
+    const ok = this.storage.ok;
+    this.calls.push(["signIn", email, ok]);
+    const u = this.db.users[email];
+    if (!u || u.password !== password) return { data: {}, error: { message: "Invalid login credentials" } };
+    this.session = { user: u.user, access_token: "t" };
+    this._emit("SIGNED_IN");
+    return { data: { session: this.session }, error: null };
+  }
+  async signOut() { this.session = null; this._emit("SIGNED_OUT"); return { error: null }; }
+  async resetPasswordForEmail() { return { data: {}, error: null }; }
+  async updateUser() { return { data: {}, error: null }; }
+}
+
+class Query {
+  constructor(db, table) {
+    this.db = db; this.table = table;
+    this.op = "select"; this.filters = []; this.payload = null;
+    this.mode = "many"; this.returning = false;
+  }
+  select() { if (this.op !== "select") this.returning = true; return this; }
+  order() { return this; }
+  not() { return this; }
+  eq(col, val) { this.filters.push((r) => r[col] === val); return this; }
+  maybeSingle() { this.mode = "maybe"; return this; }
+  single() { this.mode = "one"; return this; }
+  insert(p) { this.op = "insert"; this.payload = p; return this; }
+  update(p) { this.op = "update"; this.payload = p; return this; }
+  delete() { this.op = "delete"; return this; }
+  then(resolve, reject) { return Promise.resolve().then(() => this._run()).then(resolve, reject); }
+
+  _mine(r) {
+    const s = this.db.auth.session;
+    return this.table === "profiles" ? r.id === s?.user.id : r.user_id === s?.user.id;
+  }
+  _run() {
+    const rows = this.db.tables[this.table];
+    const match = (r) => this._mine(r) && this.filters.every((f) => f(r));
+    if (this.op === "select") {
+      const out = rows.filter(match);
+      return { data: this.mode === "many" ? out : out[0] || null, error: null };
+    }
+    if (this.op === "insert") {
+      const userId = this.db.auth.session.user.id;
+      const list = (Array.isArray(this.payload) ? this.payload : [this.payload])
+        .map((p) => ({ id: uid(), user_id: userId, created_at: new Date().toISOString(), ...p }));
+      rows.push(...list);
+      if (this.mode === "one") return { data: list[0], error: null };
+      return { data: this.returning ? list : null, error: null };
+    }
+    if (this.op === "update") {
+      rows.filter(match).forEach((r) => Object.assign(r, this.payload));
+      return { data: null, error: null };
+    }
+    this.db.tables[this.table] = rows.filter((r) => !match(r));
+    return { data: null, error: null };
+  }
+}
+
+export function criarFakeSupabase() {
+  const db = { users: {}, tables: { profiles: [], clients: [], freelances: [] } };
+  db.auth = new FakeAuth(db);
+  return { db, auth: db.auth, from: (table) => new Query(db, table) };
+}

@@ -1,0 +1,143 @@
+// Todas as chamadas ao Supabase passam por aqui.
+// Regra: sempre chamar os métodos a partir do objeto (sb.auth.signUp(...)),
+// nunca guardar o método numa variável solta — foi isso que quebrou o login
+// na v4 ("Cannot read properties of undefined (reading 'storage')").
+
+const ERROS_AUTH = [
+  [/invalid login credentials/i, "Email ou senha incorretos."],
+  [/email not confirmed/i, "Confirme seu email pelo link que enviamos antes de entrar."],
+  [/user already registered/i, "Já existe uma conta com esse email. Use \"Entrar\"."],
+  [/password should be at least/i, "A senha precisa ter pelo menos 6 caracteres."],
+  [/unable to validate email|invalid email/i, "Esse email não parece válido."],
+  [/rate limit|too many/i, "Muitas tentativas seguidas. Espere um minuto e tente de novo."],
+  [/failed to fetch|network/i, "Sem conexão com o servidor. Verifique a internet."],
+];
+
+export function traduzErro(err) {
+  const msg = err?.message || String(err || "");
+  for (const [re, pt] of ERROS_AUTH) if (re.test(msg)) return pt;
+  return msg || "Algo deu errado. Tente de novo.";
+}
+
+function check({ data, error }) {
+  if (error) throw error;
+  return data;
+}
+
+// ── Autenticação ─────────────────────────────────────────────────────────────
+export async function entrar(sb, email, password) {
+  return check(await sb.auth.signInWithPassword({ email, password }));
+}
+
+export async function cadastrar(sb, email, password) {
+  return check(await sb.auth.signUp({ email, password }));
+}
+
+export async function sair(sb) {
+  return check(await sb.auth.signOut());
+}
+
+export async function enviarRedefinicao(sb, email) {
+  return check(await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin }));
+}
+
+// ── Dados ────────────────────────────────────────────────────────────────────
+export async function carregarTudo(sb, userId) {
+  const [perfil, clientes, freelas] = await Promise.all([
+    sb.from("profiles").select("*").eq("id", userId).maybeSingle(),
+    sb.from("clients").select("*").order("nome"),
+    sb.from("freelances").select("*").order("created_at", { ascending: false }),
+  ]);
+  return {
+    perfil: check(perfil),
+    clientes: check(clientes) || [],
+    freelas: (check(freelas) || []).map(normalizaFreela),
+  };
+}
+
+export function normalizaFreela(f) {
+  return {
+    id: f.id,
+    client_id: f.client_id || "",
+    projeto: f.projeto || "",
+    inicio: f.inicio || "",
+    prazo: f.prazo || "",
+    prazo_ajuste: f.prazo_ajuste || "",
+    valor: Number(f.valor) || 0,
+    status: f.status || "Em processo",
+    pago: !!f.pago,
+    nf: f.nf || "",
+    obs: f.obs || "",
+  };
+}
+
+function paraBanco(f) {
+  return {
+    client_id: f.client_id || null,
+    projeto: f.projeto.trim(),
+    inicio: f.inicio || null,
+    prazo: f.prazo || null,
+    prazo_ajuste: f.prazo_ajuste || null,
+    valor: Number(f.valor) || 0,
+    status: f.status,
+    pago: !!f.pago,
+    nf: f.nf || "",
+    obs: f.obs || "",
+  };
+}
+
+export async function salvarPerfil(sb, userId, { nome, whatsapp }) {
+  return check(await sb.from("profiles").update({ nome: nome.trim(), whatsapp: whatsapp.trim() }).eq("id", userId));
+}
+
+export async function salvarFreela(sb, f) {
+  const row = paraBanco(f);
+  if (f.id) return check(await sb.from("freelances").update(row).eq("id", f.id));
+  return check(await sb.from("freelances").insert(row));
+}
+
+export async function excluirFreela(sb, id) {
+  return check(await sb.from("freelances").delete().eq("id", id));
+}
+
+export async function marcarPago(sb, id, pago) {
+  return check(await sb.from("freelances").update({ pago }).eq("id", id));
+}
+
+export async function salvarCliente(sb, c) {
+  const row = { nome: c.nome.trim(), cor: c.cor };
+  if (c.id) return check(await sb.from("clients").update(row).eq("id", c.id));
+  return check(await sb.from("clients").insert(row).select().single());
+}
+
+export async function excluirCliente(sb, id) {
+  return check(await sb.from("clients").delete().eq("id", id));
+}
+
+export async function definirNovaSenha(sb, password) {
+  return check(await sb.auth.updateUser({ password }));
+}
+
+// Importa projetos lidos de uma planilha. Cria os clientes que ainda não existem
+// (comparando o nome sem diferenciar maiúsculas) e grava tudo em lote.
+export async function importarFreelas(sb, itens, clientesExistentes, cores) {
+  const porNome = new Map(clientesExistentes.map((c) => [c.nome.trim().toLowerCase(), c]));
+  const faltando = [...new Set(itens.map((i) => i.cliente.trim()).filter(Boolean))]
+    .filter((n) => !porNome.has(n.toLowerCase()));
+  if (faltando.length) {
+    const novos = check(await sb.from("clients")
+      .insert(faltando.map((nome, i) => ({ nome, cor: cores[(clientesExistentes.length + i) % cores.length] })))
+      .select());
+    novos.forEach((c) => porNome.set(c.nome.trim().toLowerCase(), c));
+  }
+  const rows = itens.map((i) => paraBanco({ ...i, client_id: porNome.get(i.cliente.trim().toLowerCase())?.id || "" }));
+  if (rows.length) check(await sb.from("freelances").insert(rows));
+  return { projetos: rows.length, clientesNovos: faltando.length };
+}
+
+// Apaga clientes e projetos do usuário. A remoção do login em si
+// fica para uma função de servidor (fase 3), pois exige chave de admin.
+export async function apagarMeusDados(sb) {
+  check(await sb.from("freelances").delete().not("id", "is", null));
+  check(await sb.from("clients").delete().not("id", "is", null));
+}
