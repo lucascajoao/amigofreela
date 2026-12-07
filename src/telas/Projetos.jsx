@@ -1,0 +1,122 @@
+import { useState } from "react";
+import { STATUSES, brlCurto, compararPorPrazo, isAtrasado, isConcluido, soma } from "../lib/prazos.js";
+import { ir } from "../lib/rota.js";
+import { CartaoProjeto, Chip, Icone, STATUS_COR, STATUS_CURTO } from "../components/ui.jsx";
+
+const CHAVE_VISTA = "amigofreela-vista";
+
+export default function Projetos({ freelas, clientes, clientesPorId, filtroInicial, onPago }) {
+  const [busca, setBusca] = useState("");
+  const [filtro, setFiltro] = useState(filtroInicial || "andamento");
+  const [cliente, setCliente] = useState("");
+  const [ordem, setOrdem] = useState("prazo");
+  const [vista, setVista] = useState(() => { try { return localStorage.getItem(CHAVE_VISTA) || "lista"; } catch { return "lista"; } });
+  const [verConcluidos, setVerConcluidos] = useState(false);
+  const abrir = (f) => ir(`/projeto/${f.id}`);
+
+  function mudarVista(v) { setVista(v); try { localStorage.setItem(CHAVE_VISTA, v); } catch { /* ok */ } }
+
+  const filtros = [
+    ["andamento", "Em andamento", (f) => !isConcluido(f)],
+    ["atrasados", "Atrasados", (f) => isAtrasado(f)],
+    ...STATUSES.map((s) => [s, STATUS_CURTO[s], (f) => f.status === s]),
+    ["receber", "A receber", (f) => !f.pago],
+    ["nf", "NF a emitir", (f) => f.nf === "A emitir"],
+    ["todos", "Todos", () => true],
+  ];
+  const regra = (filtros.find((x) => x[0] === filtro) || filtros[0])[2];
+
+  const q = busca.trim().toLowerCase();
+  const base = freelas
+    .filter((f) => !cliente || f.client_id === cliente)
+    .filter((f) => !q || f.projeto.toLowerCase().includes(q) || (clientesPorId[f.client_id]?.nome || "").toLowerCase().includes(q))
+    .sort((a, b) => {
+      if (ordem === "valor") return b.valor - a.valor;
+      if (ordem === "recentes") return (b.inicio || "").localeCompare(a.inicio || "");
+      return compararPorPrazo(a, b);
+    });
+  const visiveis = base.filter(regra);
+  const conta = (r) => base.filter(r).length;
+
+  // No filtro "Em andamento", os concluídos ficam guardados embaixo.
+  const concluidos = filtro === "andamento" ? base.filter(isConcluido) : [];
+
+  return (
+    <>
+      <header className="cabeca">
+        <p className="olho">{freelas.length} {freelas.length === 1 ? "projeto" : "projetos"} no total</p>
+        <h1 className="titulo">Projetos</h1>
+      </header>
+
+      <div className="ferramentas">
+        <div className="linha-ferr">
+          <label className="busca">
+            <span className="sr">Buscar</span>
+            <Icone nome="busca" />
+            <input className="entrada" type="search" placeholder="Buscar projeto ou cliente" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          </label>
+          <div className="alternar" role="group" aria-label="Forma de ver">
+            <button type="button" aria-pressed={vista === "lista"} aria-label="Ver em lista" onClick={() => mudarVista("lista")}><Icone nome="lista" /></button>
+            <button type="button" aria-pressed={vista === "quadro"} aria-label="Ver em quadro" onClick={() => mudarVista("quadro")}><Icone nome="quadro" /></button>
+          </div>
+        </div>
+        {vista === "lista" && (
+          <div className="chips rolar" role="group" aria-label="Filtrar">
+            {filtros.map(([k, rotulo, r]) => (
+              <Chip key={k} ativo={filtro === k} cor={STATUS_COR[k]} onClick={() => setFiltro(k)}>{rotulo} <b>{conta(r)}</b></Chip>
+            ))}
+          </div>
+        )}
+        <div className="linha-ferr">
+          <select className="seletor" value={cliente} onChange={(e) => setCliente(e.target.value)} aria-label="Cliente">
+            <option value="">Todos os clientes</option>
+            {clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+          </select>
+          <select className="seletor" value={ordem} onChange={(e) => setOrdem(e.target.value)} aria-label="Ordem">
+            <option value="prazo">Por prazo</option>
+            <option value="valor">Por valor</option>
+            <option value="recentes">Mais recentes</option>
+          </select>
+        </div>
+      </div>
+
+      {vista === "quadro" ? (
+        <div className="quadro">
+          {STATUSES.map((s) => {
+            const itens = base.filter((f) => f.status === s && !(s === "Finalizado" && f.pago && !verConcluidos));
+            const pagosEscondidos = s === "Finalizado" ? base.filter((f) => f.status === s && f.pago).length : 0;
+            return (
+              <section key={s} className="coluna" style={{ "--cor": STATUS_COR[s] }} aria-label={s}>
+                <h3>{STATUS_CURTO[s]} <small>{itens.length}</small></h3>
+                <p className="total">{brlCurto(soma(itens))}{s === "Validação" ? " · prazo suspenso" : ""}</p>
+                {itens.length === 0 && <p className="vazia">Nada aqui.</p>}
+                {itens.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} semSelo onPago={s === "Finalizado" ? onPago : undefined} />)}
+                {pagosEscondidos > 0 && (
+                  <button type="button" className="ligacao" onClick={() => setVerConcluidos(!verConcluidos)}>
+                    {verConcluidos ? "Esconder os pagos" : `Mostrar ${pagosEscondidos} já pagos`}
+                  </button>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      ) : (
+        <>
+          {visiveis.length === 0
+            ? <p className="vazio">{freelas.length ? "Nenhum projeto com esse filtro." : "Você ainda não cadastrou projetos."}</p>
+            : <div className="lista-projetos" style={{ borderTop: "2px solid var(--linha-forte)" }}>
+                {visiveis.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} onPago={f.status === "Finalizado" ? onPago : undefined} />)}
+              </div>}
+          {concluidos.length > 0 && (
+            <section className="secao">
+              <button type="button" className="botao fantasma cheio" onClick={() => setVerConcluidos(!verConcluidos)}>
+                {verConcluidos ? "Esconder" : "Mostrar"} {concluidos.length} {concluidos.length === 1 ? "concluído e pago" : "concluídos e pagos"}
+              </button>
+              {verConcluidos && <div className="lista-projetos">{concluidos.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} esmaecido />)}</div>}
+            </section>
+          )}
+        </>
+      )}
+    </>
+  );
+}

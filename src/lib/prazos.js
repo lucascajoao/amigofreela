@@ -90,3 +90,115 @@ export function diasDeTeste(trialEndsAt, agora = new Date()) {
   const fim = new Date(trialEndsAt);
   return Math.max(0, Math.ceil((fim - agora) / 86400000));
 }
+
+// ── v6: textos e resumos usados pelas telas ─────────────────────────────────
+
+export function isoDe(d) {
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+}
+
+export function hojeISO(agora = new Date()) {
+  return isoDe(agora);
+}
+
+const MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const DIAS_SEMANA = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+
+export function fmtCurto(iso) {
+  const d = parseISODate(iso);
+  return d ? `${d.getDate()} ${MESES_CURTOS[d.getMonth()]}` : "—";
+}
+
+export function mesCurto(ym) {
+  if (!ym) return "";
+  const [, m] = ym.split("-").map(Number);
+  return MESES_CURTOS[m - 1];
+}
+
+export function dataLonga(agora = new Date()) {
+  return `${DIAS_SEMANA[agora.getDay()]}, ${agora.getDate()} de ${MESES[agora.getMonth()]}`;
+}
+
+export function diasDesde(iso, agora = new Date()) {
+  const d = parseISODate(iso);
+  if (!d) return null;
+  return Math.round((hojeLocal(agora) - d) / 86400000);
+}
+
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+// Uma frase curta sobre onde o projeto está, e o "tom" para colorir.
+export function situacao(f, agora = new Date()) {
+  if (f.status === "Finalizado") {
+    return f.pago ? { texto: "Concluído e pago", tom: "feito" } : { texto: "Entregue · falta receber", tom: "cobrar" };
+  }
+  if (f.status === "Validação") {
+    const n = diasDesde(f.status_desde, agora);
+    return { texto: n > 0 ? `Com o cliente há ${plural(n, "dia", "dias")}` : "Com o cliente", tom: "suspenso" };
+  }
+  const d = diasRestantes(f, agora);
+  const pre = f.status === "Ajustes" ? "Ajustes: " : "";
+  if (d === null) return { texto: `${pre}sem prazo`, tom: "neutro" };
+  if (d < 0) return { texto: `${pre}${plural(-d, "dia", "dias")} de atraso`, tom: "atraso" };
+  if (d === 0) return { texto: `${pre}entrega hoje`, tom: "atraso" };
+  if (d === 1) return { texto: `${pre}entrega amanhã`, tom: "perto" };
+  if (d <= 5) return { texto: `${pre}faltam ${d} dias`, tom: "perto" };
+  return { texto: `${pre}entrega ${fmtCurto(prazoEfetivo(f))}`, tom: "ok" };
+}
+
+export const soma = (lista) => lista.reduce((a, f) => a + (Number(f.valor) || 0), 0);
+
+// O que cada status pede como próximo passo (usado na tela do projeto).
+export function proximosPassos(f) {
+  switch (f.status) {
+    case "Em processo": return [["Validação", "Enviei para o cliente validar"], ["Finalizado", "Entreguei a versão final"]];
+    case "Validação": return [["Finalizado", "Cliente aprovou"], ["Ajustes", "Voltou com ajustes"]];
+    case "Ajustes": return [["Validação", "Reenviei para validação"], ["Finalizado", "Entreguei a versão final"]];
+    default: return [["Em processo", "Reabrir projeto"]];
+  }
+}
+
+// Totais por mês (AAAA-MM) do prazo, para o gráfico do financeiro.
+export function porMes(freelas, quantos = 6, agora = new Date()) {
+  const meses = [];
+  for (let i = quantos - 1; i >= 0; i--) {
+    const d = new Date(agora.getFullYear(), agora.getMonth() - i, 1);
+    meses.push(isoDe(d).slice(0, 7));
+  }
+  return meses.map((m) => {
+    const doMes = freelas.filter((f) => mesKey(f.prazo) === m);
+    const recebido = soma(doMes.filter((f) => f.pago));
+    return { mes: m, total: soma(doMes), recebido, aReceber: soma(doMes) - recebido, itens: doMes };
+  });
+}
+
+// "1.200,50" → 1200.5 ; "990" → 990 ; "128.5" → 128.5
+export function lerValor(v) {
+  const s = String(v ?? "").replace(/[R$\s]/g, "");
+  if (!s) return 0;
+  const n = s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s;
+  return Number(n) || 0;
+}
+
+export function valorParaTexto(v) {
+  const n = Number(v);
+  if (!v && v !== 0) return "";
+  if (!n) return "";
+  return n.toLocaleString("pt-BR", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+}
+
+// R$ sem centavos quando redondo: bom para números grandes.
+export function brlCurto(v) {
+  const n = Number(v || 0);
+  return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+}
+
+// Ordem "por prazo": primeiro o que está correndo (mais urgente antes),
+// depois o que está com o cliente, depois sem prazo, e por fim os finalizados.
+export function compararPorPrazo(a, b, agora = new Date()) {
+  const grupo = (f) => (f.status === "Finalizado" ? 3 : f.status === "Validação" ? 1 : diasRestantes(f, agora) === null ? 2 : 0);
+  const ga = grupo(a), gb = grupo(b);
+  if (ga !== gb) return ga - gb;
+  if (ga === 3) return (prazoEfetivo(b) || "").localeCompare(prazoEfetivo(a) || "");
+  return (prazoEfetivo(a) || "9").localeCompare(prazoEfetivo(b) || "9");
+}

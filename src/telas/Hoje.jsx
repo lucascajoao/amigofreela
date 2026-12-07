@@ -1,0 +1,96 @@
+import { brlCurto, dataLonga, diasRestantes, isAtrasado, primeiroNome, saudacao, soma } from "../lib/prazos.js";
+import { ir } from "../lib/rota.js";
+import { CartaoProjeto, Icone } from "../components/ui.jsx";
+
+const n = (q, um, varios) => `${q} ${q === 1 ? um : varios}`;
+
+export default function Hoje({ perfil, freelas, clientesPorId, onPago, onImportar }) {
+  const nome = primeiroNome(perfil.nome);
+  const abrir = (f) => ir(`/projeto/${f.id}`);
+
+  const atrasados = freelas.filter((f) => isAtrasado(f));
+  const semana = freelas
+    .filter((f) => { const d = diasRestantes(f); return d !== null && d >= 0 && d <= 7; })
+    .sort((a, b) => diasRestantes(a) - diasRestantes(b));
+  const comCliente = freelas.filter((f) => f.status === "Validação");
+  const cobrar = freelas.filter((f) => f.status === "Finalizado" && !f.pago);
+  const nf = freelas.filter((f) => f.nf === "A emitir");
+  const aReceber = soma(freelas.filter((f) => !f.pago));
+  const agora = [...atrasados, ...semana];
+
+  // Resumo em uma frase, como um amigo contaria.
+  const partes = [];
+  if (atrasados.length) partes.push(<strong key="a" className="tom-atraso">{n(atrasados.length, "entrega atrasada", "entregas atrasadas")}</strong>);
+  if (semana.length) partes.push(<strong key="s">{n(semana.length, "entrega", "entregas")} nesta semana</strong>);
+  if (cobrar.length) partes.push(<strong key="c">{n(cobrar.length, "projeto entregue", "projetos entregues")} para cobrar</strong>);
+  const frase = partes.length
+    ? <>Você tem {partes.reduce((acc, p, i) => [...acc, i === 0 ? "" : i === partes.length - 1 ? " e " : ", ", p], [])}.</>
+    : <>Nenhum prazo apertando. Bom momento para respirar ou pegar um freela novo.</>;
+
+  return (
+    <>
+      <header className="cabeca">
+        <p className="olho">{dataLonga()}</p>
+        <h1 className="titulo">{saudacao().texto},<br /><em>{nome}</em></h1>
+        {freelas.length > 0 && <p className="lead">{frase}</p>}
+      </header>
+
+      {freelas.length === 0 ? (
+        <section className="boas-vindas">
+          <h2>Vamos começar?</h2>
+          <ol>
+            <li>Cadastre um freela que você está fazendo agora, com o prazo e o valor.</li>
+            <li>Quando mandar para o cliente revisar, avise o app: o prazo fica suspenso enquanto ele não responde.</li>
+            <li>Quando o dinheiro cair, toque em “Recebi”. O app soma tudo para você.</li>
+          </ol>
+          <div className="botoes">
+            <button type="button" className="botao" onClick={() => ir("/novo")}><Icone nome="mais" /> Cadastrar o primeiro freela</button>
+            <button type="button" className="botao linha" onClick={onImportar}><Icone nome="subir" /> Importar planilha</button>
+          </div>
+        </section>
+      ) : (
+        <>
+          <div className="placar">
+            <button type="button" onClick={() => ir("/dinheiro")}><strong className="tom-cobrar">{brlCurto(aReceber)}</strong><span>A receber</span></button>
+            <button type="button" onClick={() => ir("/projetos?f=atrasados")}><strong className={atrasados.length ? "tom-atraso" : ""}>{atrasados.length}</strong><span>Atrasados</span></button>
+            <button type="button" onClick={() => ir("/projetos?f=Validação")}><strong className="tom-suspenso">{comCliente.length}</strong><span>Com o cliente</span></button>
+          </div>
+
+          <div className="duas-colunas">
+            <div>
+              <section className="secao">
+                <div className="secao-cabeca"><h2>Para entregar</h2><small>próximos 7 dias</small></div>
+                {agora.length === 0
+                  ? <p className="vazio">Nada vencendo nos próximos dias.</p>
+                  : <div className="lista-projetos">{agora.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} />)}</div>}
+              </section>
+
+              {comCliente.length > 0 && (
+                <section className="secao">
+                  <div className="secao-cabeca"><h2>Com o cliente</h2><small>prazo suspenso</small></div>
+                  <div className="lista-projetos">{comCliente.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} semSelo />)}</div>
+                </section>
+              )}
+            </div>
+
+            <div>
+              <section className="secao">
+                <div className="secao-cabeca"><h2>Para cobrar</h2><small>{brlCurto(soma(cobrar))}</small></div>
+                {cobrar.length === 0
+                  ? <p className="vazio">Tudo que você entregou já foi pago.</p>
+                  : <div className="lista-projetos">{cobrar.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} onPago={onPago} semSelo />)}</div>}
+              </section>
+
+              {nf.length > 0 && (
+                <section className="secao">
+                  <div className="secao-cabeca"><h2>Nota fiscal</h2><small>{n(nf.length, "a emitir", "a emitir")}</small></div>
+                  <div className="lista-projetos">{nf.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} />)}</div>
+                </section>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </>
+  );
+}

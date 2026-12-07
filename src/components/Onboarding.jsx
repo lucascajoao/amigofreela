@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { C, CORES_CLIENTE, S } from "../styles.js";
-import { Chip, Field } from "./ui.jsx";
+import { CORES_CLIENTE } from "../telas/Clientes.jsx";
+import { Icone } from "./ui.jsx";
 
-// Primeira entrada: nome, WhatsApp e os primeiros clientes.
+// Primeira entrada, em três passos curtos: nome, WhatsApp e primeiros clientes.
 export default function Onboarding({ onConcluir }) {
+  const [passo, setPasso] = useState(0);
   const [nome, setNome] = useState("");
   const [wpp, setWpp] = useState("");
   const [novoCliente, setNovoCliente] = useState("");
@@ -13,58 +14,79 @@ export default function Onboarding({ onConcluir }) {
 
   function addCliente() {
     const n = novoCliente.trim();
-    if (!n || clientes.some((c) => c.toLowerCase() === n.toLowerCase())) return setNovoCliente("");
-    setClientes([...clientes, n]);
+    if (n && !clientes.some((c) => c.toLowerCase() === n.toLowerCase())) setClientes([...clientes, n]);
     setNovoCliente("");
   }
 
-  async function concluir(e) {
+  async function avancar(e) {
     e.preventDefault();
-    if (!nome.trim()) return setErro("Informe seu nome.");
-    setSalvando(true); setErro("");
+    setErro("");
+    if (passo === 0 && !nome.trim()) return setErro("Como podemos te chamar?");
+    if (passo < 2) return setPasso(passo + 1);
+    const lista = novoCliente.trim() && !clientes.includes(novoCliente.trim()) ? [...clientes, novoCliente.trim()] : clientes;
+    setSalvando(true);
     try {
-      await onConcluir({ nome, whatsapp: wpp, clientes: clientes.map((n, i) => ({ nome: n, cor: CORES_CLIENTE[i % CORES_CLIENTE.length] })) });
+      await onConcluir({ nome, whatsapp: wpp, clientes: lista.map((n, i) => ({ nome: n, cor: CORES_CLIENTE[i % CORES_CLIENTE.length] })) });
     } catch (err) {
       setErro(err.message || "Não foi possível salvar.");
       setSalvando(false);
     }
   }
 
+  const primeiro = nome.trim().split(/\s+/)[0];
+
   return (
-    <div style={{ ...S.root, justifyContent: "center", padding: 24 }}>
-      <form onSubmit={concluir} style={{ width: "100%", maxWidth: 380, margin: "0 auto" }}>
-        <div style={{ textAlign: "center", marginBottom: 24 }}>
-          <img src="/icon-192.png" alt="" style={{ width: 64, height: 64, borderRadius: 14, marginBottom: 12 }} />
-          <h1 style={{ fontFamily: "'Playfair Display',serif", fontSize: 25 }}>Bem-vindo!</h1>
-          <div style={{ fontSize: 14, color: C.sub, marginTop: 6 }}>Três informações e você começa.</div>
-        </div>
+    <form className="passos-tela" onSubmit={avancar}>
+      <div className="progresso" aria-label={`Passo ${passo + 1} de 3`}>{[0, 1, 2].map((i) => <i key={i} className={i <= passo ? "on" : ""} />)}</div>
 
-        <Field label="Seu nome *">
-          <input style={S.input} autoComplete="name" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Como quer ser chamado" />
-        </Field>
+      {passo === 0 && <>
+        <p className="olho">Bem-vindo ao AmigoFreela</p>
+        <h1>Como podemos te chamar?</h1>
+        <label className="campo"><span>Seu nome</span>
+          <input autoFocus autoComplete="name" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Como quer ser chamado" />
+        </label>
+      </>}
 
-        <Field label="WhatsApp" hint="Para avisos de prazo, quando esse recurso chegar.">
-          <input style={S.input} type="tel" autoComplete="tel" inputMode="tel" value={wpp} onChange={(e) => setWpp(e.target.value)} placeholder="(13) 99999-9999" />
-        </Field>
+      {passo === 1 && <>
+        <p className="olho">Prazer, {primeiro}.</p>
+        <h1>Qual é o seu WhatsApp?</h1>
+        <label className="campo"><span>WhatsApp (opcional)</span>
+          <input autoFocus type="tel" inputMode="tel" autoComplete="tel" value={wpp} onChange={(e) => setWpp(e.target.value)} placeholder="(13) 99999-9999" />
+          <small>Para avisos de prazo, quando esse recurso chegar. Nada de spam.</small>
+        </label>
+      </>}
 
-        <Field label="Seus clientes" hint="Editoras, agências, empresas para quem você trabalha. Dá para adicionar depois.">
-          <div style={{ display: "flex", gap: 8 }}>
-            <input style={S.input} value={novoCliente} onChange={(e) => setNovoCliente(e.target.value)}
+      {passo === 2 && <>
+        <p className="olho">Último passo</p>
+        <h1>Para quem você trabalha?</h1>
+        <div className="campo">
+          <span>Seus clientes</span>
+          <div style={{ display: "flex", gap: ".5rem" }}>
+            <input className="entrada" autoFocus value={novoCliente} onChange={(e) => setNovoCliente(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCliente(); } }} placeholder="Nome do cliente" />
-            <button type="button" style={{ ...S.addBtn, width: 46, height: 46, borderRadius: 10, flexShrink: 0 }} onClick={addCliente} aria-label="Adicionar cliente">＋</button>
+            <button type="button" className="botao" style={{ flex: "none", padding: "0 1rem" }} onClick={addCliente} aria-label="Adicionar cliente"><Icone nome="mais" /></button>
           </div>
-          {clientes.length > 0 && (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
-              {clientes.map((c, i) => (
-                <Chip key={c} active color={CORES_CLIENTE[i % CORES_CLIENTE.length]} onClick={() => setClientes(clientes.filter((x) => x !== c))}>{c} ✕</Chip>
-              ))}
-            </div>
-          )}
-        </Field>
+          <small>Editoras, agências, empresas. Dá para adicionar mais depois.</small>
+        </div>
+        {clientes.length > 0 && (
+          <ul className="lista-simples">
+            {clientes.map((c, i) => (
+              <li key={c} style={{ "--cor": CORES_CLIENTE[i % CORES_CLIENTE.length] }}>
+                {c}
+                <button type="button" className="icone-botao" aria-label={`Tirar ${c}`} onClick={() => setClientes(clientes.filter((x) => x !== c))}><Icone nome="x" /></button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </>}
 
-        {erro && <div role="alert" style={S.errorBox}>{erro}</div>}
-        <button type="submit" style={{ ...S.saveBtn, opacity: salvando ? 0.6 : 1 }} disabled={salvando}>{salvando ? "Salvando…" : "Começar →"}</button>
-      </form>
-    </div>
+      {erro && <div role="alert" className="aviso">{erro}</div>}
+      <div className="botoes">
+        <button type="submit" className="botao" disabled={salvando}>
+          {salvando ? "Salvando…" : passo < 2 ? <>Continuar <Icone nome="seta" /></> : <>Começar <Icone nome="seta" /></>}
+        </button>
+        {passo > 0 && <button type="button" className="botao fantasma" onClick={() => setPasso(passo - 1)}>Voltar</button>}
+      </div>
+    </form>
   );
 }

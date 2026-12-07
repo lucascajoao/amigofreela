@@ -2,25 +2,31 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase as clientePadrao } from "./lib/supabase.js";
 import * as api from "./lib/api.js";
 import { gerarCSV, lerCSV, linhasParaFreelas } from "./lib/csv.js";
-import { diasDeTeste, primeiroNome } from "./lib/prazos.js";
-import { C, CORES_CLIENTE, CSS, S } from "./styles.js";
-import { Splash, Toast } from "./components/ui.jsx";
+import { diasDeTeste } from "./lib/prazos.js";
+import { ir, useRota, voltar } from "./lib/rota.js";
+import { useTema } from "./lib/tema.js";
+import { Carregando, Icone, Marca, STATUS_CURTO, Toast, useConfirmar } from "./components/ui.jsx";
 import Auth from "./components/Auth.jsx";
 import Onboarding from "./components/Onboarding.jsx";
-import { Clientes, Financeiro, Inicio, Lista, Prazos } from "./components/views.jsx";
-import { ClienteModal, FormFreela, Perfil } from "./components/forms.jsx";
+import Hoje from "./telas/Hoje.jsx";
+import Projetos from "./telas/Projetos.jsx";
+import Projeto from "./telas/Projeto.jsx";
+import FormProjeto from "./telas/FormProjeto.jsx";
+import Dinheiro from "./telas/Dinheiro.jsx";
+import { CORES_CLIENTE, Cliente, Clientes, FolhaCliente } from "./telas/Clientes.jsx";
+import Perfil from "./telas/Perfil.jsx";
 
 const ABAS = [
-  ["inicio", "◈", "Início"],
-  ["prazos", "◷", "Prazos"],
-  ["financeiro", "R$", "Financeiro"],
-  ["clientes", "⬡", "Clientes"],
-  ["lista", "≡", "Lista"],
+  ["hoje", "Hoje", "hoje"],
+  ["projetos", "Projetos", "projetos"],
+  ["dinheiro", "Dinheiro", "dinheiro"],
+  ["clientes", "Clientes", "clientes"],
 ];
 
 export default function App({ sb = clientePadrao }) {
   const [sessao, setSessao] = useState(undefined); // undefined = ainda verificando
   const [recuperando, setRecuperando] = useState(false);
+  const [tema, setTema] = useTema();
 
   useEffect(() => {
     if (!sb) return;
@@ -33,20 +39,17 @@ export default function App({ sb = clientePadrao }) {
   }, [sb]);
 
   if (!sb) return <SemConfiguracao />;
-  if (sessao === undefined) return <><style>{CSS}</style><Splash /></>;
-  if (recuperando && sessao) return <><style>{CSS}</style><NovaSenha sb={sb} onPronto={() => setRecuperando(false)} /></>;
-  if (!sessao) return <><style>{CSS}</style><Auth sb={sb} /></>;
-  return <><style>{CSS}</style><Principal sb={sb} sessao={sessao} /></>;
+  if (sessao === undefined) return <Carregando />;
+  if (recuperando && sessao) return <NovaSenha sb={sb} onPronto={() => setRecuperando(false)} />;
+  if (!sessao) return <Auth sb={sb} />;
+  return <Principal sb={sb} sessao={sessao} tema={tema} onTema={setTema} />;
 }
 
 function SemConfiguracao() {
   return (
-    <div style={{ ...S.center, background: C.bg, color: C.text, fontFamily: "sans-serif", textAlign: "center" }}>
-      <style>{CSS}</style>
-      <h1 style={{ fontSize: 20 }}>Falta configurar o Supabase</h1>
-      <p style={{ color: C.sub2, maxWidth: 340, lineHeight: 1.5 }}>
-        Cadastre VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY nas variáveis de ambiente da Vercel e publique de novo.
-      </p>
+    <div className="carregando">
+      <h1 style={{ fontSize: "2.6rem" }}>Falta configurar o Supabase</h1>
+      <p style={{ maxWidth: "34ch" }}>Cadastre VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY nas variáveis de ambiente da Vercel e publique de novo.</p>
     </div>
   );
 }
@@ -62,33 +65,37 @@ function NovaSenha({ sb, onPronto }) {
     catch (err) { setErro(api.traduzErro(err)); }
   }
   return (
-    <div style={{ ...S.root, justifyContent: "center", padding: 24 }}>
-      <form onSubmit={salvar} style={{ maxWidth: 380, width: "100%", margin: "0 auto" }}>
-        <h1 style={{ fontFamily: "'Playfair Display',serif", fontSize: 22, marginBottom: 16 }}>Criar nova senha</h1>
-        <input style={{ ...S.input, marginBottom: 14 }} type="password" autoComplete="new-password" value={senha} onChange={(e) => setSenha(e.target.value)} placeholder="Mínimo de 6 caracteres" />
-        {erro && <div role="alert" style={S.errorBox}>{erro}</div>}
-        {ok && <div role="status" style={S.okBox}>Senha atualizada.</div>}
-        <button type="submit" style={S.saveBtn}>Salvar senha</button>
-      </form>
-    </div>
+    <form className="passos-tela" onSubmit={salvar} style={{ alignContent: "center" }}>
+      <h1>Criar nova senha</h1>
+      <label className="campo"><span>Nova senha</span>
+        <input type="password" autoComplete="new-password" value={senha} onChange={(e) => setSenha(e.target.value)} placeholder="Mínimo de 6 caracteres" />
+      </label>
+      {erro && <div role="alert" className="aviso">{erro}</div>}
+      {ok && <div role="status" className="aviso ok">Senha atualizada.</div>}
+      <button type="submit" className="botao cheio">Salvar senha</button>
+    </form>
   );
 }
 
-function Principal({ sb, sessao }) {
+function Principal({ sb, sessao, tema, onTema }) {
   const userId = sessao.user.id;
+  const rota = useRota();
   const [dados, setDados] = useState(null);
   const [erroCarga, setErroCarga] = useState("");
-  const [aba, setAba] = useState("inicio");
-  const [tela, setTela] = useState(null); // { tipo: "freela" | "perfil", payload }
-  const [filtroLista, setFiltroLista] = useState(null);
-  const [clienteModal, setClienteModal] = useState(null);
+  const [folhaCliente, setFolhaCliente] = useState(null);
   const resolverNovoCliente = useRef(null);
+  const arquivo = useRef(null);
   const [toast, setToast] = useState(null);
+  const [confirmar, janelaConfirmar] = useConfirmar();
 
   const avisar = useCallback((texto, erro = false) => {
-    setToast({ texto, erro });
-    setTimeout(() => setToast(null), erro ? 5000 : 2400);
+    setToast({ texto, erro, id: Date.now() });
   }, []);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), toast.erro ? 5000 : 2600);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   const carregar = useCallback(async () => {
     try {
@@ -119,14 +126,14 @@ function Principal({ sb, sessao }) {
 
   if (erroCarga) {
     return (
-      <div style={{ ...S.center, color: C.text }}>
-        <div style={S.errorBox}>Não foi possível carregar seus dados: {erroCarga}</div>
-        <button type="button" style={{ ...S.saveBtn, maxWidth: 300 }} onClick={carregar}>Tentar de novo</button>
-        <button type="button" style={S.linkBtn} onClick={() => api.sair(sb)}>Sair</button>
+      <div className="carregando">
+        <div className="aviso" style={{ textAlign: "left" }}>Não foi possível carregar seus dados: {erroCarga}</div>
+        <button type="button" className="botao" onClick={carregar}>Tentar de novo</button>
+        <button type="button" className="ligacao" onClick={() => api.sair(sb)}>Sair</button>
       </div>
     );
   }
-  if (!dados) return <Splash texto="Carregando seus projetos…" />;
+  if (!dados) return <Carregando texto="Carregando seus projetos…" />;
 
   const { perfil, clientes, freelas } = dados;
 
@@ -136,27 +143,53 @@ function Principal({ sb, sessao }) {
         await api.salvarPerfil(sb, userId, { nome, whatsapp });
         for (const c of novos) await api.salvarCliente(sb, c);
         await carregar();
+        ir("/hoje", { substituir: true });
       }} />
     );
   }
 
-  const nome = primeiroNome(perfil.nome);
-  const dias = diasDeTeste(perfil.trial_ends_at);
+  // ── Ações ────────────────────────────────────────────────────────────────
+  const onPago = (f) => executar(() => api.marcarPago(sb, f.id, !f.pago), f.pago ? "Pagamento desmarcado" : "Pagamento registrado");
+  const onStatus = (f, status, prazoAjuste) => executar(() => api.mudarStatus(sb, f.id, status, prazoAjuste), `Agora: ${STATUS_CURTO[status]}`);
+  const onNF = (f, nf) => executar(() => api.marcarNF(sb, f.id, nf), nf ? `Nota fiscal: ${nf.toLowerCase()}` : "Nota fiscal limpa");
 
-  function abrirFreela(f) { setTela({ tipo: "freela", payload: f || {} }); }
-  function voltar() { setTela(null); }
-  function irLista(filtro) { setFiltroLista(filtro); setAba("lista"); }
+  async function onExcluirProjeto(f) {
+    const sim = await confirmar({ titulo: "Excluir projeto?", texto: `“${f.projeto}” some da lista e dos totais. Não dá para desfazer.`, sim: "Excluir", perigo: true });
+    if (sim && (await executar(() => api.excluirFreela(sb, f.id), "Projeto excluído"))) ir("/projetos", { substituir: true });
+  }
 
   function novoCliente() {
-    return new Promise((resolve) => { resolverNovoCliente.current = resolve; setClienteModal({}); });
+    return new Promise((resolve) => { resolverNovoCliente.current = resolve; setFolhaCliente({}); });
   }
-  function fecharClienteModal(resultado = null) {
+  function fecharFolhaCliente(resultado = null) {
     resolverNovoCliente.current?.(resultado);
     resolverNovoCliente.current = null;
-    setClienteModal(null);
+    setFolhaCliente(null);
   }
 
-  async function exportar() {
+  async function salvarCliente(c) {
+    const r = await executar(() => api.salvarCliente(sb, c), c.id ? "Cliente atualizado" : "Cliente adicionado");
+    if (r) fecharFolhaCliente(c.id ? null : r);
+    return r;
+  }
+
+  async function excluirCliente(c) {
+    const sim = await confirmar({ titulo: `Excluir ${c.nome}?`, texto: "Os projetos dele continuam, mas ficam sem cliente.", sim: "Excluir cliente", perigo: true });
+    if (sim && (await executar(() => api.excluirCliente(sb, c.id), "Cliente excluído"))) {
+      fecharFolhaCliente();
+      ir("/clientes", { substituir: true });
+    }
+  }
+
+  async function salvarProjeto(f) {
+    const r = await executar(() => api.salvarFreela(sb, f), f.id ? "Projeto atualizado" : "Projeto adicionado");
+    if (!r) return false;
+    if (f.id) voltar(`/projeto/${f.id}`);
+    else ir(r?.id ? `/projeto/${r.id}` : "/projetos", { substituir: true });
+    return true;
+  }
+
+  function exportar() {
     const csv = gerarCSV(freelas, clientesPorId);
     const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -166,73 +199,105 @@ function Principal({ sb, sessao }) {
     avisar("Planilha exportada");
   }
 
-  async function importar(arquivo) {
+  async function importar(file) {
     let itens;
-    try { itens = linhasParaFreelas(lerCSV(await arquivo.text())); }
+    try { itens = linhasParaFreelas(lerCSV(await file.text())); }
     catch (err) { return avisar(err.message, true); }
     if (!itens.length) return avisar("Nenhum projeto encontrado na planilha.", true);
-    if (!window.confirm(`Importar ${itens.length} projeto${itens.length > 1 ? "s" : ""}?`)) return;
+    const sim = await confirmar({ titulo: `Importar ${itens.length} ${itens.length === 1 ? "projeto" : "projetos"}?`, texto: "Os clientes que ainda não existem são criados automaticamente.", sim: "Importar" });
+    if (!sim) return;
     const ok = await executar(() => api.importarFreelas(sb, itens, clientes, CORES_CLIENTE),
       (r) => `${r.projetos} projetos importados${r.clientesNovos ? `, ${r.clientesNovos} clientes novos` : ""}`);
-    if (ok) voltar();
+    if (ok) ir("/projetos");
   }
 
-  const titulo = tela?.tipo === "perfil" ? "Seu perfil" : tela?.tipo === "freela" ? (tela.payload.id ? "Editar projeto" : "Novo projeto") : ABAS.find((a) => a[0] === aba)[2];
+  async function apagarDados() {
+    const sim = await confirmar({ titulo: "Apagar tudo?", texto: "Todos os seus projetos e clientes serão apagados. Não dá para desfazer. Se quiser, exporte a planilha antes.", sim: "Apagar tudo", perigo: true });
+    if (sim && (await executar(() => api.apagarMeusDados(sb), "Dados apagados"))) ir("/hoje", { substituir: true });
+  }
+
+  // ── Qual tela mostrar ───────────────────────────────────────────────────
+  const [tela = "hoje", id, acao] = rota.partes;
+  const abaAtiva = { projeto: "projetos", novo: "projetos", cliente: "clientes", perfil: "" }[tela] ?? tela;
+  const subtela = ["projeto", "novo", "cliente", "perfil"].includes(tela);
+  const freela = id ? freelas.find((f) => f.id === id) : null;
+  const dias = diasDeTeste(perfil.trial_ends_at);
+  const iniciais = perfil.nome.trim().split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
+
+  let conteudo;
+  if (tela === "projetos") conteudo = <Projetos key={rota.params.f || "p"} freelas={freelas} clientes={clientes} clientesPorId={clientesPorId} filtroInicial={rota.params.f} onPago={onPago} />;
+  else if (tela === "projeto" && acao === "editar") conteudo = freela
+    ? <FormProjeto key={freela.id} inicial={freela} clientes={clientes} onNovoCliente={novoCliente} onSalvar={salvarProjeto} />
+    : <Projeto f={null} />;
+  else if (tela === "projeto") conteudo = <Projeto f={freela} cliente={clientesPorId[freela?.client_id]} onStatus={onStatus} onPago={onPago} onNF={onNF} onExcluir={onExcluirProjeto} />;
+  else if (tela === "novo") conteudo = <FormProjeto key="novo" clientes={clientes} clienteSugerido={rota.params.cliente} onNovoCliente={novoCliente} onSalvar={salvarProjeto} />;
+  else if (tela === "dinheiro") conteudo = <Dinheiro freelas={freelas} clientes={clientes} clientesPorId={clientesPorId} onPago={onPago} />;
+  else if (tela === "clientes") conteudo = <Clientes clientes={clientes} freelas={freelas} onNovo={() => setFolhaCliente({})} />;
+  else if (tela === "cliente") conteudo = <Cliente c={clientesPorId[id]} freelas={freelas} clientesPorId={clientesPorId} onEditar={(c) => setFolhaCliente(c)} onPago={onPago} />;
+  else if (tela === "perfil") conteudo = (
+    <Perfil perfil={perfil} email={sessao.user.email} tema={tema} onTema={onTema}
+      onSalvar={(p) => executar(() => api.salvarPerfil(sb, userId, p), "Perfil salvo")}
+      onExportar={exportar} onImportar={() => arquivo.current?.click()} onApagarDados={apagarDados} onSair={() => api.sair(sb)} />
+  );
+  else conteudo = <Hoje perfil={perfil} freelas={freelas} clientesPorId={clientesPorId} onPago={onPago} onImportar={() => arquivo.current?.click()} />;
+
+  const reserva = tela === "cliente" ? "/clientes" : tela === "perfil" ? "/hoje" : acao === "editar" ? `/projeto/${id}` : "/projetos";
 
   return (
-    <div style={S.root}>
-      <header style={S.header}>
-        {tela
-          ? <button type="button" style={S.iconBtn} onClick={voltar} aria-label="Voltar">←</button>
-          : <button type="button" style={S.avatar} onClick={() => setTela({ tipo: "perfil" })} aria-label="Abrir perfil">{perfil.nome.slice(0, 2).toUpperCase()}</button>}
-        <span style={S.headerTitle}>{titulo}</span>
-        {tela ? <span style={{ width: 36 }} /> : <button type="button" style={S.addBtn} onClick={() => abrirFreela()} aria-label="Novo projeto">＋</button>}
-      </header>
-      {!tela && perfil.plano === "trial" && dias !== null && (
-        <div style={S.trialBar}>Teste grátis · {dias} dia{dias !== 1 ? "s" : ""} restante{dias !== 1 ? "s" : ""}</div>
-      )}
-
-      <main style={S.main}>
-        {tela?.tipo === "perfil" && (
-          <Perfil perfil={perfil} email={sessao.user.email}
-            onSalvar={(p) => executar(() => api.salvarPerfil(sb, userId, p), "Perfil salvo")}
-            onExportar={exportar} onImportar={importar}
-            onApagarDados={async () => { if (await executar(() => api.apagarMeusDados(sb), "Dados apagados")) voltar(); }}
-            onSair={() => api.sair(sb)} />
-        )}
-        {tela?.tipo === "freela" && (
-          <FormFreela key={tela.payload.id || "novo"} inicial={tela.payload} clientes={clientes} onNovoCliente={novoCliente}
-            onSalvar={async (f) => { const ok = await executar(() => api.salvarFreela(sb, f), f.id ? "Projeto atualizado" : "Projeto adicionado"); if (ok) voltar(); return ok; }}
-            onExcluir={async (id) => { if (await executar(() => api.excluirFreela(sb, id), "Projeto excluído")) voltar(); }} />
-        )}
-        {!tela && aba === "inicio" && <Inicio nome={nome} freelas={freelas} clientesPorId={clientesPorId} onOpen={abrirFreela} onTogglePago={(f) => executar(() => api.marcarPago(sb, f.id, !f.pago))} onIrLista={irLista} onNovo={() => abrirFreela()} />}
-        {!tela && aba === "prazos" && <Prazos freelas={freelas} clientesPorId={clientesPorId} onOpen={abrirFreela} onTogglePago={(f) => executar(() => api.marcarPago(sb, f.id, !f.pago))} />}
-        {!tela && aba === "financeiro" && <Financeiro freelas={freelas} clientesPorId={clientesPorId} />}
-        {!tela && aba === "clientes" && <Clientes freelas={freelas} clientes={clientes} onOpen={abrirFreela} onEditarCliente={(c) => setClienteModal(c)} onNovoCliente={() => setClienteModal({})} />}
-        {!tela && aba === "lista" && <Lista key={JSON.stringify(filtroLista)} freelas={freelas} clientes={clientes} clientesPorId={clientesPorId} filtroInicial={filtroLista} onOpen={abrirFreela} onTogglePago={(f) => executar(() => api.marcarPago(sb, f.id, !f.pago))} />}
-      </main>
-
-      {!tela && (
-        <nav style={S.nav}>
-          {ABAS.map(([k, icone, rotulo]) => (
-            <button type="button" key={k} aria-label={rotulo} style={{ ...S.navBtn, ...(aba === k ? S.navActive : {}) }} onClick={() => { setAba(k); if (k !== "lista") setFiltroLista(null); }} aria-current={aba === k ? "page" : undefined}>
-              <span aria-hidden="true" style={{ fontSize: 16, fontWeight: 700 }}>{icone}</span>
-              <span style={{ fontSize: 11 }}>{rotulo}</span>
-            </button>
+    <div className="app">
+      <aside className="lateral">
+        <Marca onClick={() => ir("/hoje")} />
+        <button type="button" className="botao" onClick={() => ir("/novo")}><Icone nome="mais" /> Novo projeto</button>
+        <nav aria-label="Seções">
+          {ABAS.map(([k, rotulo, icone]) => (
+            <a key={k} href={`#/${k}`} aria-current={abaAtiva === k ? "page" : undefined} onClick={(e) => { e.preventDefault(); ir(`/${k}`); }}>
+              <Icone nome={icone} />{rotulo}
+            </a>
           ))}
         </nav>
-      )}
+        <div className="rodape-lateral">
+          <button type="button" className="quem" onClick={() => ir("/perfil")} aria-current={tela === "perfil" ? "page" : undefined}>
+            <span className="avatar">{iniciais}</span>
+            <span><b style={{ color: "var(--tinta)", fontWeight: 600 }}>{perfil.nome}</b><br />Perfil e ajustes</span>
+          </button>
+        </div>
+      </aside>
 
-      {clienteModal && (
-        <ClienteModal inicial={clienteModal}
-          onSalvar={async (c) => {
-            const r = await executar(() => api.salvarCliente(sb, c), c.id ? "Cliente atualizado" : "Cliente adicionado");
-            if (r) fecharClienteModal(c.id ? null : r);
-            return r;
-          }}
-          onExcluir={async (id) => { if (await executar(() => api.excluirCliente(sb, id), "Cliente excluído")) fecharClienteModal(); }}
-          onFechar={() => fecharClienteModal()} />
+      <div className="principal">
+        {perfil.plano === "trial" && dias !== null && (
+          <button type="button" className="faixa-teste" onClick={() => ir("/perfil")}>Teste grátis: <b>{dias} {dias === 1 ? "dia" : "dias"}</b></button>
+        )}
+        <header className={`topo${subtela ? "" : " so-celular"}`}>
+          {subtela
+            ? <button type="button" className="voltar" onClick={() => voltar(reserva)}><Icone nome="voltar" width="20" height="20" /> Voltar</button>
+            : <Marca onClick={() => ir("/hoje")} />}
+          <span style={{ marginLeft: "auto" }} />
+          {tela !== "perfil" && <button type="button" className="avatar" onClick={() => ir("/perfil")} aria-label="Abrir perfil">{iniciais}</button>}
+        </header>
+        <main className="conteudo">{conteudo}</main>
+      </div>
+
+      <nav className="navegacao" aria-label="Seções">
+        {ABAS.slice(0, 2).map(([k, rotulo, icone]) => (
+          <a key={k} href={`#/${k}`} aria-current={abaAtiva === k ? "page" : undefined} onClick={(e) => { e.preventDefault(); ir(`/${k}`); }}>
+            <Icone nome={icone} /><span>{rotulo}</span>
+          </a>
+        ))}
+        <button type="button" className="mais" aria-label="Novo projeto" onClick={() => ir("/novo")}><Icone nome="mais" /></button>
+        {ABAS.slice(2).map(([k, rotulo, icone]) => (
+          <a key={k} href={`#/${k}`} aria-current={abaAtiva === k ? "page" : undefined} onClick={(e) => { e.preventDefault(); ir(`/${k}`); }}>
+            <Icone nome={icone} /><span>{rotulo}</span>
+          </a>
+        ))}
+      </nav>
+
+      <input ref={arquivo} type="file" accept=".csv,text/csv" hidden
+        onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) importar(file); }} />
+
+      {folhaCliente && (
+        <FolhaCliente inicial={folhaCliente} onSalvar={salvarCliente} onExcluir={excluirCliente} onFechar={() => fecharFolhaCliente()} />
       )}
+      {janelaConfirmar}
       <Toast toast={toast} />
     </div>
   );

@@ -1,4 +1,6 @@
 // Todas as chamadas ao Supabase passam por aqui.
+import { hojeISO } from "./prazos.js";
+
 // Regra: sempre chamar os métodos a partir do objeto (sb.auth.signUp(...)),
 // nunca guardar o método numa variável solta — foi isso que quebrou o login
 // na v4 ("Cannot read properties of undefined (reading 'storage')").
@@ -66,6 +68,8 @@ export function normalizaFreela(f) {
     valor: Number(f.valor) || 0,
     status: f.status || "Em processo",
     pago: !!f.pago,
+    pago_em: f.pago_em || "",
+    status_desde: f.status_desde || "",
     nf: f.nf || "",
     obs: f.obs || "",
   };
@@ -81,6 +85,8 @@ function paraBanco(f) {
     valor: Number(f.valor) || 0,
     status: f.status,
     pago: !!f.pago,
+    pago_em: f.pago ? f.pago_em || hojeISO() : null,
+    status_desde: f.status_desde || hojeISO(),
     nf: f.nf || "",
     obs: f.obs || "",
   };
@@ -93,7 +99,7 @@ export async function salvarPerfil(sb, userId, { nome, whatsapp }) {
 export async function salvarFreela(sb, f) {
   const row = paraBanco(f);
   if (f.id) return check(await sb.from("freelances").update(row).eq("id", f.id));
-  return check(await sb.from("freelances").insert(row));
+  return check(await sb.from("freelances").insert(row).select().single());
 }
 
 export async function excluirFreela(sb, id) {
@@ -101,7 +107,18 @@ export async function excluirFreela(sb, id) {
 }
 
 export async function marcarPago(sb, id, pago) {
-  return check(await sb.from("freelances").update({ pago }).eq("id", id));
+  return check(await sb.from("freelances").update({ pago, pago_em: pago ? hojeISO() : null }).eq("id", id));
+}
+
+// Muda só o status (botões de "próximo passo"). Em Ajustes, grava o novo prazo.
+export async function mudarStatus(sb, id, status, prazo_ajuste) {
+  const row = { status, status_desde: hojeISO() };
+  if (status === "Ajustes") row.prazo_ajuste = prazo_ajuste || null;
+  return check(await sb.from("freelances").update(row).eq("id", id));
+}
+
+export async function marcarNF(sb, id, nf) {
+  return check(await sb.from("freelances").update({ nf }).eq("id", id));
 }
 
 export async function salvarCliente(sb, c) {
@@ -130,7 +147,13 @@ export async function importarFreelas(sb, itens, clientesExistentes, cores) {
       .select());
     novos.forEach((c) => porNome.set(c.nome.trim().toLowerCase(), c));
   }
-  const rows = itens.map((i) => paraBanco({ ...i, client_id: porNome.get(i.cliente.trim().toLowerCase())?.id || "" }));
+  // Projetos já pagos na planilha antiga: sem a data do pagamento, usa o prazo
+  // (senão todos apareceriam como "pagos hoje" no financeiro).
+  const rows = itens.map((i) => paraBanco({
+    ...i,
+    pago_em: i.pago ? i.pago_em || i.prazo || i.inicio || "" : "",
+    client_id: porNome.get(i.cliente.trim().toLowerCase())?.id || "",
+  }));
   if (rows.length) check(await sb.from("freelances").insert(rows));
   return { projetos: rows.length, clientesNovos: faltando.length };
 }

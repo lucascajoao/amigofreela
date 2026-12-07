@@ -1,0 +1,115 @@
+import { useState } from "react";
+import { STATUSES, hojeISO, lerValor, valorParaTexto } from "../lib/prazos.js";
+import { voltar } from "../lib/rota.js";
+import { Campo, Chip, Icone, STATUS_COR, STATUS_CURTO } from "../components/ui.jsx";
+import { PedirPrazoAjuste } from "./Projeto.jsx";
+
+const NF = ["A emitir", "Emitida", "Não se aplica"];
+
+export default function FormProjeto({ inicial, clientes, clienteSugerido, onNovoCliente, onSalvar }) {
+  const editando = !!inicial?.id;
+  const [f, setF] = useState(() => ({
+    client_id: clienteSugerido || (clientes.length === 1 ? clientes[0].id : ""),
+    projeto: "", inicio: editando ? "" : hojeISO(), prazo: "", prazo_ajuste: "",
+    status: "Em processo", pago: false, nf: "", obs: "", ...inicial,
+  }));
+  const [valorTexto, setValorTexto] = useState(() => valorParaTexto(inicial?.valor));
+  const [pedirAjuste, setPedirAjuste] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const u = (k, v) => setF((p) => ({ ...p, [k]: v }));
+  const valido = f.projeto.trim().length > 0;
+
+  function escolherStatus(s) {
+    if (s === "Ajustes" && f.status !== "Ajustes") return setPedirAjuste(true);
+    u("status", s);
+  }
+
+  async function salvar(e) {
+    e.preventDefault();
+    if (!valido || salvando) return;
+    if (f.status === "Ajustes" && !f.prazo_ajuste) return setPedirAjuste(true);
+    setSalvando(true);
+    const mudouStatus = !editando || f.status !== inicial.status;
+    const ok = await onSalvar({ ...f, valor: lerValor(valorTexto), status_desde: mudouStatus ? hojeISO() : f.status_desde });
+    if (!ok) setSalvando(false);
+  }
+
+  return (
+    <form className="form" onSubmit={salvar} style={{ maxWidth: "40rem", paddingBottom: "1rem" }}>
+      <header className="cabeca" style={{ paddingBottom: 0 }}>
+        <p className="olho">{editando ? "Editar projeto" : "Novo projeto"}</p>
+        <h1 className="titulo" style={{ fontSize: "clamp(2.6rem, 11vw, 4.4rem)" }}>{editando ? f.projeto || "Projeto" : "O que você vai fazer?"}</h1>
+      </header>
+
+      <Campo rotulo="Projeto ou serviço">
+        <input value={f.projeto} onChange={(e) => u("projeto", e.target.value)} placeholder="Ex.: Revisão do capítulo 4" autoFocus={!editando} />
+      </Campo>
+
+      <div className="campo">
+        <span>Cliente</span>
+        <div className="chips">
+          {clientes.map((c) => <Chip key={c.id} bolinha cor={c.cor} ativo={f.client_id === c.id} onClick={() => u("client_id", c.id)}>{c.nome}</Chip>)}
+          {f.client_id && <Chip onClick={() => u("client_id", "")}>Sem cliente</Chip>}
+          <Chip onClick={async () => { const novo = await onNovoCliente(); if (novo) u("client_id", novo.id); }}><Icone nome="mais" width="16" height="16" /> Novo cliente</Chip>
+        </div>
+      </div>
+
+      <Campo rotulo="Valor">
+        <div className="dinheiro">
+          <input inputMode="decimal" value={valorTexto} onChange={(e) => setValorTexto(e.target.value.replace(/[^\d.,]/g, ""))} placeholder="0" aria-label="Valor em reais" />
+        </div>
+      </Campo>
+
+      <div className="duas">
+        <Campo rotulo="Início"><input type="date" value={f.inicio} onChange={(e) => u("inicio", e.target.value)} /></Campo>
+        <Campo rotulo="Prazo de entrega"><input type="date" value={f.prazo} onChange={(e) => u("prazo", e.target.value)} /></Campo>
+      </div>
+
+      <div className="campo">
+        <span>Em que pé está</span>
+        <div className="chips">
+          {STATUSES.map((s) => <Chip key={s} cor={STATUS_COR[s]} ativo={f.status === s} onClick={() => escolherStatus(s)}>{STATUS_CURTO[s]}</Chip>)}
+        </div>
+        {f.status === "Validação" && <small>Com o cliente: o prazo fica suspenso e não conta como atraso.</small>}
+      </div>
+
+      {f.status === "Ajustes" && (
+        <Campo rotulo="Prazo do ajuste"><input type="date" value={f.prazo_ajuste} onChange={(e) => u("prazo_ajuste", e.target.value)} /></Campo>
+      )}
+
+      <div className="duas">
+        <div className="campo">
+          <span>Pagamento</span>
+          <div className="chips">
+            <Chip ativo={!f.pago} onClick={() => u("pago", false)}>A receber</Chip>
+            <Chip ativo={f.pago} cor="var(--feito)" onClick={() => u("pago", true)}>Pago</Chip>
+          </div>
+        </div>
+        <div className="campo">
+          <span>Nota fiscal</span>
+          <select value={f.nf} onChange={(e) => u("nf", e.target.value)} aria-label="Nota fiscal">
+            <option value="">—</option>
+            {NF.map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </div>
+      </div>
+
+      <Campo rotulo="Observações">
+        <textarea value={f.obs} onChange={(e) => u("obs", e.target.value)} placeholder="Contato, link da pasta, detalhes combinados…" />
+      </Campo>
+
+      <div className="botoes">
+        <button type="submit" className="botao" disabled={!valido || salvando}>
+          {salvando ? "Salvando…" : editando ? "Salvar alterações" : "Adicionar projeto"}
+        </button>
+        <button type="button" className="botao fantasma" onClick={() => voltar("/projetos")}>Cancelar</button>
+      </div>
+
+      {pedirAjuste && (
+        <PedirPrazoAjuste projeto={f.projeto} atual={f.prazo_ajuste}
+          onConfirmar={(data) => { setF((p) => ({ ...p, status: "Ajustes", prazo_ajuste: data })); setPedirAjuste(false); }}
+          onCancelar={() => setPedirAjuste(false)} />
+      )}
+    </form>
+  );
+}

@@ -20,3 +20,10 @@ describe("CSV", () => {
     expect(item.status).toBe("Em processo");
   });
 });
+
+describe("CSV v6", () => {
+  it("leva e traz a data do pagamento", () => {
+    const csv = gerarCSV([{ client_id: "", projeto: "X", valor: 10, status: "Finalizado", pago: true, pago_em: "2026-03-02" }], {});
+    expect(linhasParaFreelas(lerCSV(csv))[0].pago_em).toBe("2026-03-02");
+  });
+});

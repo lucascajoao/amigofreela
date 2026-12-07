@@ -1,7 +1,7 @@
 // Exportação e importação em CSV, no mesmo formato nos dois sentidos.
 import { STATUSES } from "./prazos.js";
 
-export const CABECALHO = ["Cliente", "Projeto", "Início", "Prazo", "Prazo ajuste", "Valor", "Status", "Pago", "NF", "Obs"];
+export const CABECALHO = ["Cliente", "Projeto", "Início", "Prazo", "Prazo ajuste", "Valor", "Status", "Pago", "Pago em", "NF", "Obs"];
 
 function esc(v) {
   const s = String(v ?? "");
@@ -19,6 +19,7 @@ export function gerarCSV(freelas, clientesPorId) {
       String(f.valor).replace(".", ","),
       f.status,
       f.pago ? "Sim" : "Não",
+      f.pago_em || "",
       f.nf,
       f.obs,
     ].map(esc).join(";")
@@ -85,6 +86,7 @@ export function linhasParaFreelas(linhas) {
         valor: numero(get(l, "Valor")),
         status: STATUSES.includes(st) ? st : st === "Finalizado" ? "Finalizado" : "Em processo",
         pago: /^(sim|s|true|1|pago)$/i.test(get(l, "Pago")),
+        pago_em: dataISO(get(l, "Pago em")),
         nf: get(l, "NF"),
         obs: get(l, "Obs"),
       };

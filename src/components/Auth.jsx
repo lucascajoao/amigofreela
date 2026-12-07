@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { C, S } from "../styles.js";
 import { cadastrar, entrar, enviarRedefinicao, traduzErro } from "../lib/api.js";
 
 export default function Auth({ sb }) {
@@ -36,46 +35,49 @@ export default function Auth({ sb }) {
     }
   }
 
-  const titulo = { entrar: "Entrar", cadastrar: "Criar conta grátis", esqueci: "Recuperar senha" }[modo];
+  const botao = { entrar: "Entrar", cadastrar: "Criar conta grátis", esqueci: "Enviar link" }[modo];
 
   return (
-    <div style={{ ...S.root, justifyContent: "center", padding: 24 }}>
-      <form onSubmit={enviar} style={{ width: "100%", maxWidth: 380, margin: "0 auto" }} noValidate>
-        <div style={{ textAlign: "center", marginBottom: 28 }}>
-          <img src="/logo.png" alt="AmigoFreela" style={{ width: "100%", maxWidth: 300 }} />
-          <div style={{ fontSize: 14, color: C.sub, marginTop: 8 }}>Prazos, clientes e pagamentos dos seus freelas.</div>
-        </div>
+    <div className="entrada-tela">
+      <section className="vitrine">
+        <div className="marca"><img src="/icon-192.png" alt="" /> <span>Amigo<b>Freela</b></span></div>
+        <h1>Seus freelas<br /><em className="carimbo">em dia.</em></h1>
+        <p className="lead">Prazos, clientes e pagamentos num lugar só. Feito por um freelancer, para quem vive de entregar.</p>
+        <ul>
+          <li><b>Prazos</b>Quando o trabalho está com o cliente, o prazo pausa. Quando volta com ajustes, você define o novo.</li>
+          <li><b>Dinheiro</b>Quanto falta receber, de quem, e quanto já entrou no mês.</li>
+          <li><b>Planilha</b>Traga sua planilha antiga e leve seus dados quando quiser.</li>
+        </ul>
+      </section>
 
-        <h1 style={{ fontFamily: "'Playfair Display',serif", fontSize: 22, marginBottom: 16 }}>{titulo}</h1>
+      <form className="cartao-entrada" onSubmit={enviar} noValidate>
+        {modo === "esqueci" ? (
+          <h2 style={{ fontSize: "2.4rem" }}>Recuperar senha</h2>
+        ) : (
+          <div className="abas-entrada" role="group" aria-label="Entrar ou criar conta">
+            <button type="button" aria-pressed={modo === "entrar"} onClick={() => trocar("entrar")}>Entrar</button>
+            <button type="button" aria-pressed={modo === "cadastrar"} onClick={() => trocar("cadastrar")}>Criar conta</button>
+          </div>
+        )}
+        {modo === "cadastrar" && <p className="olho">15 dias grátis, sem cartão.</p>}
 
-        <label style={S.label} htmlFor="email">Email</label>
-        <input id="email" style={{ ...S.input, marginBottom: 12 }} type="email" autoComplete="email" inputMode="email"
-          value={email} onChange={(e) => setEmail(e.target.value)} />
-
+        <label className="campo"><span>Email</span>
+          <input type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </label>
         {modo !== "esqueci" && (
-          <>
-            <label style={S.label} htmlFor="senha">Senha</label>
-            <input id="senha" style={{ ...S.input, marginBottom: 16 }} type="password"
-              autoComplete={modo === "cadastrar" ? "new-password" : "current-password"}
-              placeholder={modo === "cadastrar" ? "Mínimo de 6 caracteres" : ""}
-              value={senha} onChange={(e) => setSenha(e.target.value)} />
-          </>
+          <label className="campo"><span>Senha</span>
+            <input type="password" autoComplete={modo === "cadastrar" ? "new-password" : "current-password"}
+              placeholder={modo === "cadastrar" ? "Mínimo de 6 caracteres" : ""} value={senha} onChange={(e) => setSenha(e.target.value)} />
+          </label>
         )}
 
-        {erro && <div role="alert" style={S.errorBox}>{erro}</div>}
-        {aviso && <div role="status" style={S.okBox}>{aviso}</div>}
+        {erro && <div role="alert" className="aviso">{erro}</div>}
+        {aviso && <div role="status" className="aviso ok">{aviso}</div>}
 
-        <button type="submit" style={{ ...S.saveBtn, opacity: carregando ? 0.6 : 1 }} disabled={carregando}>
-          {carregando ? "Aguarde…" : modo === "esqueci" ? "Enviar link" : titulo}
-        </button>
+        <button type="submit" className="botao cheio" disabled={carregando}>{carregando ? "Aguarde…" : botao}</button>
 
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginTop: 14 }}>
-          {modo === "entrar" && <>
-            <button type="button" style={S.linkBtn} onClick={() => trocar("cadastrar")}>Não tenho conta — criar grátis (15 dias)</button>
-            <button type="button" style={S.linkBtn} onClick={() => trocar("esqueci")}>Esqueci minha senha</button>
-          </>}
-          {modo !== "entrar" && <button type="button" style={S.linkBtn} onClick={() => trocar("entrar")}>Já tenho conta — entrar</button>}
-        </div>
+        {modo === "entrar" && <button type="button" className="ligacao" onClick={() => trocar("esqueci")}>Esqueci minha senha</button>}
+        {modo === "esqueci" && <button type="button" className="ligacao" onClick={() => trocar("entrar")}>Voltar para entrar</button>}
       </form>
     </div>
   );

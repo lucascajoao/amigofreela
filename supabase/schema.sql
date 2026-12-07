@@ -75,6 +75,8 @@ create table public.freelances (
   status text not null default 'Em processo'
     check (status in ('Em processo', 'Validação', 'Ajustes', 'Finalizado')),
   pago boolean not null default false,
+  pago_em date,                                   -- dia em que o pagamento caiu
+  status_desde date not null default current_date, -- desde quando está no status atual
   nf text not null default '',
   obs text not null default '',
   created_at timestamptz not null default now(),

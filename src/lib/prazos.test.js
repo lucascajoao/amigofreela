@@ -47,3 +47,39 @@ describe("prazos", () => {
     expect(urgencia(f({ prazo: "2026-11-01" }), hoje)).toBe("atrasado");
   });
 });
+
+import { compararPorPrazo, lerValor, porMes, situacao } from "./prazos.js";
+
+describe("v6: textos e valores", () => {
+  it("lê valores no formato brasileiro", () => {
+    expect(lerValor("1.200,50")).toBe(1200.5);
+    expect(lerValor("990")).toBe(990);
+    expect(lerValor("R$ 128,5")).toBe(128.5);
+    expect(lerValor("")).toBe(0);
+  });
+
+  it("descreve a situação de cada projeto", () => {
+    expect(situacao(f({ prazo: "2026-11-14" }), hoje)).toEqual({ texto: "2 dias de atraso", tom: "atraso" });
+    expect(situacao(f({ prazo: "2026-11-17" }), hoje).texto).toBe("entrega amanhã");
+    expect(situacao(f({ status: "Validação", status_desde: "2026-11-11" }), hoje)).toEqual({ texto: "Com o cliente há 5 dias", tom: "suspenso" });
+    expect(situacao(f({ status: "Finalizado" }), hoje).tom).toBe("cobrar");
+    expect(situacao(f({ status: "Finalizado", pago: true }), hoje).tom).toBe("feito");
+  });
+
+  it("ordena: correndo, com o cliente, sem prazo, finalizados", () => {
+    const lista = [
+      f({ projeto: "fin", status: "Finalizado", prazo: "2026-01-01" }),
+      f({ projeto: "val", status: "Validação", prazo: "2026-01-01" }),
+      f({ projeto: "longe", prazo: "2026-12-30" }),
+      f({ projeto: "sem" }),
+      f({ projeto: "perto", prazo: "2026-11-17" }),
+    ].sort((a, b) => compararPorPrazo(a, b, hoje));
+    expect(lista.map((x) => x.projeto)).toEqual(["perto", "longe", "val", "sem", "fin"]);
+  });
+
+  it("agrupa por mês do prazo, com recebido e a receber", () => {
+    const meses = porMes([f({ prazo: "2026-11-03", valor: 100, pago: true }), f({ prazo: "2026-11-20", valor: 50 })], 2, hoje);
+    expect(meses.map((m) => m.mes)).toEqual(["2026-10", "2026-11"]);
+    expect(meses[1]).toMatchObject({ total: 150, recebido: 100, aReceber: 50 });
+  });
+});
