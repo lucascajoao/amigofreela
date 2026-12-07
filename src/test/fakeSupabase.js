@@ -39,6 +39,11 @@ class FakeAuth {
     this._emit("SIGNED_IN");
     return { data: { session: this.session }, error: null };
   }
+  async signInWithOAuth({ provider }) {
+    const ok = this.storage.ok;
+    this.calls.push(["oauth", provider, ok]);
+    return { data: { provider, url: "https://accounts.google.com/" }, error: null };
+  }
   async signOut() { this.session = null; this._emit("SIGNED_OUT"); return { error: null }; }
   async resetPasswordForEmail() { return { data: {}, error: null }; }
   async updateUser() { return { data: {}, error: null }; }
@@ -92,5 +97,13 @@ class Query {
 export function criarFakeSupabase() {
   const db = { users: {}, tables: { profiles: [], clients: [], freelances: [] } };
   db.auth = new FakeAuth(db);
-  return { db, auth: db.auth, from: (table) => new Query(db, table) };
+  async function rpc(nome) {
+    if (nome !== "delete_my_account") return { data: null, error: { message: `função ${nome} não existe` } };
+    const id = db.auth.session?.user.id;
+    for (const t of ["freelances", "clients"]) db.tables[t] = db.tables[t].filter((r) => r.user_id !== id);
+    db.tables.profiles = db.tables.profiles.filter((r) => r.id !== id);
+    for (const [email, u] of Object.entries(db.users)) if (u.user.id === id) delete db.users[email];
+    return { data: null, error: null };
+  }
+  return { db, auth: db.auth, from: (table) => new Query(db, table), rpc };
 }

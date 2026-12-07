@@ -33,6 +33,7 @@ npm run build     # build de produção
 - O botão "voltar" do celular funciona dentro do app (cada tela tem endereço: `#/projetos`, `#/projeto/ID`...).
 - Banco: duas colunas novas em `freelances`: `pago_em` (dia em que o dinheiro caiu) e `status_desde` (desde quando o projeto está na etapa atual). Já estão no `schema.sql`.
 - Fontes ficam dentro do app (não dependem do Google Fonts).
+- Login com Google, senha mais forte (8+ com letras e números), WhatsApp conferido, excluir a própria conta (LGPD), limites no banco contra abuso e cabeçalhos de segurança (`vercel.json`). O que falta fazer nos painéis está em **`SEGURANCA.md`**.
 
 ## Estrutura
 

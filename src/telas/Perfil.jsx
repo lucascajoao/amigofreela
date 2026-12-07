@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { diasDeTeste } from "../lib/prazos.js";
 import { Campo, Icone } from "../components/ui.jsx";
+import { formatarWhatsapp, soDigitos, whatsappValido } from "../lib/validacao.js";
 
 const TEMAS = [
   ["auto", "Auto", "var(--fundo-2)", "var(--tinta)", "linear-gradient(90deg,#15110d 50%,#f4ecdf 50%)"],
@@ -8,16 +9,19 @@ const TEMAS = [
   ["papel", "Papel", "#f4ecdf", "#2b1d12", "#c95a12"],
 ];
 
-export default function Perfil({ perfil, email, tema, onTema, onSalvar, onExportar, onImportar, onApagarDados, onSair }) {
+export default function Perfil({ perfil, email, tema, onTema, onSalvar, onExportar, onImportar, onApagarDados, onExcluirConta, onSair }) {
   const [nome, setNome] = useState(perfil?.nome || "");
-  const [wpp, setWpp] = useState(perfil?.whatsapp || "");
+  const [wpp, setWpp] = useState(formatarWhatsapp(perfil?.whatsapp || ""));
+  const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   const dias = diasDeTeste(perfil?.trial_ends_at);
 
   async function salvar(e) {
     e.preventDefault();
+    setErro("");
+    if (!whatsappValido(wpp)) return setErro("Esse número não parece um WhatsApp. Use o DDD, por exemplo (13) 99999-8888.");
     setSalvando(true);
-    await onSalvar({ nome, whatsapp: wpp });
+    await onSalvar({ nome: nome.trim().slice(0, 120), whatsapp: soDigitos(wpp) });
     setSalvando(false);
   }
 
@@ -33,6 +37,7 @@ export default function Perfil({ perfil, email, tema, onTema, onSalvar, onExport
         <Campo rotulo="WhatsApp" dica="Para avisos de prazo, quando esse recurso chegar.">
           <input type="tel" inputMode="tel" autoComplete="tel" value={wpp} onChange={(e) => setWpp(e.target.value)} placeholder="(13) 99999-9999" />
         </Campo>
+        {erro && <div role="alert" className="aviso">{erro}</div>}
         <div><button type="submit" className="botao" disabled={!nome.trim() || salvando}>{salvando ? "Salvando…" : "Salvar perfil"}</button></div>
       </form>
 
@@ -71,7 +76,11 @@ export default function Perfil({ perfil, email, tema, onTema, onSalvar, onExport
         <div className="botoes" style={{ marginTop: ".8rem" }}>
           <button type="button" className="botao fantasma" onClick={onSair}><Icone nome="sair" /> Sair da conta</button>
           <button type="button" className="botao perigo" onClick={onApagarDados}><Icone nome="lixo" /> Apagar projetos e clientes</button>
+          <button type="button" className="botao perigo" onClick={onExcluirConta}><Icone nome="lixo" /> Excluir minha conta</button>
         </div>
+        <p className="olho" style={{ fontSize: ".95rem", marginTop: ".7rem" }}>
+          Excluir a conta apaga seu login, seus projetos e seus clientes de uma vez, como pede a LGPD. Não dá para desfazer.
+        </p>
       </section>
     </div>
   );

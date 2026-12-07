@@ -27,3 +27,14 @@ describe("CSV v6", () => {
     expect(linhasParaFreelas(lerCSV(csv))[0].pago_em).toBe("2026-03-02");
   });
 });
+
+import { normalizarNF } from "./csv.js";
+describe("NF da planilha", () => {
+  it("traduz os jeitos comuns para o que o banco aceita", () => {
+    expect(normalizarNF("Sim")).toBe("Emitida");
+    expect(normalizarNF("pendente")).toBe("A emitir");
+    expect(normalizarNF("A emitir")).toBe("A emitir");
+    expect(normalizarNF("Não")).toBe("Não se aplica");
+    expect(normalizarNF("xyz")).toBe("");
+  });
+});

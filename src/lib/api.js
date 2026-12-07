@@ -9,7 +9,8 @@ const ERROS_AUTH = [
   [/invalid login credentials/i, "Email ou senha incorretos."],
   [/email not confirmed/i, "Confirme seu email pelo link que enviamos antes de entrar."],
   [/user already registered/i, "Já existe uma conta com esse email. Use \"Entrar\"."],
-  [/password should be at least/i, "A senha precisa ter pelo menos 6 caracteres."],
+  [/password should be at least|weak password|password is known/i, "Essa senha é fraca. Use pelo menos 8 caracteres, misturando letras e números."],
+  [/provider is not enabled|unsupported provider/i, "O login com Google ainda não foi ativado. Use email e senha por enquanto."],
   [/unable to validate email|invalid email/i, "Esse email não parece válido."],
   [/rate limit|too many/i, "Muitas tentativas seguidas. Espere um minuto e tente de novo."],
   [/failed to fetch|network/i, "Sem conexão com o servidor. Verifique a internet."],
@@ -33,6 +34,14 @@ export async function entrar(sb, email, password) {
 
 export async function cadastrar(sb, email, password) {
   return check(await sb.auth.signUp({ email, password }));
+}
+
+// Login com Google: o Supabase leva a pessoa ao Google e a traz de volta logada.
+export async function entrarComGoogle(sb) {
+  return check(await sb.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: window.location.origin, queryParams: { prompt: "select_account" } },
+  }));
 }
 
 export async function sair(sb) {
@@ -78,7 +87,7 @@ export function normalizaFreela(f) {
 function paraBanco(f) {
   return {
     client_id: f.client_id || null,
-    projeto: f.projeto.trim(),
+    projeto: f.projeto.trim().slice(0, 300),
     inicio: f.inicio || null,
     prazo: f.prazo || null,
     prazo_ajuste: f.prazo_ajuste || null,
@@ -88,7 +97,7 @@ function paraBanco(f) {
     pago_em: f.pago ? f.pago_em || hojeISO() : null,
     status_desde: f.status_desde || hojeISO(),
     nf: f.nf || "",
-    obs: f.obs || "",
+    obs: (f.obs || "").slice(0, 5000),
   };
 }
 
@@ -143,7 +152,7 @@ export async function importarFreelas(sb, itens, clientesExistentes, cores) {
     .filter((n) => !porNome.has(n.toLowerCase()));
   if (faltando.length) {
     const novos = check(await sb.from("clients")
-      .insert(faltando.map((nome, i) => ({ nome, cor: cores[(clientesExistentes.length + i) % cores.length] })))
+      .insert(faltando.map((nome, i) => ({ nome: nome.slice(0, 120), cor: cores[(clientesExistentes.length + i) % cores.length] })))
       .select());
     novos.forEach((c) => porNome.set(c.nome.trim().toLowerCase(), c));
   }
@@ -158,8 +167,14 @@ export async function importarFreelas(sb, itens, clientesExistentes, cores) {
   return { projetos: rows.length, clientesNovos: faltando.length };
 }
 
-// Apaga clientes e projetos do usuário. A remoção do login em si
-// fica para uma função de servidor (fase 3), pois exige chave de admin.
+// Exclui a conta inteira (login + dados). A função roda no banco
+// (delete_my_account, em schema.sql) e só apaga quem está logado.
+export async function excluirMinhaConta(sb) {
+  check(await sb.rpc("delete_my_account"));
+  await sb.auth.signOut();
+}
+
+// Apaga clientes e projetos do usuário, mantendo a conta.
 export async function apagarMeusDados(sb) {
   check(await sb.from("freelances").delete().not("id", "is", null));
   check(await sb.from("clients").delete().not("id", "is", null));

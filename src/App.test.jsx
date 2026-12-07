@@ -96,3 +96,46 @@ describe("fluxo completo", () => {
     expect(sb.db.tables.freelances).toHaveLength(0);
   });
 });
+
+describe("segurança e Google", () => {
+  it("botão do Google chama o Supabase pelo objeto (sem o erro da v4)", async () => {
+    const sb = criarFakeSupabase();
+    render(<App sb={sb} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Entrar com Google/ }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sb.auth.calls).toContainEqual(["oauth", "google", true]);
+  });
+
+  it("cadastro recusa senha fraca", async () => {
+    render(<App sb={criarFakeSupabase()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Criar conta" }));
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "a@b.com" } });
+    fireEvent.change(screen.getByLabelText("Senha"), { target: { value: "abcdefgh" } });
+    fireEvent.click(screen.getByRole("button", { name: "Criar conta grátis" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/letras e números/);
+  });
+
+  it("WhatsApp é guardado só com números; número inválido é barrado", async () => {
+    window.history.replaceState(null, "", "#/perfil");
+    const sb = await entrarComDados();
+    const campo = await screen.findByPlaceholderText("(13) 99999-9999");
+    fireEvent.change(campo, { target: { value: "123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar perfil" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/não parece um WhatsApp/);
+    fireEvent.change(campo, { target: { value: "(13) 99999-8888" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar perfil" }));
+    await screen.findByText("Perfil salvo");
+    expect(sb.db.tables.profiles[0].whatsapp).toBe("13999998888");
+  });
+
+  it("excluir a conta apaga tudo e volta para a tela de entrada", async () => {
+    window.history.replaceState(null, "", "#/perfil");
+    const sb = await entrarComDados([{ id: "f9", projeto: "X", valor: 1, status: "Em processo" }]);
+    fireEvent.click(await screen.findByRole("button", { name: /Excluir minha conta/ }));
+    const janela = await screen.findByRole("dialog", { name: "Excluir sua conta?" });
+    fireEvent.click(within(janela).getByRole("button", { name: "Excluir minha conta" }));
+    await screen.findByRole("button", { name: /Entrar com Google/ });
+    expect(sb.db.tables.freelances).toHaveLength(0);
+    expect(sb.db.tables.profiles).toHaveLength(0);
+  });
+});

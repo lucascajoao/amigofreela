@@ -66,6 +66,16 @@ function numero(v) {
   return Number(n) || 0;
 }
 
+// A coluna NF da planilha pode vir de vários jeitos; o banco só aceita estes.
+export function normalizarNF(v) {
+  const t = String(v || "").trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  if (!t) return "";
+  if (/^(a emitir|emitir|pendente|falta|nao emitida)$/.test(t)) return "A emitir";
+  if (/^(emitida|emitido|sim|s|ok|feita|enviada)$/.test(t)) return "Emitida";
+  if (/^(nao se aplica|n\/a|na|nao|n|sem nf|-)$/.test(t)) return "Não se aplica";
+  return "";
+}
+
 // Converte as linhas em projetos { cliente, projeto, ... } prontos para salvar.
 export function linhasParaFreelas(linhas) {
   const [cab, ...resto] = linhas;
@@ -87,7 +97,7 @@ export function linhasParaFreelas(linhas) {
         status: STATUSES.includes(st) ? st : st === "Finalizado" ? "Finalizado" : "Em processo",
         pago: /^(sim|s|true|1|pago)$/i.test(get(l, "Pago")),
         pago_em: dataISO(get(l, "Pago em")),
-        nf: get(l, "NF"),
+        nf: normalizarNF(get(l, "NF")),
         obs: get(l, "Obs"),
       };
     });

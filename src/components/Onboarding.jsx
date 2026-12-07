@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { CORES_CLIENTE } from "../telas/Clientes.jsx";
 import { Icone } from "./ui.jsx";
+import { soDigitos, whatsappValido } from "../lib/validacao.js";
 
 // Primeira entrada, em três passos curtos: nome, WhatsApp e primeiros clientes.
-export default function Onboarding({ onConcluir }) {
+export default function Onboarding({ nomeSugerido = "", onConcluir }) {
   const [passo, setPasso] = useState(0);
-  const [nome, setNome] = useState("");
+  const [nome, setNome] = useState(nomeSugerido);
   const [wpp, setWpp] = useState("");
   const [novoCliente, setNovoCliente] = useState("");
   const [clientes, setClientes] = useState([]);
@@ -22,11 +23,12 @@ export default function Onboarding({ onConcluir }) {
     e.preventDefault();
     setErro("");
     if (passo === 0 && !nome.trim()) return setErro("Como podemos te chamar?");
+    if (passo === 1 && !whatsappValido(wpp)) return setErro("Esse número não parece um WhatsApp. Use o DDD, por exemplo (13) 99999-8888.");
     if (passo < 2) return setPasso(passo + 1);
     const lista = novoCliente.trim() && !clientes.includes(novoCliente.trim()) ? [...clientes, novoCliente.trim()] : clientes;
     setSalvando(true);
     try {
-      await onConcluir({ nome, whatsapp: wpp, clientes: lista.map((n, i) => ({ nome: n, cor: CORES_CLIENTE[i % CORES_CLIENTE.length] })) });
+      await onConcluir({ nome: nome.trim().slice(0, 120), whatsapp: soDigitos(wpp), clientes: lista.map((n, i) => ({ nome: n, cor: CORES_CLIENTE[i % CORES_CLIENTE.length] })) });
     } catch (err) {
       setErro(err.message || "Não foi possível salvar.");
       setSalvando(false);

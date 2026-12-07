@@ -5,6 +5,7 @@ import { gerarCSV, lerCSV, linhasParaFreelas } from "./lib/csv.js";
 import { diasDeTeste } from "./lib/prazos.js";
 import { ir, useRota, voltar } from "./lib/rota.js";
 import { useTema } from "./lib/tema.js";
+import { problemaSenha } from "./lib/validacao.js";
 import { Carregando, Icone, Marca, STATUS_CURTO, Toast, useConfirmar } from "./components/ui.jsx";
 import Auth from "./components/Auth.jsx";
 import Onboarding from "./components/Onboarding.jsx";
@@ -60,7 +61,7 @@ function NovaSenha({ sb, onPronto }) {
   const [ok, setOk] = useState(false);
   async function salvar(e) {
     e.preventDefault();
-    if (senha.length < 6) return setErro("A senha precisa ter pelo menos 6 caracteres.");
+    if (problemaSenha(senha)) return setErro(problemaSenha(senha));
     try { await api.definirNovaSenha(sb, senha); setOk(true); setTimeout(onPronto, 1200); }
     catch (err) { setErro(api.traduzErro(err)); }
   }
@@ -68,7 +69,7 @@ function NovaSenha({ sb, onPronto }) {
     <form className="passos-tela" onSubmit={salvar} style={{ alignContent: "center" }}>
       <h1>Criar nova senha</h1>
       <label className="campo"><span>Nova senha</span>
-        <input type="password" autoComplete="new-password" value={senha} onChange={(e) => setSenha(e.target.value)} placeholder="Mínimo de 6 caracteres" />
+        <input type="password" autoComplete="new-password" value={senha} onChange={(e) => setSenha(e.target.value)} placeholder="8 ou mais, com letras e números" />
       </label>
       {erro && <div role="alert" className="aviso">{erro}</div>}
       {ok && <div role="status" className="aviso ok">Senha atualizada.</div>}
@@ -139,7 +140,7 @@ function Principal({ sb, sessao, tema, onTema }) {
 
   if (!perfil?.nome) {
     return (
-      <Onboarding onConcluir={async ({ nome, whatsapp, clientes: novos }) => {
+      <Onboarding nomeSugerido={sessao.user.user_metadata?.full_name || sessao.user.user_metadata?.name || ""} onConcluir={async ({ nome, whatsapp, clientes: novos }) => {
         await api.salvarPerfil(sb, userId, { nome, whatsapp });
         for (const c of novos) await api.salvarCliente(sb, c);
         await carregar();
@@ -216,6 +217,13 @@ function Principal({ sb, sessao, tema, onTema }) {
     if (sim && (await executar(() => api.apagarMeusDados(sb), "Dados apagados"))) ir("/hoje", { substituir: true });
   }
 
+  async function excluirConta() {
+    const sim = await confirmar({ titulo: "Excluir sua conta?", texto: "Seu login, seus projetos e seus clientes serão apagados para sempre. Se quiser guardar uma cópia, exporte a planilha antes.", sim: "Excluir minha conta", perigo: true });
+    if (!sim) return;
+    try { await api.excluirMinhaConta(sb); }
+    catch (err) { avisar(api.traduzErro(err), true); }
+  }
+
   // ── Qual tela mostrar ───────────────────────────────────────────────────
   const [tela = "hoje", id, acao] = rota.partes;
   const abaAtiva = { projeto: "projetos", novo: "projetos", cliente: "clientes", perfil: "" }[tela] ?? tela;
@@ -237,7 +245,7 @@ function Principal({ sb, sessao, tema, onTema }) {
   else if (tela === "perfil") conteudo = (
     <Perfil perfil={perfil} email={sessao.user.email} tema={tema} onTema={onTema}
       onSalvar={(p) => executar(() => api.salvarPerfil(sb, userId, p), "Perfil salvo")}
-      onExportar={exportar} onImportar={() => arquivo.current?.click()} onApagarDados={apagarDados} onSair={() => api.sair(sb)} />
+      onExportar={exportar} onImportar={() => arquivo.current?.click()} onApagarDados={apagarDados} onExcluirConta={excluirConta} onSair={() => api.sair(sb)} />
   );
   else conteudo = <Hoje perfil={perfil} freelas={freelas} clientesPorId={clientesPorId} onPago={onPago} onImportar={() => arquivo.current?.click()} />;
 

@@ -437,3 +437,9 @@ input[type="date"] { min-height: 3rem; }
 .coluna .cartao .valor { text-align: left; font-size: 1.35rem; grid-row: 3; }
 .coluna .cartao .rodape { grid-row: 4; margin-top: 0; }
 @media (min-width: 1200px) and (max-width: 1499px) { .quadro { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(16rem, 1fr); overflow-x: auto; } }
+
+/* Botão do Google e separador "ou" */
+.botao-google { font-family: var(--texto); font-size: 1rem; font-weight: 600; letter-spacing: 0; text-transform: none; gap: 0.7rem; }
+.botao-google svg { width: 22px; height: 22px; margin-top: 0; }
+.ou { display: flex; align-items: center; gap: 0.8rem; color: var(--tinta-3); font-size: 0.85rem; }
+.ou::before, .ou::after { content: ""; flex: 1; border-top: 1px solid var(--linha); }
