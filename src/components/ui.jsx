@@ -152,16 +152,30 @@ export function Toast({ toast }) {
 export function Carregando({ texto }) {
   return (
     <div className="carregando">
-      <img src="/icon-192.png" alt="AmigoFreela" />
+      <Simbolo titulo="AmigoFreela" />
       {texto && <p>{texto}</p>}
     </div>
+  );
+}
+
+// Símbolo "ombro a ombro": duas peças que se apoiam formando um A.
+// As cores vêm do tema (peça clara = --marca-peca, peça laranja = --acento).
+export function Simbolo({ titulo }) {
+  return (
+    <svg className="simbolo" viewBox="0 0 100 100" role={titulo ? "img" : undefined} aria-label={titulo} aria-hidden={titulo ? undefined : true}>
+      <g transform="rotate(-4 50 50)">
+        <polygon points="8,92 36.68,19 41.81,19 47.74,34.11 25,92" fill="var(--marca-peca)" />
+        <polygon points="33.54,55 55.95,55 61.06,68 28.43,68" fill="var(--marca-peca)" />
+        <polygon points="42,8 59,8 92,92 75,92" fill="var(--acento)" />
+      </g>
+    </svg>
   );
 }
 
 export function Marca({ onClick }) {
   return (
     <button type="button" className="marca" onClick={onClick} aria-label="AmigoFreela, ir para Hoje">
-      <img src="/icon-192.png" alt="" /> <span>Amigo<b>Freela</b></span>
+      <Simbolo /> <span>Amigo<b>Freela</b></span>
     </button>
   );
 }

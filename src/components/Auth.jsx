@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { cadastrar, entrar, entrarComGoogle, enviarRedefinicao, traduzErro } from "../lib/api.js";
 import { problemaSenha } from "../lib/validacao.js";
+import { Simbolo } from "./ui.jsx";
 
 function LogoGoogle() {
   return (
@@ -59,7 +60,7 @@ export default function Auth({ sb }) {
   return (
     <div className="entrada-tela">
       <section className="vitrine">
-        <div className="marca"><img src="/icon-192.png" alt="" /> <span>Amigo<b>Freela</b></span></div>
+        <div className="marca"><Simbolo /> <span>Amigo<b>Freela</b></span></div>
         <h1>Seus freelas<br /><em className="carimbo">em dia.</em></h1>
         <p className="lead">Prazos, clientes e pagamentos num lugar só. Para quem trabalha por conta própria: freelas, aulas, atendimentos, serviços.</p>
         <ul>

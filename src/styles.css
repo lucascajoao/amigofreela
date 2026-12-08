@@ -13,6 +13,7 @@
   --linha: rgba(246, 238, 227, 0.13);
   --linha-forte: rgba(246, 238, 227, 0.85);
   --acento: #f5a03a;
+  --marca-peca: #f4ecdf;
   --acento-2: #ffc861;
   --sobre-acento: #15110d;
   --atraso: #ff7a66;
@@ -35,6 +36,7 @@
   --linha: rgba(43, 29, 18, 0.16);
   --linha-forte: rgba(43, 29, 18, 0.9);
   --acento: #c95a12;
+  --marca-peca: #15110d;
   --acento-2: #e07b22;
   --sobre-acento: #fff8ef;
   --atraso: #c23b2a;
@@ -84,7 +86,7 @@ input[type="date"] { min-height: 3rem; }
 }
 .topo .marca { margin-right: auto; }
 .marca { display: flex; align-items: center; gap: 0.5rem; text-decoration: none; font-family: var(--display); font-size: 1.55rem; letter-spacing: 0.03em; line-height: 1; background: none; border: 0; padding: 0; }
-.marca img { width: 2rem; height: 2rem; border-radius: 0.45rem; }
+.marca .simbolo { width: 2rem; height: 2rem; flex: none; }
 .marca b { font-weight: 400; color: var(--acento); }
 .avatar {
   width: 2.5rem; height: 2.5rem; flex: none; display: grid; place-items: center;
@@ -353,7 +355,7 @@ input[type="date"] { min-height: 3rem; }
 .aviso { padding: 0.75rem 0.9rem; border-left: 4px solid var(--atraso); background: var(--fundo-2); font-size: 0.95rem; }
 .aviso.ok { border-left-color: var(--feito); }
 .carregando { min-height: 100dvh; display: grid; place-items: center; align-content: center; gap: 1.2rem; color: var(--tinta-2); text-align: center; padding: 2rem; }
-.carregando img { width: 4.5rem; height: 4.5rem; border-radius: 1rem; animation: pulsa 1.4s ease-in-out infinite; }
+.carregando .simbolo { width: 4.5rem; height: 4.5rem; animation: pulsa 1.4s ease-in-out infinite; }
 @keyframes pulsa { 50% { transform: scale(0.92) rotate(-4deg); opacity: 0.7; } }
 
 .toast {
@@ -385,7 +387,7 @@ input[type="date"] { min-height: 3rem; }
 .entrada-tela { min-height: 100dvh; display: grid; }
 .vitrine { padding: 2rem 1.4rem 1rem; display: grid; gap: 1.2rem; align-content: start; }
 .vitrine .marca { font-size: 2rem; }
-.vitrine .marca img { width: 2.6rem; height: 2.6rem; }
+.vitrine .marca .simbolo { width: 2.6rem; height: 2.6rem; }
 .vitrine h1 { font-size: clamp(3.4rem, 15vw, 7.5rem); line-height: 0.88; }
 .vitrine h1 em { font-style: normal; color: var(--acento); display: inline-block; }
 .vitrine h1 em.carimbo { background: var(--acento); color: var(--sobre-acento); padding: 0 0.15em; transform: rotate(-2deg); }
