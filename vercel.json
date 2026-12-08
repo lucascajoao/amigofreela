@@ -32,6 +32,17 @@
   ],
   "redirects": [
     {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "amigofreela.vercel.app"
+        }
+      ],
+      "destination": "https://www.amigofreela.com.br/:path*",
+      "permanent": false
+    },
+    {
       "source": "/app",
       "destination": "/app/",
       "permanent": true
