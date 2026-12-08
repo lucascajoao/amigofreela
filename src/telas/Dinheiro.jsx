@@ -2,8 +2,11 @@ import { useState } from "react";
 import { brlCurto, mesCurto, mesKey, nomeMes, porMes, soma } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
 import { CartaoProjeto } from "../components/ui.jsx";
+import { useTermos } from "../lib/profissoes.js";
+import { TrocaDinheiro } from "./Notas.jsx";
 
 export default function Dinheiro({ freelas, clientes, clientesPorId, onPago }) {
+  const T = useTermos();
   const meses = porMes(freelas, 6);
   const [mesSel, setMesSel] = useState(meses[meses.length - 1].mes);
   const abrir = (f) => ir(`/projeto/${f.id}`);
@@ -15,7 +18,7 @@ export default function Dinheiro({ freelas, clientes, clientesPorId, onPago }) {
 
   const devedores = clientes
     .map((c) => ({ c, itens: freelas.filter((f) => f.client_id === c.id && !f.pago) }))
-    .concat([{ c: { id: "", nome: "Sem cliente", cor: "var(--tinta-3)" }, itens: freelas.filter((f) => !f.client_id && !f.pago) }])
+    .concat([{ c: { id: "", nome: `Sem ${T.cliente}`, cor: "var(--tinta-3)" }, itens: freelas.filter((f) => !f.client_id && !f.pago) }])
     .filter((d) => d.itens.length)
     .sort((a, b) => soma(b.itens) - soma(a.itens));
 
@@ -25,15 +28,19 @@ export default function Dinheiro({ freelas, clientes, clientesPorId, onPago }) {
 
   if (!freelas.length) {
     return (
+      <>
+      <TrocaDinheiro atual="dinheiro" />
       <header className="cabeca">
         <h1 className="titulo">Dinheiro</h1>
-        <p className="lead">Os valores aparecem aqui conforme você cadastra projetos.</p>
+        <p className="lead">Os valores aparecem aqui conforme você cadastra {T.itens}.</p>
       </header>
+      </>
     );
   }
 
   return (
     <>
+      <TrocaDinheiro atual="dinheiro" />
       <header className="cabeca">
         <p className="olho">quanto ainda vai entrar</p>
         <h1 className="titulo"><em>{brlCurto(aReceber)}</em></h1>
@@ -42,7 +49,7 @@ export default function Dinheiro({ freelas, clientes, clientesPorId, onPago }) {
 
       <div className="duas-colunas">
         <section className="secao">
-          <div className="secao-cabeca"><h2>Por mês</h2><small>pelo prazo de entrega</small></div>
+          <div className="secao-cabeca"><h2>Por mês</h2><small>pela data {T.g === "a" ? "da" : "do"} {T.item}</small></div>
           <div className="grafico" role="group" aria-label="Valores por mês">
             {meses.map((m) => (
               <button key={m.mes} type="button" className="barra-mes" aria-pressed={m.mes === mesSel} onClick={() => setMesSel(m.mes)}
@@ -66,12 +73,12 @@ export default function Dinheiro({ freelas, clientes, clientesPorId, onPago }) {
             <div><strong className="tom-cobrar">{brlCurto(totalMes - recMes)}</strong><span>Falta</span></div>
           </div>
           {doMes.length === 0
-            ? <p className="vazio">Nenhum projeto com prazo em {nomeMes(mesSel).toLowerCase()}.</p>
+            ? <p className="vazio">Nada com data em {nomeMes(mesSel).toLowerCase()}.</p>
             : <div className="lista-projetos">{doMes.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} onPago={f.status === "Finalizado" ? onPago : undefined} semSelo />)}</div>}
         </section>
 
         <section className="secao">
-          <div className="secao-cabeca"><h2>Quem te deve</h2><small>{devedores.length} {devedores.length === 1 ? "cliente" : "clientes"}</small></div>
+          <div className="secao-cabeca"><h2>Quem te deve</h2><small>{devedores.length} {devedores.length === 1 ? T.cliente : T.clientes}</small></div>
           {devedores.length === 0
             ? <p className="vazio">Ninguém. Está tudo pago.</p>
             : (
@@ -80,7 +87,7 @@ export default function Dinheiro({ freelas, clientes, clientesPorId, onPago }) {
                   <li key={c.id || "sem"} style={{ "--cor": c.cor }}>
                     <strong>{c.id ? <button type="button" className="ligacao" style={{ color: "inherit", fontSize: "1rem" }} onClick={() => ir(`/cliente/${c.id}`)}>{c.nome}</button> : c.nome}</strong>
                     <span className="v">{brlCurto(soma(itens))}</span>
-                    <small>{itens.length} {itens.length === 1 ? "projeto" : "projetos"}{(() => { const e = itens.filter((f) => f.status === "Finalizado").length; return e ? ` · ${e} já ${e === 1 ? "entregue" : "entregues"}, falta pagar` : ""; })()}</small>
+                    <small>{itens.length} {itens.length === 1 ? T.item : T.itens}{(() => { const e = itens.filter((f) => f.status === "Finalizado").length; return e ? ` · ${e} já ${e === 1 ? "entregue" : "entregues"}, falta pagar` : ""; })()}</small>
                   </li>
                 ))}
               </ul>

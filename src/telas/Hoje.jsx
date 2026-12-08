@@ -1,10 +1,13 @@
 import { brlCurto, dataLonga, diasRestantes, isAtrasado, primeiroNome, saudacao, soma } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
 import { CartaoProjeto, Icone } from "../components/ui.jsx";
+import { novo, useTermos } from "../lib/profissoes.js";
 
 const n = (q, um, varios) => `${q} ${q === 1 ? um : varios}`;
 
 export default function Hoje({ perfil, freelas, clientesPorId, onPago, onImportar }) {
+  const T = useTermos();
+  const comValidacao = T.etapas.includes("Validação");
   const nome = primeiroNome(perfil.nome);
   const abrir = (f) => ir(`/projeto/${f.id}`);
 
@@ -20,12 +23,12 @@ export default function Hoje({ perfil, freelas, clientesPorId, onPago, onImporta
 
   // Resumo em uma frase, como um amigo contaria.
   const partes = [];
-  if (atrasados.length) partes.push(<strong key="a" className="tom-atraso">{n(atrasados.length, "entrega atrasada", "entregas atrasadas")}</strong>);
-  if (semana.length) partes.push(<strong key="s">{n(semana.length, "entrega", "entregas")} nesta semana</strong>);
-  if (cobrar.length) partes.push(<strong key="c">{n(cobrar.length, "projeto entregue", "projetos entregues")} para cobrar</strong>);
+  if (atrasados.length) partes.push(<strong key="a" className="tom-atraso">{n(atrasados.length, `${T.item} atrasad${T.g}`, `${T.itens} atrasad${T.g}s`)}</strong>);
+  if (semana.length) partes.push(<strong key="s">{n(semana.length, T.item, T.itens)} nesta semana</strong>);
+  if (cobrar.length) partes.push(<strong key="c">{n(cobrar.length, T.item, T.itens)} para cobrar</strong>);
   const frase = partes.length
     ? <>Você tem {partes.reduce((acc, p, i) => [...acc, i === 0 ? "" : i === partes.length - 1 ? " e " : ", ", p], [])}.</>
-    : <>Nenhum prazo apertando. Bom momento para respirar ou pegar um freela novo.</>;
+    : <>Nada apertando. Bom momento para respirar.</>;
 
   return (
     <>
@@ -39,12 +42,14 @@ export default function Hoje({ perfil, freelas, clientesPorId, onPago, onImporta
         <section className="boas-vindas">
           <h2>Vamos começar?</h2>
           <ol>
-            <li>Cadastre um freela que você está fazendo agora, com o prazo e o valor.</li>
-            <li>Quando mandar para o cliente revisar, avise o app: o prazo fica suspenso enquanto ele não responde.</li>
+            <li>Cadastre {T.g === "a" ? "uma" : "um"} {T.item} {T.g === "a" ? "marcada" : "que está em andamento"}, com a data e o valor.</li>
+            {comValidacao
+              ? <li>Quando mandar para o {T.cliente} revisar, avise o app: o prazo fica suspenso enquanto ele não responde.</li>
+              : <li>Depois {T.g === "a" ? "da" : "do"} {T.item}, marque como {T.status.Finalizado.toLowerCase()}.</li>}
             <li>Quando o dinheiro cair, toque em “Recebi”. O app soma tudo para você.</li>
           </ol>
           <div className="botoes">
-            <button type="button" className="botao" onClick={() => ir("/novo")}><Icone nome="mais" /> Cadastrar o primeiro freela</button>
+            <button type="button" className="botao" onClick={() => ir("/novo")}><Icone nome="mais" /> {novo(T)}</button>
             <button type="button" className="botao linha" onClick={onImportar}><Icone nome="subir" /> Importar planilha</button>
           </div>
         </section>
@@ -53,15 +58,17 @@ export default function Hoje({ perfil, freelas, clientesPorId, onPago, onImporta
           <div className="placar">
             <button type="button" onClick={() => ir("/dinheiro")}><strong className="tom-cobrar">{brlCurto(aReceber)}</strong><span>A receber</span></button>
             <button type="button" onClick={() => ir("/projetos?f=atrasados")}><strong className={atrasados.length ? "tom-atraso" : ""}>{atrasados.length}</strong><span>Atrasados</span></button>
-            <button type="button" onClick={() => ir("/projetos?f=Validação")}><strong className="tom-suspenso">{comCliente.length}</strong><span>Com o cliente</span></button>
+            {comValidacao
+              ? <button type="button" onClick={() => ir("/projetos?f=Validação")}><strong className="tom-suspenso">{comCliente.length}</strong><span>Com o cliente</span></button>
+              : <button type="button" onClick={() => ir("/projetos")}><strong>{semana.length}</strong><span>Nesta semana</span></button>}
           </div>
 
           <div className="duas-colunas">
             <div>
               <section className="secao">
-                <div className="secao-cabeca"><h2>Para entregar</h2><small>próximos 7 dias</small></div>
+                <div className="secao-cabeca"><h2>{T.secaoAgora}</h2><button type="button" className="ligacao" onClick={() => ir("/projetos")}>ver tod{T.g}s</button></div>
                 {agora.length === 0
-                  ? <p className="vazio">Nada vencendo nos próximos dias.</p>
+                  ? <p className="vazio">{T.vazioAgora}</p>
                   : <div className="lista-projetos">{agora.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} />)}</div>}
               </section>
 
@@ -83,7 +90,7 @@ export default function Hoje({ perfil, freelas, clientesPorId, onPago, onImporta
 
               {nf.length > 0 && (
                 <section className="secao">
-                  <div className="secao-cabeca"><h2>Nota fiscal</h2><small>{n(nf.length, "a emitir", "a emitir")}</small></div>
+                  <div className="secao-cabeca"><h2>{T.nota}</h2><button type="button" className="ligacao" onClick={() => ir("/nota/nova")}>cadastrar</button></div>
                   <div className="lista-projetos">{nf.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} />)}</div>
                 </section>
               )}

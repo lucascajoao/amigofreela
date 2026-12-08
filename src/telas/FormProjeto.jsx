@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { STATUSES, hojeISO, lerValor, valorParaTexto } from "../lib/prazos.js";
+import { hojeISO, lerValor, valorParaTexto } from "../lib/prazos.js";
 import { voltar } from "../lib/rota.js";
-import { Campo, Chip, Icone, STATUS_COR, STATUS_CURTO } from "../components/ui.jsx";
+import { cap, novo, useTermos } from "../lib/profissoes.js";
+import { Campo, Chip, Icone, STATUS_COR } from "../components/ui.jsx";
 import { PedirPrazoAjuste } from "./Projeto.jsx";
 
 const NF = ["A emitir", "Emitida", "Não se aplica"];
 
 export default function FormProjeto({ inicial, clientes, clienteSugerido, onNovoCliente, onSalvar }) {
+  const T = useTermos();
   const editando = !!inicial?.id;
   const [f, setF] = useState(() => ({
     client_id: clienteSugerido || (clientes.length === 1 ? clientes[0].id : ""),
@@ -37,20 +39,20 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, onNovo
   return (
     <form className="form" onSubmit={salvar} style={{ maxWidth: "40rem", paddingBottom: "1rem" }}>
       <header className="cabeca" style={{ paddingBottom: 0 }}>
-        <p className="olho">{editando ? "Editar projeto" : "Novo projeto"}</p>
-        <h1 className="titulo" style={{ fontSize: "clamp(2.6rem, 11vw, 4.4rem)" }}>{editando ? f.projeto || "Projeto" : "O que você vai fazer?"}</h1>
+        <p className="olho">{editando ? `Editar ${T.item}` : novo(T)}</p>
+        <h1 className="titulo pequeno">{editando ? f.projeto || cap(T.item) : "O que você vai fazer?"}</h1>
       </header>
 
-      <Campo rotulo="Projeto ou serviço">
-        <input value={f.projeto} onChange={(e) => u("projeto", e.target.value)} placeholder="Ex.: Revisão do capítulo 4" autoFocus={!editando} />
+      <Campo rotulo={cap(T.item)}>
+        <input value={f.projeto} onChange={(e) => u("projeto", e.target.value)} placeholder={T.exItem} autoFocus={!editando} />
       </Campo>
 
       <div className="campo">
-        <span>Cliente</span>
+        <span>{cap(T.cliente)}</span>
         <div className="chips">
           {clientes.map((c) => <Chip key={c.id} bolinha cor={c.cor} ativo={f.client_id === c.id} onClick={() => u("client_id", c.id)}>{c.nome}</Chip>)}
-          {f.client_id && <Chip onClick={() => u("client_id", "")}>Sem cliente</Chip>}
-          <Chip onClick={async () => { const novo = await onNovoCliente(); if (novo) u("client_id", novo.id); }}><Icone nome="mais" width="16" height="16" /> Novo cliente</Chip>
+          {f.client_id && <Chip onClick={() => u("client_id", "")}>Sem {T.cliente}</Chip>}
+          <Chip onClick={async () => { const novo = await onNovoCliente(); if (novo) u("client_id", novo.id); }}><Icone nome="mais" width="16" height="16" /> Novo {T.cliente}</Chip>
         </div>
       </div>
 
@@ -62,13 +64,13 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, onNovo
 
       <div className="duas">
         <Campo rotulo="Início"><input type="date" value={f.inicio} onChange={(e) => u("inicio", e.target.value)} /></Campo>
-        <Campo rotulo="Prazo de entrega"><input type="date" value={f.prazo} onChange={(e) => u("prazo", e.target.value)} /></Campo>
+        <Campo rotulo={T.prazo}><input type="date" value={f.prazo} onChange={(e) => u("prazo", e.target.value)} /></Campo>
       </div>
 
       <div className="campo">
         <span>Em que pé está</span>
         <div className="chips">
-          {STATUSES.map((s) => <Chip key={s} cor={STATUS_COR[s]} ativo={f.status === s} onClick={() => escolherStatus(s)}>{STATUS_CURTO[s]}</Chip>)}
+          {T.etapas.map((s) => <Chip key={s} cor={STATUS_COR[s]} ativo={f.status === s} onClick={() => escolherStatus(s)}>{T.status[s]}</Chip>)}
         </div>
         {f.status === "Validação" && <small>Com o cliente: o prazo fica suspenso e não conta como atraso.</small>}
       </div>
@@ -86,8 +88,8 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, onNovo
           </div>
         </div>
         <div className="campo">
-          <span>Nota fiscal</span>
-          <select value={f.nf} onChange={(e) => u("nf", e.target.value)} aria-label="Nota fiscal">
+          <span>{T.nota}</span>
+          <select value={f.nf} onChange={(e) => u("nf", e.target.value)} aria-label={T.nota}>
             <option value="">—</option>
             {NF.map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
@@ -95,12 +97,12 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, onNovo
       </div>
 
       <Campo rotulo="Observações">
-        <textarea value={f.obs} onChange={(e) => u("obs", e.target.value)} placeholder="Contato, link da pasta, detalhes combinados…" />
+        <textarea value={f.obs} onChange={(e) => u("obs", e.target.value)} placeholder={T.exObs} />
       </Campo>
 
       <div className="botoes">
         <button type="submit" className="botao" disabled={!valido || salvando}>
-          {salvando ? "Salvando…" : editando ? "Salvar alterações" : "Adicionar projeto"}
+          {salvando ? "Salvando…" : editando ? "Salvar alterações" : `Adicionar ${T.item}`}
         </button>
         <button type="button" className="botao fantasma" onClick={() => voltar("/projetos")}>Cancelar</button>
       </div>

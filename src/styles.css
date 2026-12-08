@@ -443,3 +443,59 @@ input[type="date"] { min-height: 3rem; }
 .botao-google svg { width: 22px; height: 22px; margin-top: 0; }
 .ou { display: flex; align-items: center; gap: 0.8rem; color: var(--tinta-3); font-size: 0.85rem; }
 .ou::before, .ou::after { content: ""; flex: 1; border-top: 1px solid var(--linha); }
+
+/* ── v7: peças novas, no mesmo estilo da v6 ──────────────────────────── */
+/* Cartão: setinha indica que abre */
+.cartao { cursor: pointer; }
+.cartao .seta-cartao { order: 9; width: 1rem; height: 1rem; color: var(--tinta-3); margin-left: auto; }
+.cartao .rapido + .seta-cartao, .cartao .rapido ~ .seta-cartao { margin-left: 0; }
+.cartao:hover .seta-cartao { color: var(--acento); }
+
+/* Avatar com foto */
+.avatar { overflow: hidden; }
+.avatar.com-foto { border-color: var(--linha); }
+.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avatar.grande { width: 5.5rem; height: 5.5rem; font-size: 2.4rem; }
+.botao-avatar { background: none; border: 0; padding: 0; }
+.foto-perfil { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
+
+/* Profissões */
+.profissoes { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); }
+.profissoes button { display: grid; gap: 0.15rem; text-align: left; padding: 0.8rem 0.9rem; background: var(--fundo-2); border: 1.5px solid var(--linha); color: var(--tinta); }
+.profissoes button small { color: var(--tinta-2); font-size: 0.85rem; }
+.profissoes button[aria-checked="true"] { border-color: var(--acento); box-shadow: inset 0 0 0 1px var(--acento); }
+.dica { color: var(--tinta-3); font-size: 0.88rem; }
+.progresso { grid-template-columns: repeat(4, 1fr); }
+.profissoes b { font-family: var(--display); font-weight: 400; font-size: 1.5rem; letter-spacing: 0.03em; line-height: 1; }
+
+/* Dinheiro | Notas */
+.troca { display: inline-flex; margin-top: 1rem; border: 1.5px solid var(--linha); overflow: hidden; }
+.troca button { background: none; border: 0; padding: 0.45rem 1rem 0.3rem; font-family: var(--display); font-size: 1.3rem; letter-spacing: 0.04em; color: var(--tinta-2); }
+.troca button[aria-pressed="true"] { background: var(--acento); color: var(--sobre-acento); }
+@media (min-width: 900px) { .troca { display: none; } }
+
+/* Notas */
+.lista-notas button { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 1rem; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--linha); padding: 0.85rem 0.2rem; color: inherit; }
+.lista-notas button:hover { background: var(--fundo-2); }
+.lista-notas .n-tipo { font-weight: 600; }
+.lista-notas strong { color: var(--tinta); }
+.lista-notas strong { font-family: var(--display); font-weight: 400; font-size: 1.45rem; line-height: 1; }
+.lista-notas small { grid-column: 1 / -1; color: var(--tinta-2); font-size: 0.86rem; }
+.aviso-acao { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; border: 0; border-left: 4px solid var(--acento); color: var(--tinta); text-align: left; margin-top: 0.5rem; }
+.marcar { display: grid; border-top: 1px solid var(--linha); }
+.marcar label { display: grid; grid-template-columns: auto 1fr auto; gap: 0.8rem; align-items: center; padding: 0.7rem 0.2rem; border-bottom: 1px solid var(--linha); cursor: pointer; }
+.marcar input { width: 1.25rem; height: 1.25rem; min-height: 0; accent-color: var(--acento); }
+.marcar span { display: grid; }
+.marcar small { color: var(--tinta-2); font-size: 0.85rem; }
+.marcar em { font-style: normal; font-weight: 600; }
+.total-nota { display: flex; justify-content: space-between; align-items: baseline; padding: 0.8rem 1rem; background: var(--fundo-2); }
+.total-nota strong { font-family: var(--display); font-weight: 400; font-size: 1.8rem; color: var(--acento); }
+.campo textarea.resumo { font-family: ui-monospace, Consolas, monospace; font-size: 0.82rem; min-height: 12rem; }
+
+/* Títulos um pouco menores (pedido do Lucas, v7) */
+.titulo { font-size: clamp(2.6rem, 10.5vw, 4.4rem); }
+.titulo.pequeno, .detalhe .titulo { font-size: clamp(2.3rem, 8.5vw, 3.6rem); }
+.passos-tela h1 { font-size: clamp(2.6rem, 10.5vw, 3.8rem); }
+.vitrine h1 { font-size: clamp(3rem, 13vw, 6.2rem); }
+.secao-cabeca h2 { font-size: 1.8rem; }
+.placar strong { font-size: clamp(1.8rem, 8vw, 2.9rem); }

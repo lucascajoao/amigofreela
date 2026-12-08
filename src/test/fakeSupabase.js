@@ -25,7 +25,7 @@ class FakeAuth {
     if (this.db.users[email]) return { data: {}, error: { message: "User already registered" } };
     const user = { id: uid(), email };
     this.db.users[email] = { user, password };
-    this.db.tables.profiles.push({ id: user.id, nome: "", whatsapp: "", plano: "trial", trial_ends_at: new Date(Date.now() + 15 * 86400000).toISOString() });
+    this.db.tables.profiles.push({ id: user.id, nome: "", whatsapp: "", profissao: "freela", foto: "", plano: "trial", trial_ends_at: new Date(Date.now() + 15 * 86400000).toISOString() });
     this.session = { user, access_token: "t" };
     this._emit("SIGNED_IN");
     return { data: { user, session: this.session }, error: null };
@@ -59,6 +59,7 @@ class Query {
   order() { return this; }
   not() { return this; }
   eq(col, val) { this.filters.push((r) => r[col] === val); return this; }
+  in(col, vals) { this.filters.push((r) => vals.includes(r[col])); return this; }
   maybeSingle() { this.mode = "maybe"; return this; }
   single() { this.mode = "one"; return this; }
   insert(p) { this.op = "insert"; this.payload = p; return this; }
@@ -95,12 +96,12 @@ class Query {
 }
 
 export function criarFakeSupabase() {
-  const db = { users: {}, tables: { profiles: [], clients: [], freelances: [] } };
+  const db = { users: {}, tables: { profiles: [], clients: [], freelances: [], notas: [] } };
   db.auth = new FakeAuth(db);
   async function rpc(nome) {
     if (nome !== "delete_my_account") return { data: null, error: { message: `função ${nome} não existe` } };
     const id = db.auth.session?.user.id;
-    for (const t of ["freelances", "clients"]) db.tables[t] = db.tables[t].filter((r) => r.user_id !== id);
+    for (const t of ["freelances", "clients", "notas"]) db.tables[t] = db.tables[t].filter((r) => r.user_id !== id);
     db.tables.profiles = db.tables.profiles.filter((r) => r.id !== id);
     for (const [email, u] of Object.entries(db.users)) if (u.user.id === id) delete db.users[email];
     return { data: null, error: null };

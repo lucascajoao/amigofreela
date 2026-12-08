@@ -128,9 +128,11 @@ export function diasDesde(iso, agora = new Date()) {
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
 // Uma frase curta sobre onde o projeto está, e o "tom" para colorir.
-export function situacao(f, agora = new Date()) {
+// T: vocabulário da profissão (profissoes.js); sem ele, usa o de freelancer.
+export function situacao(f, agora = new Date(), T = {}) {
+  const entrega = T.entrega || "entrega";
   if (f.status === "Finalizado") {
-    return f.pago ? { texto: "Concluído e pago", tom: "feito" } : { texto: "Entregue · falta receber", tom: "cobrar" };
+    return f.pago ? { texto: "Concluído e pago", tom: "feito" } : { texto: T.feito || "Entregue · falta receber", tom: "cobrar" };
   }
   if (f.status === "Validação") {
     const n = diasDesde(f.status_desde, agora);
@@ -138,24 +140,32 @@ export function situacao(f, agora = new Date()) {
   }
   const d = diasRestantes(f, agora);
   const pre = f.status === "Ajustes" ? "Ajustes: " : "";
-  if (d === null) return { texto: `${pre}sem prazo`, tom: "neutro" };
-  if (d < 0) return { texto: `${pre}${plural(-d, "dia", "dias")} de atraso`, tom: "atraso" };
-  if (d === 0) return { texto: `${pre}entrega hoje`, tom: "atraso" };
-  if (d === 1) return { texto: `${pre}entrega amanhã`, tom: "perto" };
+  if (d === null) return { texto: `${pre}sem data`, tom: "neutro" };
+  if (d < 0) return { texto: `${pre}${plural(-d, "dia", "dias")} ${T.atraso || "de atraso"}`, tom: "atraso" };
+  if (d === 0) return { texto: `${pre}${entrega} hoje`, tom: "atraso" };
+  if (d === 1) return { texto: `${pre}${entrega} amanhã`, tom: "perto" };
   if (d <= 5) return { texto: `${pre}faltam ${d} dias`, tom: "perto" };
-  return { texto: `${pre}entrega ${fmtCurto(prazoEfetivo(f))}`, tom: "ok" };
+  return { texto: `${pre}${entrega} ${fmtCurto(prazoEfetivo(f))}`, tom: "ok" };
 }
 
 export const soma = (lista) => lista.reduce((a, f) => a + (Number(f.valor) || 0), 0);
 
 // O que cada status pede como próximo passo (usado na tela do projeto).
-export function proximosPassos(f) {
+export function proximosPassos(f, T) {
+  if (T?.passos) return T.passos[f.status] || [["Em processo", "Reabrir"]];
   switch (f.status) {
     case "Em processo": return [["Validação", "Enviei para o cliente validar"], ["Finalizado", "Entreguei a versão final"]];
     case "Validação": return [["Finalizado", "Cliente aprovou"], ["Ajustes", "Voltou com ajustes"]];
     case "Ajustes": return [["Validação", "Reenviei para validação"], ["Finalizado", "Entreguei a versão final"]];
     default: return [["Em processo", "Reabrir projeto"]];
   }
+}
+
+// Filtra por período (AAAA-MM-DD, inclusive) usando uma data do projeto.
+export function noPeriodo(iso, de, ate) {
+  if (!iso) return false;
+  const d = String(iso).slice(0, 10);
+  return (!de || d >= de) && (!ate || d <= ate);
 }
 
 // Totais por mês (AAAA-MM) do prazo, para o gráfico do financeiro.

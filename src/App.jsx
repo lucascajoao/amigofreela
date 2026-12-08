@@ -6,7 +6,8 @@ import { diasDeTeste } from "./lib/prazos.js";
 import { ir, useRota, voltar } from "./lib/rota.js";
 import { useTema } from "./lib/tema.js";
 import { problemaSenha } from "./lib/validacao.js";
-import { Carregando, Icone, Marca, STATUS_CURTO, Toast, useConfirmar } from "./components/ui.jsx";
+import { TermosProvider, cap, novo, termos } from "./lib/profissoes.js";
+import { Avatar, Carregando, Icone, Marca, Toast, useConfirmar } from "./components/ui.jsx";
 import Auth from "./components/Auth.jsx";
 import Onboarding from "./components/Onboarding.jsx";
 import Hoje from "./telas/Hoje.jsx";
@@ -16,12 +17,15 @@ import FormProjeto from "./telas/FormProjeto.jsx";
 import Dinheiro from "./telas/Dinheiro.jsx";
 import { CORES_CLIENTE, Cliente, Clientes, FolhaCliente } from "./telas/Clientes.jsx";
 import Perfil from "./telas/Perfil.jsx";
+import { FolhaExportar, FormNota, Notas } from "./telas/Notas.jsx";
 
-const ABAS = [
+// Abas: [rota, rótulo, ícone]. "Notas" aparece na lateral; no celular fica dentro de Dinheiro.
+const abasDe = (T) => [
   ["hoje", "Hoje", "hoje"],
-  ["projetos", "Projetos", "projetos"],
+  ["projetos", cap(T.itens), "projetos"],
   ["dinheiro", "Dinheiro", "dinheiro"],
-  ["clientes", "Clientes", "clientes"],
+  ["notas", T.notas, "nota"],
+  ["clientes", cap(T.clientes), "clientes"],
 ];
 
 export default function App({ sb = clientePadrao }) {
@@ -84,6 +88,7 @@ function Principal({ sb, sessao, tema, onTema }) {
   const [dados, setDados] = useState(null);
   const [erroCarga, setErroCarga] = useState("");
   const [folhaCliente, setFolhaCliente] = useState(null);
+  const [exportando, setExportando] = useState(false);
   const resolverNovoCliente = useRef(null);
   const arquivo = useRef(null);
   const [toast, setToast] = useState(null);
@@ -136,12 +141,14 @@ function Principal({ sb, sessao, tema, onTema }) {
   }
   if (!dados) return <Carregando texto="Carregando seus projetos…" />;
 
-  const { perfil, clientes, freelas } = dados;
+  const { perfil, clientes, freelas, notas } = dados;
+  const T = termos(perfil?.profissao);
+  const fotoGoogle = sessao.user.user_metadata?.avatar_url || sessao.user.user_metadata?.picture || "";
 
   if (!perfil?.nome) {
     return (
-      <Onboarding nomeSugerido={sessao.user.user_metadata?.full_name || sessao.user.user_metadata?.name || ""} onConcluir={async ({ nome, whatsapp, clientes: novos }) => {
-        await api.salvarPerfil(sb, userId, { nome, whatsapp });
+      <Onboarding nomeSugerido={sessao.user.user_metadata?.full_name || sessao.user.user_metadata?.name || ""} onConcluir={async ({ nome, whatsapp, profissao, clientes: novos }) => {
+        await api.salvarPerfil(sb, userId, { nome, whatsapp, profissao });
         for (const c of novos) await api.salvarCliente(sb, c);
         await carregar();
         ir("/hoje", { substituir: true });
@@ -151,12 +158,24 @@ function Principal({ sb, sessao, tema, onTema }) {
 
   // ── Ações ────────────────────────────────────────────────────────────────
   const onPago = (f) => executar(() => api.marcarPago(sb, f.id, !f.pago), f.pago ? "Pagamento desmarcado" : "Pagamento registrado");
-  const onStatus = (f, status, prazoAjuste) => executar(() => api.mudarStatus(sb, f.id, status, prazoAjuste), `Agora: ${STATUS_CURTO[status]}`);
-  const onNF = (f, nf) => executar(() => api.marcarNF(sb, f.id, nf), nf ? `Nota fiscal: ${nf.toLowerCase()}` : "Nota fiscal limpa");
+  const onStatus = (f, status, prazoAjuste) => executar(() => api.mudarStatus(sb, f.id, status, prazoAjuste), `Agora: ${T.status[status]}`);
+  const onNF = (f, nf) => executar(() => api.marcarNF(sb, f.id, nf), nf ? `${T.nota}: ${nf.toLowerCase()}` : `${T.nota}: limpo`);
 
   async function onExcluirProjeto(f) {
-    const sim = await confirmar({ titulo: "Excluir projeto?", texto: `“${f.projeto}” some da lista e dos totais. Não dá para desfazer.`, sim: "Excluir", perigo: true });
-    if (sim && (await executar(() => api.excluirFreela(sb, f.id), "Projeto excluído"))) ir("/projetos", { substituir: true });
+    const sim = await confirmar({ titulo: `Excluir ${T.item}?`, texto: `“${f.projeto}” some da lista e dos totais. Não dá para desfazer.`, sim: "Excluir", perigo: true });
+    if (sim && (await executar(() => api.excluirFreela(sb, f.id), `${cap(T.item)} excluíd${T.g}`))) ir("/projetos", { substituir: true });
+  }
+
+  async function salvarNota(n, ids, idsAntes) {
+    const r = await executar(() => api.salvarNota(sb, n, ids, idsAntes), n.id ? "Alterações salvas" : `${T.nota} cadastrad${T.nota === "Recibo" ? "o" : "a"}`);
+    if (!r) return false;
+    ir("/notas", { substituir: true });
+    return true;
+  }
+
+  async function excluirNota(n) {
+    const sim = await confirmar({ titulo: "Excluir?", texto: `Os ${T.itens} desta ${T.nota.toLowerCase()} continuam, e voltam para “a emitir”.`, sim: "Excluir", perigo: true });
+    if (sim && (await executar(() => api.excluirNota(sb, n.id), "Excluído"))) ir("/notas", { substituir: true });
   }
 
   function novoCliente() {
@@ -169,21 +188,21 @@ function Principal({ sb, sessao, tema, onTema }) {
   }
 
   async function salvarCliente(c) {
-    const r = await executar(() => api.salvarCliente(sb, c), c.id ? "Cliente atualizado" : "Cliente adicionado");
+    const r = await executar(() => api.salvarCliente(sb, c), c.id ? "Salvo" : `${cap(T.cliente)} adicionado`);
     if (r) fecharFolhaCliente(c.id ? null : r);
     return r;
   }
 
   async function excluirCliente(c) {
-    const sim = await confirmar({ titulo: `Excluir ${c.nome}?`, texto: "Os projetos dele continuam, mas ficam sem cliente.", sim: "Excluir cliente", perigo: true });
-    if (sim && (await executar(() => api.excluirCliente(sb, c.id), "Cliente excluído"))) {
+    const sim = await confirmar({ titulo: `Excluir ${c.nome}?`, texto: `Os ${T.itens} continuam, mas ficam sem ${T.cliente}.`, sim: "Excluir", perigo: true });
+    if (sim && (await executar(() => api.excluirCliente(sb, c.id), "Excluído"))) {
       fecharFolhaCliente();
       ir("/clientes", { substituir: true });
     }
   }
 
   async function salvarProjeto(f) {
-    const r = await executar(() => api.salvarFreela(sb, f), f.id ? "Projeto atualizado" : "Projeto adicionado");
+    const r = await executar(() => api.salvarFreela(sb, f), f.id ? "Alterações salvas" : `${cap(T.item)} adicionad${T.g}`);
     if (!r) return false;
     if (f.id) voltar(`/projeto/${f.id}`);
     else ir(r?.id ? `/projeto/${r.id}` : "/projetos", { substituir: true });
@@ -205,15 +224,15 @@ function Principal({ sb, sessao, tema, onTema }) {
     try { itens = linhasParaFreelas(lerCSV(await file.text())); }
     catch (err) { return avisar(err.message, true); }
     if (!itens.length) return avisar("Nenhum projeto encontrado na planilha.", true);
-    const sim = await confirmar({ titulo: `Importar ${itens.length} ${itens.length === 1 ? "projeto" : "projetos"}?`, texto: "Os clientes que ainda não existem são criados automaticamente.", sim: "Importar" });
+    const sim = await confirmar({ titulo: `Importar ${itens.length} ${itens.length === 1 ? T.item : T.itens}?`, texto: `Os ${T.clientes} que ainda não existem são criados automaticamente.`, sim: "Importar" });
     if (!sim) return;
     const ok = await executar(() => api.importarFreelas(sb, itens, clientes, CORES_CLIENTE),
-      (r) => `${r.projetos} projetos importados${r.clientesNovos ? `, ${r.clientesNovos} clientes novos` : ""}`);
+      (r) => `${r.projetos} ${T.itens} importados${r.clientesNovos ? `, ${r.clientesNovos} ${T.clientes} novos` : ""}`);
     if (ok) ir("/projetos");
   }
 
   async function apagarDados() {
-    const sim = await confirmar({ titulo: "Apagar tudo?", texto: "Todos os seus projetos e clientes serão apagados. Não dá para desfazer. Se quiser, exporte a planilha antes.", sim: "Apagar tudo", perigo: true });
+    const sim = await confirmar({ titulo: "Apagar tudo?", texto: `Todos os seus ${T.itens}, ${T.clientes} e ${T.notas.toLowerCase()} serão apagados. Não dá para desfazer. Se quiser, exporte a planilha antes.`, sim: "Apagar tudo", perigo: true });
     if (sim && (await executar(() => api.apagarMeusDados(sb), "Dados apagados"))) ir("/hoje", { substituir: true });
   }
 
@@ -226,36 +245,44 @@ function Principal({ sb, sessao, tema, onTema }) {
 
   // ── Qual tela mostrar ───────────────────────────────────────────────────
   const [tela = "hoje", id, acao] = rota.partes;
-  const abaAtiva = { projeto: "projetos", novo: "projetos", cliente: "clientes", perfil: "" }[tela] ?? tela;
-  const subtela = ["projeto", "novo", "cliente", "perfil"].includes(tela);
+  const abaAtiva = { projeto: "projetos", novo: "projetos", cliente: "clientes", nota: "notas", perfil: "" }[tela] ?? tela;
+  const abaCelular = abaAtiva === "notas" ? "dinheiro" : abaAtiva;
+  const subtela = ["projeto", "novo", "cliente", "perfil", "nota"].includes(tela);
   const freela = id ? freelas.find((f) => f.id === id) : null;
   const dias = diasDeTeste(perfil.trial_ends_at);
-  const iniciais = perfil.nome.trim().split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
+  const ABAS = abasDe(T);
+  const ABAS_CELULAR = ABAS.filter(([k]) => k !== "notas");
+  const notasPorId = Object.fromEntries(notas.map((n) => [n.id, n]));
 
   let conteudo;
   if (tela === "projetos") conteudo = <Projetos key={rota.params.f || "p"} freelas={freelas} clientes={clientes} clientesPorId={clientesPorId} filtroInicial={rota.params.f} onPago={onPago} />;
   else if (tela === "projeto" && acao === "editar") conteudo = freela
     ? <FormProjeto key={freela.id} inicial={freela} clientes={clientes} onNovoCliente={novoCliente} onSalvar={salvarProjeto} />
     : <Projeto f={null} />;
-  else if (tela === "projeto") conteudo = <Projeto f={freela} cliente={clientesPorId[freela?.client_id]} onStatus={onStatus} onPago={onPago} onNF={onNF} onExcluir={onExcluirProjeto} />;
+  else if (tela === "projeto") conteudo = <Projeto f={freela} cliente={clientesPorId[freela?.client_id]} nota={notasPorId[freela?.nota_id]} onStatus={onStatus} onPago={onPago} onNF={onNF} onExcluir={onExcluirProjeto} />;
   else if (tela === "novo") conteudo = <FormProjeto key="novo" clientes={clientes} clienteSugerido={rota.params.cliente} onNovoCliente={novoCliente} onSalvar={salvarProjeto} />;
+  else if (tela === "notas") conteudo = <Notas notas={notas} freelas={freelas} clientesPorId={clientesPorId} onExportar={() => setExportando(true)} />;
+  else if (tela === "nota") conteudo = id === "nova" || notasPorId[id]
+    ? <FormNota key={id} nota={notasPorId[id]} freelas={freelas} clientes={clientes} clientesPorId={clientesPorId} clienteSugerido={rota.params.cliente} onSalvar={salvarNota} onExcluir={excluirNota} />
+    : <Notas notas={notas} freelas={freelas} clientesPorId={clientesPorId} onExportar={() => setExportando(true)} />;
   else if (tela === "dinheiro") conteudo = <Dinheiro freelas={freelas} clientes={clientes} clientesPorId={clientesPorId} onPago={onPago} />;
   else if (tela === "clientes") conteudo = <Clientes clientes={clientes} freelas={freelas} onNovo={() => setFolhaCliente({})} />;
   else if (tela === "cliente") conteudo = <Cliente c={clientesPorId[id]} freelas={freelas} clientesPorId={clientesPorId} onEditar={(c) => setFolhaCliente(c)} onPago={onPago} />;
   else if (tela === "perfil") conteudo = (
-    <Perfil perfil={perfil} email={sessao.user.email} tema={tema} onTema={onTema}
+    <Perfil perfil={perfil} email={sessao.user.email} fotoGoogle={fotoGoogle} tema={tema} onTema={onTema} onAviso={avisar} onExportarPeriodo={() => setExportando(true)}
       onSalvar={(p) => executar(() => api.salvarPerfil(sb, userId, p), "Perfil salvo")}
       onExportar={exportar} onImportar={() => arquivo.current?.click()} onApagarDados={apagarDados} onExcluirConta={excluirConta} onSair={() => api.sair(sb)} />
   );
   else conteudo = <Hoje perfil={perfil} freelas={freelas} clientesPorId={clientesPorId} onPago={onPago} onImportar={() => arquivo.current?.click()} />;
 
-  const reserva = tela === "cliente" ? "/clientes" : tela === "perfil" ? "/hoje" : acao === "editar" ? `/projeto/${id}` : "/projetos";
+  const reserva = tela === "cliente" ? "/clientes" : tela === "perfil" ? "/hoje" : tela === "nota" ? "/notas" : acao === "editar" ? `/projeto/${id}` : "/projetos";
 
   return (
+    <TermosProvider value={T}>
     <div className="app">
       <aside className="lateral">
         <Marca onClick={() => ir("/hoje")} />
-        <button type="button" className="botao" onClick={() => ir("/novo")}><Icone nome="mais" /> Novo projeto</button>
+        <button type="button" className="botao" onClick={() => ir("/novo")}><Icone nome="mais" /> {novo(T)}</button>
         <nav aria-label="Seções">
           {ABAS.map(([k, rotulo, icone]) => (
             <a key={k} href={`#/${k}`} aria-current={abaAtiva === k ? "page" : undefined} onClick={(e) => { e.preventDefault(); ir(`/${k}`); }}>
@@ -265,7 +292,7 @@ function Principal({ sb, sessao, tema, onTema }) {
         </nav>
         <div className="rodape-lateral">
           <button type="button" className="quem" onClick={() => ir("/perfil")} aria-current={tela === "perfil" ? "page" : undefined}>
-            <span className="avatar">{iniciais}</span>
+            <Avatar perfil={perfil} fotoGoogle={fotoGoogle} />
             <span><b style={{ color: "var(--tinta)", fontWeight: 600 }}>{perfil.nome}</b><br />Perfil e ajustes</span>
           </button>
         </div>
@@ -280,20 +307,20 @@ function Principal({ sb, sessao, tema, onTema }) {
             ? <button type="button" className="voltar" onClick={() => voltar(reserva)}><Icone nome="voltar" width="20" height="20" /> Voltar</button>
             : <Marca onClick={() => ir("/hoje")} />}
           <span style={{ marginLeft: "auto" }} />
-          {tela !== "perfil" && <button type="button" className="avatar" onClick={() => ir("/perfil")} aria-label="Abrir perfil">{iniciais}</button>}
+          {tela !== "perfil" && <button type="button" className="botao-avatar" onClick={() => ir("/perfil")} aria-label="Abrir perfil"><Avatar perfil={perfil} fotoGoogle={fotoGoogle} /></button>}
         </header>
         <main className="conteudo">{conteudo}</main>
       </div>
 
       <nav className="navegacao" aria-label="Seções">
-        {ABAS.slice(0, 2).map(([k, rotulo, icone]) => (
-          <a key={k} href={`#/${k}`} aria-current={abaAtiva === k ? "page" : undefined} onClick={(e) => { e.preventDefault(); ir(`/${k}`); }}>
+        {ABAS_CELULAR.slice(0, 2).map(([k, rotulo, icone]) => (
+          <a key={k} href={`#/${k}`} aria-current={abaCelular === k ? "page" : undefined} onClick={(e) => { e.preventDefault(); ir(`/${k}`); }}>
             <Icone nome={icone} /><span>{rotulo}</span>
           </a>
         ))}
-        <button type="button" className="mais" aria-label="Novo projeto" onClick={() => ir("/novo")}><Icone nome="mais" /></button>
-        {ABAS.slice(2).map(([k, rotulo, icone]) => (
-          <a key={k} href={`#/${k}`} aria-current={abaAtiva === k ? "page" : undefined} onClick={(e) => { e.preventDefault(); ir(`/${k}`); }}>
+        <button type="button" className="mais" aria-label={novo(T)} onClick={() => ir("/novo")}><Icone nome="mais" /></button>
+        {ABAS_CELULAR.slice(2).map(([k, rotulo, icone]) => (
+          <a key={k} href={`#/${k}`} aria-current={abaCelular === k ? "page" : undefined} onClick={(e) => { e.preventDefault(); ir(`/${k}`); }}>
             <Icone nome={icone} /><span>{rotulo}</span>
           </a>
         ))}
@@ -305,8 +332,12 @@ function Principal({ sb, sessao, tema, onTema }) {
       {folhaCliente && (
         <FolhaCliente inicial={folhaCliente} onSalvar={salvarCliente} onExcluir={excluirCliente} onFechar={() => fecharFolhaCliente()} />
       )}
+      {exportando && (
+        <FolhaExportar nome={perfil.nome} freelas={freelas} notas={notas} clientesPorId={clientesPorId} onFechar={() => setExportando(false)} onAviso={avisar} />
+      )}
       {janelaConfirmar}
       <Toast toast={toast} />
     </div>
+    </TermosProvider>
   );
 }

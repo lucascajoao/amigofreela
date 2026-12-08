@@ -16,25 +16,37 @@ const dia = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return [d
 if (!params.has("vazio")) {
   await sb.auth.signUp({ email: "demo@amigofreela.com", password: "demo123" });
   const u = sb.auth.session.user.id;
-  sb.db.tables.profiles[0].nome = "Lucas João";
+  const psi = params.get("prof") === "psicologia";
+  Object.assign(sb.db.tables.profiles[0], { nome: psi ? "Marina Alves" : "Rafa Souza", profissao: psi ? "psicologia" : "freela" });
   const cli = (id, nome, cor) => ({ id, user_id: u, nome, cor });
-  sb.db.tables.clients.push(cli("opet", "Opet", "#F5A03A"), cli("ml", "Multiverso das Letras", "#B9A2F2"), cli("gov", "Gov SP", "#5CCDC1"), cli("pol", "Poliedro", "#FF7A66"));
-  const f = (id, client_id, projeto, valor, status, prazo, extra = {}) => ({ id, user_id: u, client_id, projeto, valor, status, prazo, inicio: dia(-20), prazo_ajuste: "", pago: false, pago_em: "", status_desde: dia(-3), nf: "", obs: "", ...extra });
-  sb.db.tables.freelances.push(
-    f("1", "opet", "Autoria 2 EM — Cap. 5", 1200, "Em processo", dia(1)),
-    f("2", "opet", "Autoria 1 EFAI — Cap. 5", 990, "Em processo", dia(6)),
-    f("3", "ml", "Revisão EF6-GEO-UN8-C15", 128, "Em processo", dia(-2)),
-    f("4", "gov", "AF_ART_09_04_03", 500, "Ajustes", dia(-30), { prazo_ajuste: dia(3) }),
-    f("5", "opet", "Autoria 2 EM — Cap. 4", 1200, "Validação", dia(-5), { status_desde: dia(-6) }),
-    f("6", "pol", "Elaboração — 4º ano", 720, "Em processo", dia(12)),
-    f("7", "pol", "Elaboração — 3º ano", 820, "Finalizado", dia(-8), { nf: "A emitir" }),
-    f("8", "opet", "Autoria 2 EM — Cap. 3", 1200, "Finalizado", dia(-35), { pago: true, pago_em: dia(-20), nf: "Emitida" }),
-    f("9", "ml", "Revisão EF6-POR-U1-C1", 176, "Finalizado", dia(-40), { pago: true, pago_em: dia(-30), nf: "Emitida" }),
-    f("10", "gov", "AF_ART_08_02_01", 500, "Finalizado", dia(-70), { pago: true, pago_em: dia(-60) }),
-    f("11", "ml", "Revisão EF7-HIS-U2", 240, "Finalizado", dia(-100), { pago: true, pago_em: dia(-90) }),
-    f("12", "opet", "Autoria 2 EM — Cap. 2", 1200, "Finalizado", dia(-130), { pago: true, pago_em: dia(-110) }),
-    f("13", "gov", "AF_ART_09_04_04", 500, "Validação", dia(4), { status_desde: dia(-1) }),
-  );
+  const f = (id, client_id, projeto, valor, status, prazo, extra = {}) => ({ id, user_id: u, client_id, projeto, valor, status, prazo, inicio: dia(-20), prazo_ajuste: "", pago: false, pago_em: "", status_desde: dia(-3), nf: "", obs: "", nota_id: "", ...extra });
+  if (psi) {
+    sb.db.tables.clients.push(cli("a", "M. S.", "#F5A03A"), cli("b", "J. R.", "#B9A2F2"), cli("c", "L. C.", "#5CCDC1"));
+    sb.db.tables.freelances.push(
+      f("1", "a", "Sessão semanal", 220, "Em processo", dia(1)),
+      f("2", "b", "Sessão semanal", 220, "Em processo", dia(2)),
+      f("3", "c", "Avaliação inicial", 300, "Em processo", dia(-1)),
+      f("4", "a", "Sessão semanal", 220, "Finalizado", dia(-6)),
+      f("5", "b", "Sessão semanal", 220, "Finalizado", dia(-5), { pago: true, pago_em: dia(-5) }),
+      f("6", "a", "Sessão semanal", 220, "Finalizado", dia(-13), { pago: true, pago_em: dia(-13) }),
+    );
+  } else {
+    sb.db.tables.clients.push(cli("pad", "Padaria Pão Quente", "#F5A03A"), cli("ag", "Agência Norte", "#B9A2F2"), cli("es", "Escola Horizonte", "#5CCDC1"), cli("lj", "Loja Bicicleta Azul", "#FF7A66"));
+    sb.db.tables.notas.push({ id: "n1", user_id: u, tipo: "NFS-e", numero: "118", emitida_em: dia(-20), client_id: "ag", obs: "" });
+    sb.db.tables.freelances.push(
+      f("1", "pad", "Identidade visual", 1800, "Em processo", dia(1)),
+      f("2", "ag", "Posts de dezembro", 950, "Em processo", dia(6)),
+      f("3", "lj", "Fotos do catálogo", 600, "Em processo", dia(-2)),
+      f("4", "es", "Folder da matrícula", 500, "Ajustes", dia(-30), { prazo_ajuste: dia(3) }),
+      f("5", "ag", "Vídeo institucional", 2400, "Validação", dia(-5), { status_desde: dia(-6) }),
+      f("6", "pad", "Cardápio", 720, "Em processo", dia(12)),
+      f("7", "lj", "Banner do site", 820, "Finalizado", dia(-8), { nf: "A emitir" }),
+      f("8", "ag", "Posts de novembro", 950, "Finalizado", dia(-35), { pago: true, pago_em: dia(-20), nf: "Emitida", nota_id: "n1" }),
+      f("9", "ag", "Roteiro do vídeo", 400, "Finalizado", dia(-40), { pago: true, pago_em: dia(-21), nf: "Emitida", nota_id: "n1" }),
+      f("10", "es", "Cartazes", 500, "Finalizado", dia(-70), { pago: true, pago_em: dia(-6) }),
+      f("11", "lj", "Etiquetas", 240, "Finalizado", dia(-100), { pago: true, pago_em: dia(-90) }),
+    );
+  }
   sb.auth._emit("SIGNED_IN");
 }
 

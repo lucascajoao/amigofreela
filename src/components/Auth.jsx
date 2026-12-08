@@ -61,7 +61,7 @@ export default function Auth({ sb }) {
       <section className="vitrine">
         <div className="marca"><img src="/icon-192.png" alt="" /> <span>Amigo<b>Freela</b></span></div>
         <h1>Seus freelas<br /><em className="carimbo">em dia.</em></h1>
-        <p className="lead">Prazos, clientes e pagamentos num lugar só. Feito por um freelancer, para quem vive de entregar.</p>
+        <p className="lead">Prazos, clientes e pagamentos num lugar só. Para quem trabalha por conta própria: freelas, aulas, atendimentos, serviços.</p>
         <ul>
           <li><b>Prazos</b>Quando o trabalho está com o cliente, o prazo pausa. Quando volta com ajustes, você define o novo.</li>
           <li><b>Dinheiro</b>Quanto falta receber, de quem, e quanto já entrou no mês.</li>

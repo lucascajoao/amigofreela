@@ -1,14 +1,8 @@
 import { useState } from "react";
-import { STATUSES, brl, fmtDate, proximosPassos, situacao } from "../lib/prazos.js";
+import { brl, fmtDate, proximosPassos, situacao } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
-import { Chip, Folha, Icone, STATUS_COR, STATUS_CURTO } from "../components/ui.jsx";
-
-const EXPLICA = {
-  "Em processo": "Você está trabalhando nele. O prazo está correndo.",
-  "Validação": "Está com o cliente. O prazo fica suspenso até ele responder, então não conta como atraso.",
-  "Ajustes": "O cliente pediu mudanças. Vale o prazo do ajuste, não o original.",
-  "Finalizado": "Entregue. Agora só falta o dinheiro cair, se ainda não caiu.",
-};
+import { cap, useTermos } from "../lib/profissoes.js";
+import { Chip, Folha, Icone, STATUS_COR } from "../components/ui.jsx";
 
 // Ao voltar para Ajustes, o prazo original já foi cumprido: pergunta o novo.
 export function PedirPrazoAjuste({ projeto, atual, onConfirmar, onCancelar }) {
@@ -27,20 +21,22 @@ export function PedirPrazoAjuste({ projeto, atual, onConfirmar, onCancelar }) {
   );
 }
 
-export default function Projeto({ f, cliente, onStatus, onPago, onNF, onExcluir }) {
+export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onExcluir }) {
+  const T = useTermos();
   const [pedirAjuste, setPedirAjuste] = useState(false);
   if (!f) {
     return (
       <div className="cabeca">
         <h1 className="titulo">Não encontrado</h1>
-        <p className="lead">Esse projeto foi apagado ou o link está errado.</p>
-        <div><button type="button" className="botao" onClick={() => ir("/projetos", { substituir: true })}>Ver projetos</button></div>
+        <p className="lead">Foi apagado ou o link está errado.</p>
+        <div><button type="button" className="botao" onClick={() => ir("/projetos", { substituir: true })}>Ver {T.itens}</button></div>
       </div>
     );
   }
 
-  const sit = situacao(f);
-  const idx = STATUSES.indexOf(f.status);
+  const sit = situacao(f, new Date(), T);
+  const etapas = T.etapas.includes(f.status) ? T.etapas : [...T.etapas.slice(0, -1), f.status, T.etapas.at(-1)];
+  const idx = etapas.indexOf(f.status);
   const cor = STATUS_COR[f.status];
 
   function passo(status) {
@@ -51,7 +47,7 @@ export default function Projeto({ f, cliente, onStatus, onPago, onNF, onExcluir 
   return (
     <article className="detalhe" style={{ "--cor": cor }}>
       <header className="cabeca">
-        <p className="cliente-nome" style={{ "--cor": cliente?.cor }}>{cliente?.nome || "Sem cliente"}</p>
+        <p className="cliente-nome" style={{ "--cor": cliente?.cor }}>{cliente?.nome || `Sem ${T.cliente}`}</p>
         <h1 className="titulo">{f.projeto}</h1>
         <div className="grande-valor">
           <span className={f.pago ? "tom-feito" : ""}>{brl(f.valor)}</span>
@@ -59,10 +55,10 @@ export default function Projeto({ f, cliente, onStatus, onPago, onNF, onExcluir 
         </div>
       </header>
 
-      <ol className="etapas" aria-label="Etapas">
-        {STATUSES.map((s, i) => (
+      <ol className="etapas" aria-label="Etapas" style={{ gridTemplateColumns: `repeat(${etapas.length}, 1fr)` }}>
+        {etapas.map((s, i) => (
           <li key={s} className={`etapa${i === idx ? " agora" : i < idx ? " passou" : ""}`} aria-current={i === idx ? "step" : undefined}>
-            {STATUS_CURTO[s]}
+            {T.status[s]}
             {s === "Validação" && <i>prazo pausa</i>}
             {s === "Ajustes" && f.prazo_ajuste && <i>até {fmtDate(f.prazo_ajuste).slice(0, 5)}</i>}
           </li>
@@ -72,9 +68,9 @@ export default function Projeto({ f, cliente, onStatus, onPago, onNF, onExcluir 
       <div style={{ display: "grid", gap: "1rem" }}>
         <section className="passo-box">
           <h2>E agora?</h2>
-          <p>{EXPLICA[f.status]}</p>
+          <p>{T.explica[f.status]}</p>
           <div className="botoes pilha">
-            {proximosPassos(f).map(([status, rotulo], i) => (
+            {proximosPassos(f, T).map(([status, rotulo], i) => (
               <button key={status} type="button" className={`botao${i ? " linha" : ""}`} onClick={() => passo(status)}>
                 {rotulo} <Icone nome="seta" />
               </button>
@@ -88,18 +84,25 @@ export default function Projeto({ f, cliente, onStatus, onPago, onNF, onExcluir 
           <button type="button" className={`botao${f.pago ? " fantasma" : ""}`} onClick={() => onPago(f)}>
             {f.pago ? "Desfazer: ainda não recebi" : <><Icone nome="check" /> Recebi o pagamento</>}
           </button>
-          <span className="rotulo" style={{ marginTop: ".3rem" }}>Nota fiscal</span>
-          <div className="chips">
-            {["A emitir", "Emitida", "Não se aplica"].map((n) => (
-              <Chip key={n} ativo={f.nf === n} onClick={() => onNF(f, f.nf === n ? "" : n)}>{n}</Chip>
-            ))}
-          </div>
+          <span className="rotulo" style={{ marginTop: ".3rem" }}>{T.nota}</span>
+          {nota ? (
+            <button type="button" className="ligacao" style={{ justifySelf: "start" }} onClick={() => ir(`/nota/${nota.id}`)}>
+              Está {T.nota === "Recibo" ? "no recibo" : "na nota"} {nota.tipo}{nota.numero ? ` nº ${nota.numero}` : ""} de {fmtDate(nota.emitida_em)}
+            </button>
+          ) : (
+            <div className="chips">
+              {["A emitir", "Emitida", "Não se aplica"].map((n) => (
+                <Chip key={n} ativo={f.nf === n} onClick={() => onNF(f, f.nf === n ? "" : n)}>{n}</Chip>
+              ))}
+              {f.pago && <Chip onClick={() => ir(`/nota/nova${f.client_id ? `?cliente=${f.client_id}` : ""}`)}><Icone nome="mais" width="16" height="16" /> Cadastrar</Chip>}
+            </div>
+          )}
         </section>
       </div>
 
       <div style={{ display: "grid", gap: "1.2rem", alignContent: "start" }}>
         <dl className="pares">
-          <div><dt>Prazo</dt><dd>{fmtDate(f.prazo)}</dd></div>
+          <div><dt>{T.prazo.split(" ")[0] === "Prazo" ? "Prazo" : "Data"}</dt><dd>{fmtDate(f.prazo)}</dd></div>
           {f.prazo_ajuste && <div><dt>Prazo do ajuste</dt><dd>{fmtDate(f.prazo_ajuste)}</dd></div>}
           <div><dt>Início</dt><dd>{fmtDate(f.inicio)}</dd></div>
           <div><dt>Status desde</dt><dd>{fmtDate(f.status_desde)}</dd></div>

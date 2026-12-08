@@ -54,15 +54,18 @@ export async function enviarRedefinicao(sb, email) {
 
 // ── Dados ────────────────────────────────────────────────────────────────────
 export async function carregarTudo(sb, userId) {
-  const [perfil, clientes, freelas] = await Promise.all([
+  const [perfil, clientes, freelas, notas] = await Promise.all([
     sb.from("profiles").select("*").eq("id", userId).maybeSingle(),
     sb.from("clients").select("*").order("nome"),
     sb.from("freelances").select("*").order("created_at", { ascending: false }),
+    sb.from("notas").select("*").order("emitida_em", { ascending: false }),
   ]);
   return {
     perfil: check(perfil),
     clientes: check(clientes) || [],
     freelas: (check(freelas) || []).map(normalizaFreela),
+    // Antes da migração v7 a tabela não existe: o app segue funcionando sem notas.
+    notas: notas.error && /notas|42P01|does not exist/i.test(`${notas.error.code} ${notas.error.message}`) ? [] : (check(notas) || []).map(normalizaNota),
   };
 }
 
@@ -80,7 +83,19 @@ export function normalizaFreela(f) {
     pago_em: f.pago_em || "",
     status_desde: f.status_desde || "",
     nf: f.nf || "",
+    nota_id: f.nota_id || "",
     obs: f.obs || "",
+  };
+}
+
+export function normalizaNota(n) {
+  return {
+    id: n.id,
+    tipo: n.tipo || "NFS-e",
+    numero: n.numero || "",
+    emitida_em: n.emitida_em || "",
+    client_id: n.client_id || "",
+    obs: n.obs || "",
   };
 }
 
@@ -101,8 +116,36 @@ function paraBanco(f) {
   };
 }
 
-export async function salvarPerfil(sb, userId, { nome, whatsapp }) {
-  return check(await sb.from("profiles").update({ nome: nome.trim(), whatsapp: whatsapp.trim() }).eq("id", userId));
+// Só manda os campos informados (nome, whatsapp, profissao, foto).
+export async function salvarPerfil(sb, userId, p) {
+  const row = {};
+  if (p.nome !== undefined) row.nome = p.nome.trim().slice(0, 120);
+  if (p.whatsapp !== undefined) row.whatsapp = p.whatsapp.trim();
+  if (p.profissao !== undefined) row.profissao = p.profissao;
+  if (p.foto !== undefined) row.foto = p.foto;
+  return check(await sb.from("profiles").update(row).eq("id", userId));
+}
+
+// ── Notas fiscais / recibos ──────────────────────────────────────────────────
+// Salva a nota e vincula exatamente os projetos escolhidos: os marcados viram
+// "Emitida"; os que saíram da nota voltam para "A emitir".
+export async function salvarNota(sb, n, idsProjetos, idsAntes = []) {
+  const row = {
+    tipo: n.tipo, numero: (n.numero || "").trim().slice(0, 60), emitida_em: n.emitida_em || hojeISO(),
+    client_id: n.client_id || null, obs: (n.obs || "").slice(0, 2000),
+  };
+  let id = n.id;
+  if (id) check(await sb.from("notas").update(row).eq("id", id));
+  else id = check(await sb.from("notas").insert(row).select().single()).id;
+  const sairam = idsAntes.filter((x) => !idsProjetos.includes(x));
+  if (sairam.length) check(await sb.from("freelances").update({ nota_id: null, nf: "A emitir" }).in("id", sairam));
+  if (idsProjetos.length) check(await sb.from("freelances").update({ nota_id: id, nf: "Emitida" }).in("id", idsProjetos));
+  return { id };
+}
+
+export async function excluirNota(sb, id) {
+  check(await sb.from("freelances").update({ nota_id: null, nf: "A emitir" }).eq("nota_id", id));
+  return check(await sb.from("notas").delete().eq("id", id));
 }
 
 export async function salvarFreela(sb, f) {
@@ -177,5 +220,6 @@ export async function excluirMinhaConta(sb) {
 // Apaga clientes e projetos do usuário, mantendo a conta.
 export async function apagarMeusDados(sb) {
   check(await sb.from("freelances").delete().not("id", "is", null));
+  check(await sb.from("notas").delete().not("id", "is", null));
   check(await sb.from("clients").delete().not("id", "is", null));
 }

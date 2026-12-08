@@ -1,11 +1,14 @@
 import { useState } from "react";
-import { STATUSES, brlCurto, compararPorPrazo, isAtrasado, isConcluido, soma } from "../lib/prazos.js";
+import { brlCurto, compararPorPrazo, isAtrasado, isConcluido, soma } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
-import { CartaoProjeto, Chip, Icone, STATUS_COR, STATUS_CURTO } from "../components/ui.jsx";
+import { CartaoProjeto, Chip, Icone, STATUS_COR } from "../components/ui.jsx";
+import { cap, useTermos } from "../lib/profissoes.js";
 
 const CHAVE_VISTA = "amigofreela-vista";
 
 export default function Projetos({ freelas, clientes, clientesPorId, filtroInicial, onPago }) {
+  const T = useTermos();
+  const STATUSES = T.etapas;
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState(filtroInicial || "andamento");
   const [cliente, setCliente] = useState("");
@@ -19,9 +22,9 @@ export default function Projetos({ freelas, clientes, clientesPorId, filtroInici
   const filtros = [
     ["andamento", "Em andamento", (f) => !isConcluido(f)],
     ["atrasados", "Atrasados", (f) => isAtrasado(f)],
-    ...STATUSES.map((s) => [s, STATUS_CURTO[s], (f) => f.status === s]),
+    ...STATUSES.map((s) => [s, T.status[s], (f) => f.status === s]),
     ["receber", "A receber", (f) => !f.pago],
-    ["nf", "NF a emitir", (f) => f.nf === "A emitir"],
+    ["nf", `${T.nota} a emitir`, (f) => f.nf === "A emitir"],
     ["todos", "Todos", () => true],
   ];
   const regra = (filtros.find((x) => x[0] === filtro) || filtros[0])[2];
@@ -44,8 +47,8 @@ export default function Projetos({ freelas, clientes, clientesPorId, filtroInici
   return (
     <>
       <header className="cabeca">
-        <p className="olho">{freelas.length} {freelas.length === 1 ? "projeto" : "projetos"} no total</p>
-        <h1 className="titulo">Projetos</h1>
+        <p className="olho">{freelas.length} {freelas.length === 1 ? T.item : T.itens} no total</p>
+        <h1 className="titulo">{cap(T.itens)}</h1>
       </header>
 
       <div className="ferramentas">
@@ -53,7 +56,7 @@ export default function Projetos({ freelas, clientes, clientesPorId, filtroInici
           <label className="busca">
             <span className="sr">Buscar</span>
             <Icone nome="busca" />
-            <input className="entrada" type="search" placeholder="Buscar projeto ou cliente" value={busca} onChange={(e) => setBusca(e.target.value)} />
+            <input className="entrada" type="search" placeholder={`Buscar ${T.item} ou ${T.cliente}`} value={busca} onChange={(e) => setBusca(e.target.value)} />
           </label>
           <div className="alternar" role="group" aria-label="Forma de ver">
             <button type="button" aria-pressed={vista === "lista"} aria-label="Ver em lista" onClick={() => mudarVista("lista")}><Icone nome="lista" /></button>
@@ -69,7 +72,7 @@ export default function Projetos({ freelas, clientes, clientesPorId, filtroInici
         )}
         <div className="linha-ferr">
           <select className="seletor" value={cliente} onChange={(e) => setCliente(e.target.value)} aria-label="Cliente">
-            <option value="">Todos os clientes</option>
+            <option value="">Todos os {T.clientes}</option>
             {clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
           </select>
           <select className="seletor" value={ordem} onChange={(e) => setOrdem(e.target.value)} aria-label="Ordem">
@@ -87,7 +90,7 @@ export default function Projetos({ freelas, clientes, clientesPorId, filtroInici
             const pagosEscondidos = s === "Finalizado" ? base.filter((f) => f.status === s && f.pago).length : 0;
             return (
               <section key={s} className="coluna" style={{ "--cor": STATUS_COR[s] }} aria-label={s}>
-                <h3>{STATUS_CURTO[s]} <small>{itens.length}</small></h3>
+                <h3>{T.status[s]} <small>{itens.length}</small></h3>
                 <p className="total">{brlCurto(soma(itens))}{s === "Validação" ? " · prazo suspenso" : ""}</p>
                 {itens.length === 0 && <p className="vazia">Nada aqui.</p>}
                 {itens.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} semSelo onPago={s === "Finalizado" ? onPago : undefined} />)}
@@ -103,7 +106,7 @@ export default function Projetos({ freelas, clientes, clientesPorId, filtroInici
       ) : (
         <>
           {visiveis.length === 0
-            ? <p className="vazio">{freelas.length ? "Nenhum projeto com esse filtro." : "Você ainda não cadastrou projetos."}</p>
+            ? <p className="vazio">{freelas.length ? `Nada com esse filtro.` : `Você ainda não cadastrou ${T.itens}.`}</p>
             : <div className="lista-projetos" style={{ borderTop: "2px solid var(--linha-forte)" }}>
                 {visiveis.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} onPago={f.status === "Finalizado" ? onPago : undefined} />)}
               </div>}

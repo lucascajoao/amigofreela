@@ -2,15 +2,17 @@ import { useState } from "react";
 import { brlCurto, isConcluido, prazoEfetivo, soma } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
 import { CartaoProjeto, Folha, Icone } from "../components/ui.jsx";
+import { cap, novo, useTermos } from "../lib/profissoes.js";
 
 export const CORES_CLIENTE = ["#F5A03A", "#5CCDC1", "#B9A2F2", "#FF7A66", "#84CC87", "#6FA8E8", "#E987C4", "#D9B44A"];
 
 export function Clientes({ clientes, freelas, onNovo }) {
+  const T = useTermos();
   return (
     <>
       <header className="cabeca">
-        <p className="olho">para quem você trabalha</p>
-        <h1 className="titulo">Clientes</h1>
+        <p className="olho">{T.perguntaClientes.replace("?", "").toLowerCase()}</p>
+        <h1 className="titulo">{cap(T.clientes)}</h1>
       </header>
       <div className="grade-clientes">
         {clientes.map((c) => {
@@ -20,7 +22,7 @@ export function Clientes({ clientes, freelas, onNovo }) {
           return (
             <button key={c.id} type="button" className="cliente-cartao" style={{ "--cor": c.cor }} onClick={() => ir(`/cliente/${c.id}`)}>
               <h3>{c.nome}</h3>
-              <p>{itens.length} {itens.length === 1 ? "projeto" : "projetos"} · {abertos} em aberto</p>
+              <p>{itens.length} {itens.length === 1 ? T.item : T.itens} · {abertos} em aberto</p>
               <div className="numeros">
                 <div><b>{brlCurto(soma(itens))}</b><span>Total</span></div>
                 <div><b className={deve ? "tom-cobrar" : ""}>{brlCurto(deve)}</b><span>A receber</span></div>
@@ -28,18 +30,19 @@ export function Clientes({ clientes, freelas, onNovo }) {
             </button>
           );
         })}
-        <button type="button" className="cliente-novo" onClick={onNovo}><Icone nome="mais" width="28" height="28" />Novo cliente</button>
+        <button type="button" className="cliente-novo" onClick={onNovo}><Icone nome="mais" width="28" height="28" />Novo {T.cliente}</button>
       </div>
     </>
   );
 }
 
 export function Cliente({ c, freelas, clientesPorId, onEditar, onPago }) {
+  const T = useTermos();
   if (!c) {
     return (
       <div className="cabeca">
         <h1 className="titulo">Não encontrado</h1>
-        <div><button type="button" className="botao" onClick={() => ir("/clientes", { substituir: true })}>Ver clientes</button></div>
+        <div><button type="button" className="botao" onClick={() => ir("/clientes", { substituir: true })}>Ver {T.clientes}</button></div>
       </div>
     );
   }
@@ -50,10 +53,10 @@ export function Cliente({ c, freelas, clientesPorId, onEditar, onPago }) {
   return (
     <>
       <header className="cabeca" style={{ borderTop: `6px solid ${c.cor}`, marginTop: "1rem", paddingTop: "1.2rem" }}>
-        <p className="olho">cliente</p>
+        <p className="olho">{T.cliente}</p>
         <h1 className="titulo">{c.nome}</h1>
         <div className="botoes" style={{ marginTop: ".6rem" }}>
-          <button type="button" className="botao pequeno" onClick={() => ir(`/novo?cliente=${c.id}`)}><Icone nome="mais" /> Projeto para {c.nome}</button>
+          <button type="button" className="botao pequeno" onClick={() => ir(`/novo?cliente=${c.id}`)}><Icone nome="mais" /> {novo(T)}</button>
           <button type="button" className="botao pequeno linha" onClick={() => onEditar(c)}><Icone nome="editar" /> Editar</button>
         </div>
       </header>
@@ -70,7 +73,7 @@ export function Cliente({ c, freelas, clientesPorId, onEditar, onPago }) {
       </section>
       {fechados.length > 0 && (
         <section className="secao">
-          <div className="secao-cabeca"><h2>Histórico</h2><small>{fechados.length} concluídos e pagos</small></div>
+          <div className="secao-cabeca"><h2>Histórico</h2><small>{fechados.length} concluíd{T.g}s e pag{T.g}s</small></div>
           <div className="lista-projetos">{fechados.map((f) => <CartaoProjeto key={f.id} f={f} cliente={c} onAbrir={abrir} semSelo />)}</div>
         </section>
       )}
@@ -79,6 +82,7 @@ export function Cliente({ c, freelas, clientesPorId, onEditar, onPago }) {
 }
 
 export function FolhaCliente({ inicial, onSalvar, onExcluir, onFechar }) {
+  const T = useTermos();
   const [c, setC] = useState({ nome: "", cor: CORES_CLIENTE[0], ...inicial });
   const [salvando, setSalvando] = useState(false);
   async function salvar(e) {
@@ -89,10 +93,10 @@ export function FolhaCliente({ inicial, onSalvar, onExcluir, onFechar }) {
     if (!ok) setSalvando(false);
   }
   return (
-    <Folha titulo={c.id ? "Editar cliente" : "Novo cliente"} onFechar={onFechar}>
+    <Folha titulo={c.id ? `Editar ${T.cliente}` : `Novo ${T.cliente}`} onFechar={onFechar}>
       <form className="form" onSubmit={salvar}>
         <label className="campo"><span>Nome</span>
-          <input value={c.nome} onChange={(e) => setC({ ...c, nome: e.target.value })} placeholder="Ex.: Editora Opet" />
+          <input value={c.nome} onChange={(e) => setC({ ...c, nome: e.target.value })} placeholder={T.exCliente} />
         </label>
         <div className="campo">
           <span>Cor</span>
@@ -103,8 +107,8 @@ export function FolhaCliente({ inicial, onSalvar, onExcluir, onFechar }) {
           </div>
         </div>
         <div className="botoes pilha">
-          <button type="submit" className="botao" disabled={!c.nome.trim() || salvando}>{salvando ? "Salvando…" : "Salvar cliente"}</button>
-          {c.id && <button type="button" className="botao perigo" onClick={() => onExcluir(c)}>Excluir cliente</button>}
+          <button type="submit" className="botao" disabled={!c.nome.trim() || salvando}>{salvando ? "Salvando…" : "Salvar"}</button>
+          {c.id && <button type="button" className="botao perigo" onClick={() => onExcluir(c)}>Excluir</button>}
           <button type="button" className="botao fantasma" data-fechar onClick={onFechar}>Cancelar</button>
         </div>
       </form>

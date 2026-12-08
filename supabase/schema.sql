@@ -1,5 +1,6 @@
 -- AmigoFreela — estrutura do banco (rodar UMA vez num projeto Supabase novo:
 -- SQL Editor → New query → colar tudo → Run).
+-- Depois, rode também migracao-v7.sql (profissão, foto e notas fiscais).
 
 -- ── Perfis ────────────────────────────────────────────────────────────────────
 create table public.profiles (

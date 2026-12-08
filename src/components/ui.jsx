@@ -1,6 +1,7 @@
 // Peças de interface reaproveitadas em todas as telas.
 import { useEffect, useRef, useState } from "react";
 import { brlCurto, situacao } from "../lib/prazos.js";
+import { cap, useTermos } from "../lib/profissoes.js";
 
 // ── Ícones (traço simples, herdam a cor do texto) ──────────────────────────
 const P = {
@@ -23,6 +24,10 @@ const P = {
   x: "M6 6l12 12M18 6L6 18",
   alerta: "M12 4l9 16H3L12 4zM12 10v4M12 17h.01",
   relogio: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2",
+  nota: "M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7",
+  email: "M3 6h18v12H3zM3 7l9 6 9-6",
+  copiar: "M9 9h11v11H9zM5 15H4V4h11v1",
+  camera: "M4 8h3l2-3h6l2 3h3v11H4zM12 10.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
 };
 
 export function Icone({ nome, ...resto }) {
@@ -39,24 +44,27 @@ export const STATUS_COR = { "Em processo": "var(--acento)", "Validação": "var(
 export const STATUS_CURTO = { "Em processo": "Fazendo", "Validação": "Com o cliente", "Ajustes": "Ajustes", "Finalizado": "Finalizado" };
 
 export function Selo({ status }) {
-  return <span className={`selo st-${STATUS_CLASSE[status] || "processo"}`}>{status}</span>;
+  const T = useTermos();
+  return <span className={`selo st-${STATUS_CLASSE[status] || "processo"}`}>{T.status[status] || status}</span>;
 }
 
 // ── Cartão de projeto ───────────────────────────────────────────────────────
 export function CartaoProjeto({ f, cliente, onAbrir, onPago, esmaecido, semSelo }) {
-  const sit = situacao(f);
+  const T = useTermos();
+  const sit = situacao(f, new Date(), T);
   return (
     <div className={`cartao${esmaecido ? " esmaecido" : ""}`} style={{ "--cor": cliente?.cor }} role="button" tabIndex={0}
       onClick={() => onAbrir(f)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onAbrir(f))}>
       <div>
-        <div className="cliente">{cliente?.nome || "Sem cliente"}</div>
+        <div className="cliente">{cliente?.nome || `Sem ${T.cliente}`}</div>
         <div className="nome">{f.projeto}</div>
       </div>
       <div className={`valor${f.pago ? " pago" : ""}`}>{brlCurto(f.valor)}</div>
       <div className="rodape">
         <span className={`sit tom-${sit.tom}`}>{sit.texto}</span>
         {!semSelo && <Selo status={f.status} />}
-        {f.nf === "A emitir" && <span className="tom-cobrar">NF a emitir</span>}
+        {f.nf === "A emitir" && <span className="tom-cobrar">{T.nota} a emitir</span>}
+        <Icone nome="seta" className="seta-cartao" />
         {onPago && (
           <button type="button" className={`rapido${f.pago ? " feito" : ""}`} onClick={(e) => { e.stopPropagation(); onPago(f); }}
             aria-label={f.pago ? `Desmarcar pagamento de ${f.projeto}` : `Marcar ${f.projeto} como pago`}>
@@ -157,3 +165,16 @@ export function Marca({ onClick }) {
     </button>
   );
 }
+
+// Foto do perfil: a que a pessoa enviou, a do Google ou as iniciais.
+export function Avatar({ perfil, fotoGoogle, grande, ...resto }) {
+  const iniciais = (perfil?.nome || "?").trim().split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
+  const foto = perfil?.foto || fotoGoogle;
+  return (
+    <span className={`avatar${grande ? " grande" : ""}${foto ? " com-foto" : ""}`} {...resto}>
+      {foto ? <img src={foto} alt="" referrerPolicy="no-referrer" /> : iniciais}
+    </span>
+  );
+}
+
+export { cap };

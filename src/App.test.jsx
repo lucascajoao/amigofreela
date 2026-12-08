@@ -27,14 +27,17 @@ describe("fluxo completo", () => {
     fireEvent.change(screen.getByLabelText("Senha"), { target: { value: "segredo1" } });
     fireEvent.click(screen.getByRole("button", { name: "Criar conta grátis" }));
 
-    // Primeiros passos: nome → WhatsApp → clientes
+    // Primeiros passos: nome → profissão → WhatsApp → clientes
     await screen.findByText("Como podemos te chamar?");
     fireEvent.change(screen.getByPlaceholderText("Como quer ser chamado"), { target: { value: "Lucas João" } });
+    fireEvent.click(screen.getByRole("button", { name: /Continuar/ }));
+    await screen.findByText("O que você faz?");
+    expect(screen.getByRole("radio", { name: /Freelancer/ }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: /Continuar/ }));
     await screen.findByText("Qual é o seu WhatsApp?");
     fireEvent.click(screen.getByRole("button", { name: /Continuar/ }));
     await screen.findByText("Para quem você trabalha?");
-    fireEvent.change(screen.getByPlaceholderText("Nome do cliente"), { target: { value: "Editora Opet" } });
+    fireEvent.change(screen.getByPlaceholderText("Ex.: Padaria Pão Quente"), { target: { value: "Editora Opet" } });
     fireEvent.click(screen.getByLabelText("Adicionar cliente"));
     fireEvent.click(screen.getByRole("button", { name: /Começar/ }));
 
@@ -44,8 +47,8 @@ describe("fluxo completo", () => {
     expect(sb.db.tables.clients.map((c) => c.nome)).toEqual(["Editora Opet"]);
 
     // Novo projeto, com valor no formato brasileiro
-    fireEvent.click(screen.getByRole("button", { name: /Cadastrar o primeiro freela/ }));
-    fireEvent.change(await screen.findByPlaceholderText("Ex.: Revisão do capítulo 4"), { target: { value: "Autoria cap. 5" } });
+    fireEvent.click(within(document.querySelector(".boas-vindas")).getByRole("button", { name: /Novo projeto/ }));
+    fireEvent.change(await screen.findByPlaceholderText("Ex.: Identidade visual de uma padaria"), { target: { value: "Autoria cap. 5" } });
     fireEvent.click(screen.getByRole("button", { name: "Editora Opet" }));
     fireEvent.change(screen.getByLabelText("Valor em reais"), { target: { value: "1.200,50" } });
     fireEvent.click(screen.getByRole("button", { name: "Adicionar projeto" }));
@@ -118,7 +121,7 @@ describe("segurança e Google", () => {
   it("WhatsApp é guardado só com números; número inválido é barrado", async () => {
     window.history.replaceState(null, "", "#/perfil");
     const sb = await entrarComDados();
-    const campo = await screen.findByPlaceholderText("(13) 99999-9999");
+    const campo = await screen.findByPlaceholderText("(11) 91234-5678");
     fireEvent.change(campo, { target: { value: "123" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar perfil" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/não parece um WhatsApp/);
@@ -137,5 +140,48 @@ describe("segurança e Google", () => {
     await screen.findByRole("button", { name: /Entrar com Google/ });
     expect(sb.db.tables.freelances).toHaveLength(0);
     expect(sb.db.tables.profiles).toHaveLength(0);
+  });
+});
+
+describe("v7: profissões e notas", () => {
+  it("psicologia: troca o vocabulário e as etapas", async () => {
+    window.history.replaceState(null, "", "#/projeto/f1");
+    const sb = criarFakeSupabase();
+    await sb.auth.signUp({ email: "p@b.com", password: "segredo1" });
+    const u = sb.auth.session.user.id;
+    Object.assign(sb.db.tables.profiles[0], { nome: "Ana", profissao: "psicologia" });
+    sb.db.tables.freelances.push({ id: "f1", user_id: u, client_id: "", projeto: "Sessão", valor: 200, status: "Em processo", prazo: "2099-01-01", prazo_ajuste: "", nf: "", obs: "", pago: false });
+    render(<App sb={sb} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Atendimento realizado/ }));
+    await screen.findByText("Agora: Realizado");
+    expect(sb.db.tables.freelances[0].status).toBe("Finalizado");
+    expect(screen.queryByText("Com o cliente")).toBeNull();
+    expect(screen.getAllByText("Sem paciente").length).toBeGreaterThan(0);
+  });
+
+  it("cadastrar nota vincula os projetos pagos e excluir devolve para “a emitir”", async () => {
+    window.history.replaceState(null, "", "#/nota/nova");
+    const sb = await entrarComDados([
+      { id: "f1", projeto: "Logo", valor: 300, status: "Finalizado", pago: true, pago_em: "2026-11-05", prazo: "2026-11-01", nf: "A emitir" },
+      { id: "f2", projeto: "Site", valor: 700, status: "Finalizado", pago: true, pago_em: "2026-11-10", prazo: "2026-11-01" },
+      { id: "f3", projeto: "Cartaz", valor: 90, status: "Em processo", prazo: "2099-01-01" },
+    ]);
+    fireEvent.change(await screen.findByPlaceholderText("Ex.: 123"), { target: { value: "42" } });
+    expect(screen.queryByText("Cartaz")).toBeNull(); // não pago fica de fora
+    fireEvent.click(screen.getByRole("checkbox", { name: /Logo/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Site/ }));
+    expect(screen.getByText("R$ 1.000,00")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cadastrar nota fiscal" }));
+    await screen.findByText("Nota fiscal cadastrada");
+    const nota = sb.db.tables.notas[0];
+    expect(nota).toMatchObject({ numero: "42", tipo: "NFS-e" });
+    expect(sb.db.tables.freelances.filter((f) => f.nota_id === nota.id).map((f) => f.nf)).toEqual(["Emitida", "Emitida"]);
+
+    fireEvent.click(await screen.findByRole("button", { name: /NFS-e nº 42/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Excluir/ }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Excluir" }));
+    await screen.findByText("Excluído");
+    expect(sb.db.tables.notas).toHaveLength(0);
+    expect(sb.db.tables.freelances.slice(0, 2).map((f) => [f.nota_id, f.nf])).toEqual([[null, "A emitir"], [null, "A emitir"]]);
   });
 });

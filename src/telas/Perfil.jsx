@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { diasDeTeste } from "../lib/prazos.js";
-import { Campo, Icone } from "../components/ui.jsx";
+import { reduzirFoto } from "../lib/foto.js";
+import { LISTA_PROFISSOES, useTermos } from "../lib/profissoes.js";
+import { Avatar, Campo, Icone } from "../components/ui.jsx";
 import { formatarWhatsapp, soDigitos, whatsappValido } from "../lib/validacao.js";
 
 const TEMAS = [
@@ -9,12 +11,22 @@ const TEMAS = [
   ["papel", "Papel", "#f4ecdf", "#2b1d12", "#c95a12"],
 ];
 
-export default function Perfil({ perfil, email, tema, onTema, onSalvar, onExportar, onImportar, onApagarDados, onExcluirConta, onSair }) {
+export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAviso, onExportarPeriodo, onSalvar, onExportar, onImportar, onApagarDados, onExcluirConta, onSair }) {
   const [nome, setNome] = useState(perfil?.nome || "");
   const [wpp, setWpp] = useState(formatarWhatsapp(perfil?.whatsapp || ""));
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   const dias = diasDeTeste(perfil?.trial_ends_at);
+  const T = useTermos();
+  const arquivoFoto = useRef(null);
+  const [enviandoFoto, setEnviandoFoto] = useState(false);
+
+  async function trocarFoto(arquivo) {
+    setEnviandoFoto(true);
+    try { await onSalvar({ foto: await reduzirFoto(arquivo) }); }
+    catch (err) { onAviso?.(err.message, true); }
+    setEnviandoFoto(false);
+  }
 
   async function salvar(e) {
     e.preventDefault();
@@ -27,7 +39,17 @@ export default function Perfil({ perfil, email, tema, onTema, onSalvar, onExport
 
   return (
     <div style={{ maxWidth: "40rem" }}>
-      <header className="cabeca">
+      <header className="cabeca perfil-cabeca">
+        <div className="foto-perfil">
+          <Avatar perfil={perfil} fotoGoogle={fotoGoogle} grande />
+          <div className="botoes">
+            <button type="button" className="botao pequeno linha" onClick={() => arquivoFoto.current?.click()} disabled={enviandoFoto}>
+              <Icone nome="camera" /> {enviandoFoto ? "Enviando…" : perfil?.foto ? "Trocar foto" : "Pôr foto"}
+            </button>
+            {perfil?.foto && <button type="button" className="ligacao" onClick={() => onSalvar({ foto: "" })}>Tirar foto</button>}
+          </div>
+          <input ref={arquivoFoto} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) trocarFoto(f); }} />
+        </div>
         <p className="olho">{email}</p>
         <h1 className="titulo">Perfil</h1>
       </header>
@@ -35,11 +57,24 @@ export default function Perfil({ perfil, email, tema, onTema, onSalvar, onExport
       <form className="form" onSubmit={salvar}>
         <Campo rotulo="Seu nome"><input value={nome} autoComplete="name" onChange={(e) => setNome(e.target.value)} /></Campo>
         <Campo rotulo="WhatsApp" dica="Para avisos de prazo, quando esse recurso chegar.">
-          <input type="tel" inputMode="tel" autoComplete="tel" value={wpp} onChange={(e) => setWpp(e.target.value)} placeholder="(13) 99999-9999" />
+          <input type="tel" inputMode="tel" autoComplete="tel" value={wpp} onChange={(e) => setWpp(e.target.value)} placeholder="(11) 91234-5678" />
         </Campo>
         {erro && <div role="alert" className="aviso">{erro}</div>}
         <div><button type="submit" className="botao" disabled={!nome.trim() || salvando}>{salvando ? "Salvando…" : "Salvar perfil"}</button></div>
       </form>
+
+      <section className="secao">
+        <div className="secao-cabeca"><h2>O que você faz</h2></div>
+        <div className="profissoes" role="radiogroup" aria-label="Profissão" style={{ marginTop: ".8rem" }}>
+          {LISTA_PROFISSOES.map((p) => (
+            <button key={p.id} type="button" role="radio" aria-checked={(perfil?.profissao || "freela") === p.id}
+              onClick={() => p.id !== perfil?.profissao && onSalvar({ profissao: p.id })}>
+              <b>{p.nome}</b><small>{p.desc}</small>
+            </button>
+          ))}
+        </div>
+        <p className="olho" style={{ fontSize: ".95rem", marginTop: ".7rem" }}>Muda só as palavras e as etapas que aparecem. Seus dados continuam os mesmos.</p>
+      </section>
 
       <section className="secao">
         <div className="secao-cabeca"><h2>Aparência</h2></div>
@@ -63,7 +98,8 @@ export default function Perfil({ perfil, email, tema, onTema, onSalvar, onExport
       <section className="secao">
         <div className="secao-cabeca"><h2>Seus dados</h2></div>
         <div className="botoes" style={{ marginTop: ".8rem" }}>
-          <button type="button" className="botao linha" onClick={onExportar}><Icone nome="baixar" /> Exportar planilha</button>
+          <button type="button" className="botao linha" onClick={onExportarPeriodo}><Icone nome="email" /> Planilhas por período e resumo para o contador</button>
+          <button type="button" className="botao linha" onClick={onExportar}><Icone nome="baixar" /> Exportar tudo</button>
           <button type="button" className="botao linha" onClick={onImportar}><Icone nome="subir" /> Importar planilha</button>
         </div>
         <p className="olho" style={{ fontSize: ".95rem", marginTop: ".7rem" }}>
@@ -79,7 +115,7 @@ export default function Perfil({ perfil, email, tema, onTema, onSalvar, onExport
           <button type="button" className="botao perigo" onClick={onExcluirConta}><Icone nome="lixo" /> Excluir minha conta</button>
         </div>
         <p className="olho" style={{ fontSize: ".95rem", marginTop: ".7rem" }}>
-          Excluir a conta apaga seu login, seus projetos e seus clientes de uma vez, como pede a LGPD. Não dá para desfazer.
+          Excluir a conta apaga seu login, seus {T.itens} e seus {T.clientes} de uma vez, como pede a LGPD. Não dá para desfazer.
         </p>
       </section>
     </div>
