@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { diasDeTeste } from "../lib/prazos.js";
+import { ir } from "../lib/rota.js";
 import { reduzirFoto } from "../lib/foto.js";
 import { LISTA_PROFISSOES, useTermos } from "../lib/profissoes.js";
 import { Avatar, Campo, Icone } from "../components/ui.jsx";
@@ -11,7 +12,7 @@ const TEMAS = [
   ["papel", "Papel", "#f4ecdf", "#2b1d12", "#c95a12"],
 ];
 
-export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAviso, onExportarPeriodo, onSalvar, onExportar, onImportar, onApagarDados, onExcluirConta, onSair }) {
+export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAviso, onExportarPeriodo, onSalvar, onExportar, onImportar, onApagarDados, onExcluirConta, onSair, onFeedback, admin }) {
   const [nome, setNome] = useState(perfil?.nome || "");
   const [wpp, setWpp] = useState(formatarWhatsapp(perfil?.whatsapp || ""));
   const [erro, setErro] = useState("");
@@ -90,8 +91,12 @@ export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAvis
       <section className="secao">
         <div className="secao-cabeca"><h2>Plano</h2></div>
         <div className="plano-box" style={{ marginTop: ".8rem" }}>
-          <strong>{perfil?.plano === "ativo" ? "Assinatura ativa" : dias > 0 ? `Teste grátis: ${dias} ${dias === 1 ? "dia" : "dias"}` : "Teste grátis encerrado"}</strong>
-          <p>Depois do teste: R$ 16,90 por mês ou R$ 169 por ano. Durante o beta, o uso é gratuito.</p>
+          <strong>{perfil?.plano === "beta" ? "Beta: uso gratuito" : perfil?.plano === "ativo" ? "Assinatura ativa" : dias > 0 ? `Teste grátis: ${dias} ${dias === 1 ? "dia" : "dias"}` : "Teste grátis encerrado"}</strong>
+          <p>{perfil?.plano === "beta" ? "Obrigado por testar! Antes de começar a cobrar, avisamos com antecedência." : "Depois do teste: R$ 16,90 por mês ou R$ 169 por ano. Durante o beta, o uso é gratuito."}</p>
+        </div>
+        <div className="botoes" style={{ marginTop: ".8rem" }}>
+          {onFeedback && <button type="button" className="botao linha" onClick={onFeedback}><Icone nome="balao" /> Dar feedback</button>}
+          {admin && <button type="button" className="botao linha" onClick={() => ir("/painel")}><Icone nome="painel" /> Painel do beta</button>}
         </div>
       </section>
 

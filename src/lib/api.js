@@ -5,7 +5,13 @@ import { hojeISO } from "./prazos.js";
 // nunca guardar o método numa variável solta — foi isso que quebrou o login
 // na v4 ("Cannot read properties of undefined (reading 'storage')").
 
+// Endereço do app (o site fica na raiz do domínio; o app, em /app/).
+export const enderecoApp = () => `${window.location.origin}/app/`;
+
+export const MSG_BETA = "Esse email ainda não tem convite para o beta. Peça o seu em amigofreela.com.br. Se já foi aprovado, use o mesmo email que pôs no formulário.";
+
 const ERROS_AUTH = [
+  [/AMIGOFREELA_BETA|database error saving new user/i, MSG_BETA],
   [/invalid login credentials/i, "Email ou senha incorretos."],
   [/email not confirmed/i, "Confirme seu email pelo link que enviamos antes de entrar."],
   [/user already registered/i, "Já existe uma conta com esse email. Use \"Entrar\"."],
@@ -33,14 +39,14 @@ export async function entrar(sb, email, password) {
 }
 
 export async function cadastrar(sb, email, password) {
-  return check(await sb.auth.signUp({ email, password }));
+  return check(await sb.auth.signUp({ email, password, options: { emailRedirectTo: enderecoApp() } }));
 }
 
 // Login com Google: o Supabase leva a pessoa ao Google e a traz de volta logada.
 export async function entrarComGoogle(sb) {
   return check(await sb.auth.signInWithOAuth({
     provider: "google",
-    options: { redirectTo: window.location.origin, queryParams: { prompt: "select_account" } },
+    options: { redirectTo: enderecoApp(), queryParams: { prompt: "select_account" } },
   }));
 }
 
@@ -49,23 +55,33 @@ export async function sair(sb) {
 }
 
 export async function enviarRedefinicao(sb, email) {
-  return check(await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin }));
+  return check(await sb.auth.resetPasswordForEmail(email, { redirectTo: enderecoApp() }));
 }
 
 // ── Dados ────────────────────────────────────────────────────────────────────
+// Tabelas mais novas podem ainda não existir no banco (migração não rodada):
+// nesse caso o app segue funcionando sem elas.
+function opcional(res) {
+  if (res.error && /42P01|PGRST20|does not exist|schema cache/i.test(`${res.error.code} ${res.error.message}`)) return [];
+  return check(res) || [];
+}
+
 export async function carregarTudo(sb, userId) {
-  const [perfil, clientes, freelas, notas] = await Promise.all([
+  const [perfil, clientes, freelas, notas, pesquisas, admin] = await Promise.all([
     sb.from("profiles").select("*").eq("id", userId).maybeSingle(),
     sb.from("clients").select("*").order("nome"),
     sb.from("freelances").select("*").order("created_at", { ascending: false }),
     sb.from("notas").select("*").order("emitida_em", { ascending: false }),
+    sb.from("pesquisas").select("rodada").eq("user_id", userId),
+    sb.from("admins").select("user_id").eq("user_id", userId),
   ]);
   return {
     perfil: check(perfil),
     clientes: check(clientes) || [],
     freelas: (check(freelas) || []).map(normalizaFreela),
-    // Antes da migração v7 a tabela não existe: o app segue funcionando sem notas.
-    notas: notas.error && /notas|42P01|does not exist/i.test(`${notas.error.code} ${notas.error.message}`) ? [] : (check(notas) || []).map(normalizaNota),
+    notas: opcional(notas).map(normalizaNota),
+    pesquisasFeitas: opcional(pesquisas).map((p) => p.rodada),
+    admin: opcional(admin).length > 0,
   };
 }
 
@@ -222,4 +238,81 @@ export async function apagarMeusDados(sb) {
   check(await sb.from("freelances").delete().not("id", "is", null));
   check(await sb.from("notas").delete().not("id", "is", null));
   check(await sb.from("clients").delete().not("id", "is", null));
+}
+
+// ── Beta: feedback, pesquisa e erros ─────────────────────────────────────────
+// Versão e aparelho vão junto, para entender o contexto sem perguntar.
+/* global __VERSAO__ */
+export const VERSAO = typeof __VERSAO__ !== "undefined" ? __VERSAO__ : "dev";
+
+export function aparelho() {
+  const n = typeof navigator !== "undefined" ? navigator : {};
+  const tela = typeof window !== "undefined" ? `${window.innerWidth}x${window.innerHeight}` : "";
+  return `${tela} · ${(n.userAgent || "").slice(0, 260)}`.slice(0, 300);
+}
+
+export async function enviarFeedback(sb, { tipo, texto, tela }) {
+  return check(await sb.from("feedbacks").insert({
+    tipo, texto: texto.trim().slice(0, 4000), tela: (tela || "").slice(0, 200), versao: VERSAO, aparelho: aparelho(),
+  }));
+}
+
+export async function meusFeedbacks(sb, userId) {
+  return opcional(await sb.from("feedbacks").select("id, tipo, texto, status, created_at").eq("user_id", userId).order("created_at", { ascending: false }));
+}
+
+export async function responderPesquisa(sb, r) {
+  return check(await sb.from("pesquisas").insert({
+    rodada: r.rodada, desapontado: r.desapontado,
+    beneficio: (r.beneficio || "").trim().slice(0, 1500), melhorar: (r.melhorar || "").trim().slice(0, 1500),
+    recomenda: r.recomenda === "" || r.recomenda === undefined || r.recomenda === null ? null : Number(r.recomenda),
+    pagaria: r.pagaria || "",
+  }));
+}
+
+export async function relatarErro(sb, { mensagem, detalhe, tela }) {
+  return check(await sb.from("erros").insert({
+    mensagem: String(mensagem || "Erro").slice(0, 500), detalhe: String(detalhe || "").slice(0, 4000),
+    tela: (tela || "").slice(0, 200), versao: VERSAO, aparelho: aparelho(),
+  }));
+}
+
+// ── Lista de espera (formulário do site, sem login) ──────────────────────────
+// Email repetido conta como sucesso: não revela quem já está na lista.
+export async function pedirAcessoBeta(sb, p) {
+  const { error } = await sb.from("beta_pedidos").insert({
+    nome: p.nome.trim().slice(0, 120), email: p.email.trim().toLowerCase().slice(0, 200), whatsapp: p.whatsapp || "",
+    profissao: p.profissao, profissao_detalhe: (p.profissao_detalhe || "").trim().slice(0, 120),
+    como_organiza: (p.como_organiza || "").slice(0, 300), maior_dor: (p.maior_dor || "").trim().slice(0, 1500),
+    origem: (p.origem || "").trim().slice(0, 200), aceite: !!p.aceite,
+  });
+  if (error && error.code !== "23505") throw error;
+  return true;
+}
+
+// ── Painel do beta (só administradores; o banco confere) ─────────────────────
+export async function carregarPainel(sb) {
+  const [pedidos, feedbacks, pesquisas, erros, resumo] = await Promise.all([
+    sb.from("beta_pedidos").select("*").order("created_at", { ascending: false }),
+    sb.from("feedbacks").select("*").order("created_at", { ascending: false }),
+    sb.from("pesquisas").select("*").order("created_at", { ascending: false }),
+    sb.from("erros").select("*").order("created_at", { ascending: false }).limit(500),
+    sb.rpc("resumo_beta"),
+  ]);
+  return {
+    pedidos: check(pedidos) || [], feedbacks: check(feedbacks) || [], pesquisas: check(pesquisas) || [],
+    erros: check(erros) || [], resumo: check(resumo) || {},
+  };
+}
+
+export async function decidirPedido(sb, id, status) {
+  return check(await sb.from("beta_pedidos").update({ status, decidido_em: status === "pendente" ? null : new Date().toISOString() }).eq("id", id));
+}
+
+export async function mudarStatusFeedback(sb, id, status) {
+  return check(await sb.from("feedbacks").update({ status }).eq("id", id));
+}
+
+export async function limparErros(sb, ids) {
+  return check(await sb.from("erros").delete().in("id", ids));
 }

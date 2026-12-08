@@ -1,8 +1,10 @@
 {
   "name": "AmigoFreela",
   "short_name": "AmigoFreela",
-  "description": "Prazos, clientes e pagamentos dos seus freelas.",
-  "start_url": "/",
+  "description": "Prazos, clientes e pagamentos de quem trabalha por conta própria.",
+  "id": "/app/",
+  "start_url": "/app/",
+  "scope": "/app/",
   "display": "standalone",
   "background_color": "#15110d",
   "theme_color": "#15110d",

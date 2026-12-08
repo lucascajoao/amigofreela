@@ -1,8 +1,22 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
+const { version } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
+
+// Duas páginas: o site (amigofreela.com.br) e o app (amigofreela.com.br/app).
 export default defineConfig({
   plugins: [react()],
+  define: { __VERSAO__: JSON.stringify(version) },
+  build: {
+    rollupOptions: {
+      input: {
+        site: resolve(import.meta.dirname, "index.html"),
+        app: resolve(import.meta.dirname, "app/index.html"),
+      },
+    },
+  },
   test: {
     environment: "jsdom",
   },

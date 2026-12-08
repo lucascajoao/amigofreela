@@ -1,0 +1,171 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import App from "./App.jsx";
+import { criarFakeSupabase } from "./test/fakeSupabase.js";
+import * as api from "./lib/api.js";
+import { _zerarRelatoErros, configurarRelatoErros, relatar } from "./lib/erros.js";
+import { rodadaPendente } from "./telas/Feedback.jsx";
+import { agruparErros, mensagemConvite, resumoPesquisas } from "./telas/Painel.jsx";
+
+const DIA = 86400000;
+beforeEach(() => { window.history.replaceState(null, "", "/"); window.scrollTo = () => {}; localStorage.clear(); _zerarRelatoErros(); });
+afterEach(cleanup);
+
+async function entrar({ diasDeUso = 1, admin = false, plano = "beta" } = {}) {
+  const sb = criarFakeSupabase();
+  await sb.auth.signUp({ email: "a@b.com", password: "segredo1" });
+  const u = sb.auth.session.user.id;
+  Object.assign(sb.db.tables.profiles[0], { nome: "Lucas João", plano, created_at: new Date(Date.now() - diasDeUso * DIA).toISOString() });
+  if (admin) sb.db.tables.admins.push({ user_id: u });
+  render(<App sb={sb} />);
+  await screen.findByText(/Bom dia|Boa tarde|Boa noite/);
+  return sb;
+}
+
+describe("v8: feedback", () => {
+  it("envia feedback com o tipo e a tela, e a faixa do beta abre a folha", async () => {
+    const sb = await entrar();
+    fireEvent.click(screen.getByRole("button", { name: /Você está no beta/ }));
+    await screen.findByRole("dialog", { name: "Dar feedback" });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Escolha um dos tipos acima.");
+    fireEvent.click(screen.getByRole("button", { name: "Tenho uma ideia" }));
+    fireEvent.change(screen.getByLabelText("Sua mensagem"), { target: { value: "Filtro por ano, por favor" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    await screen.findByText(/Obrigado por ajudar/);
+    const [f] = sb.db.tables.feedbacks;
+    expect(f).toMatchObject({ tipo: "ideia", texto: "Filtro por ano, por favor", tela: "/" });
+    expect(f.aparelho).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("v8: pesquisa", () => {
+  it("quem usa há pouco tempo não vê pesquisa", async () => {
+    await entrar({ diasDeUso: 2 });
+    expect(screen.queryByText(/Pesquisa rápida/)).toBeNull();
+  });
+
+  it("no 8º dia aparece, responde e some", async () => {
+    const sb = await entrar({ diasDeUso: 8 });
+    fireEvent.click(await screen.findByRole("button", { name: "Responder" }));
+    await screen.findByRole("dialog", { name: "Pesquisa rápida" });
+    expect(screen.queryByText(/R\$ 16,90/)).toBeNull(); // pergunta de preço só no 21º dia
+    fireEvent.click(screen.getByRole("button", { name: "Muito desapontado" }));
+    fireEvent.click(screen.getByRole("button", { name: "9" }));
+    fireEvent.click(screen.getByRole("button", { name: "Enviar respostas" }));
+    await screen.findByText(/Suas respostas ajudam/);
+    expect(sb.db.tables.pesquisas[0]).toMatchObject({ rodada: "d7", desapontado: "muito", recomenda: 9 });
+    await waitFor(() => expect(screen.queryByText(/Pesquisa rápida/)).toBeNull());
+  });
+
+  it("'Agora não' esconde por uns dias", async () => {
+    await entrar({ diasDeUso: 8 });
+    fireEvent.click(await screen.findByRole("button", { name: "Agora não" }));
+    await waitFor(() => expect(screen.queryByText(/Pesquisa rápida/)).toBeNull());
+  });
+
+  it("rodada certa por dias de uso", () => {
+    const agora = Date.now();
+    const p = (d) => ({ created_at: new Date(agora - d * DIA).toISOString() });
+    expect(rodadaPendente(p(3), [], agora)).toBe(null);
+    expect(rodadaPendente(p(7.5), [], agora)).toBe("d7");
+    expect(rodadaPendente(p(10), ["d7"], agora)).toBe(null);
+    expect(rodadaPendente(p(22), ["d7"], agora)).toBe("d21");
+    expect(rodadaPendente(p(40), [], agora)).toBe("d21");
+    expect(rodadaPendente(p(40), ["d21"], agora)).toBe(null);
+  });
+});
+
+describe("v8: painel do beta", () => {
+  it("quem não é admin não vê o painel", async () => {
+    await entrar();
+    expect(screen.queryByRole("link", { name: /Painel beta/ })).toBeNull();
+  });
+
+  it("admin aprova da lista de espera e ganha o link do WhatsApp", async () => {
+    const sb = criarFakeSupabase();
+    await api.pedirAcessoBeta(sb, { nome: "Maria Souza", email: "Maria@Ex.com", whatsapp: "11912345678", profissao: "psicologia", como_organiza: "Planilha", maior_dor: "Esqueço de cobrar", aceite: true });
+    await api.pedirAcessoBeta(sb, { nome: "Maria Souza", email: "maria@ex.com", profissao: "psicologia", aceite: true }); // repetido: sem erro
+    expect(sb.db.tables.beta_pedidos).toHaveLength(1);
+    await sb.auth.signUp({ email: "a@b.com", password: "segredo1" });
+    Object.assign(sb.db.tables.profiles[0], { nome: "Lucas João", plano: "beta", created_at: new Date().toISOString() });
+    sb.db.tables.admins.push({ user_id: sb.auth.session.user.id });
+    render(<App sb={sb} />);
+    fireEvent.click(await screen.findByRole("link", { name: /Painel beta/ }));
+    await screen.findByText("Maria Souza");
+    expect(screen.getByText(/Esqueço de cobrar/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Aprovar" }));
+    await screen.findByText(/aprovado\(a\)/);
+    expect(sb.db.tables.beta_pedidos[0].status).toBe("aprovado");
+    fireEvent.click(screen.getByRole("button", { name: /Aprovados/ }));
+    const wpp = await screen.findByRole("link", { name: "Avisar no WhatsApp" });
+    expect(wpp.getAttribute("href")).toMatch(/^https:\/\/wa\.me\/5511912345678\?text=Oi%2C%20Maria/);
+  });
+
+  it("resumo das pesquisas: % de muito desapontados, NPS e preço", () => {
+    const r = resumoPesquisas([
+      { desapontado: "muito", recomenda: 10, pagaria: "sim" },
+      { desapontado: "muito", recomenda: 9, pagaria: "talvez" },
+      { desapontado: "pouco", recomenda: 5, pagaria: "" },
+      { desapontado: "nada", recomenda: null, pagaria: "nao" },
+    ]);
+    expect(r).toMatchObject({ n: 4, muito: 2, pctMuito: 50, nps: 33, pagaria: { total: 3, sim: 1, talvez: 1, nao: 1 } });
+  });
+
+  it("erros repetidos ficam agrupados", () => {
+    const g = agruparErros([
+      { id: 1, mensagem: "x", user_id: "a", versao: "8.0.0", created_at: "2026-01-01" },
+      { id: 2, mensagem: "x", user_id: "b", versao: "8.0.0", created_at: "2026-01-03" },
+      { id: 3, mensagem: "y", user_id: "a", versao: "8.0.0", created_at: "2026-01-02" },
+    ]);
+    expect(g[0]).toMatchObject({ mensagem: "x", total: 2, ids: [1, 2] });
+    expect(g[0].pessoas.size).toBe(2);
+    expect(g[0].ultimo.id).toBe(2);
+  });
+
+  it("mensagem de convite usa o primeiro nome e o email", () => {
+    const m = mensagemConvite({ nome: "Maria Souza", email: "maria@ex.com" }, "Lucas", "https://amigofreela.com.br/app");
+    expect(m).toMatch(/^Oi, Maria! Aqui é Lucas/);
+    expect(m).toContain("maria@ex.com");
+    expect(m).toContain("https://amigofreela.com.br/app");
+  });
+});
+
+describe("v8: beta fechado e erros", () => {
+  it("cadastro sem convite mostra a explicação, não o erro técnico", () => {
+    expect(api.traduzErro({ message: "Database error saving new user" })).toBe(api.MSG_BETA);
+    expect(api.traduzErro({ message: "AMIGOFREELA_BETA: email sem convite" })).toBe(api.MSG_BETA);
+  });
+
+  it("aviso automático de erros: manda uma vez e ignora internet caindo", async () => {
+    const sb = criarFakeSupabase();
+    await sb.auth.signUp({ email: "a@b.com", password: "segredo1" });
+    configurarRelatoErros(sb);
+    relatar(new TypeError("x is undefined"));
+    relatar(new TypeError("x is undefined"));
+    relatar(new Error("Failed to fetch"));
+    await waitFor(() => expect(sb.db.tables.erros).toHaveLength(1));
+    expect(sb.db.tables.erros[0]).toMatchObject({ mensagem: "x is undefined" });
+  });
+
+  it("erro numa ação do app é avisado sozinho", async () => {
+    const sb = criarFakeSupabase();
+    await sb.auth.signUp({ email: "a@b.com", password: "segredo1" });
+    const u = sb.auth.session.user.id;
+    Object.assign(sb.db.tables.profiles[0], { nome: "Lucas João", plano: "beta", created_at: new Date().toISOString() });
+    sb.db.tables.freelances.push({ id: "f1", user_id: u, client_id: "", projeto: "Logo", valor: 100, status: "Finalizado", pago: false, nf: "", obs: "", prazo_ajuste: "" });
+    const original = sb.from;
+    sb.from = (t) => {
+      const q = original(t);
+      if (t === "freelances") {
+        const upd = q.update.bind(q);
+        q.update = (p) => { upd(p); q._run = () => ({ data: null, error: { message: "new row violates row-level security policy", code: "42501" } }); return q; };
+      }
+      return q;
+    };
+    render(<App sb={sb} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Marcar Logo como pago/ }));
+    await waitFor(() => expect(sb.db.tables.erros.some((e) => /row-level security/.test(e.mensagem))).toBe(true));
+  });
+});

@@ -3,6 +3,7 @@
 // voltar a chamar um método "solto", os testes quebram como o app quebrou.
 
 let seq = 0;
+const ADMIN_VE = ["feedbacks", "pesquisas", "erros", "beta_pedidos"];
 const uid = () => `id-${++seq}`;
 
 class FakeAuth {
@@ -57,6 +58,7 @@ class Query {
   }
   select() { if (this.op !== "select") this.returning = true; return this; }
   order() { return this; }
+  limit() { return this; }
   not() { return this; }
   eq(col, val) { this.filters.push((r) => r[col] === val); return this; }
   in(col, vals) { this.filters.push((r) => vals.includes(r[col])); return this; }
@@ -69,6 +71,9 @@ class Query {
 
   _mine(r) {
     const s = this.db.auth.session;
+    // Administrador vê as tabelas do beta inteiras (como as regras do banco).
+    if (ADMIN_VE.includes(this.table) && this.db.tables.admins.some((a) => a.user_id === s?.user.id)) return true;
+    if (this.table === "beta_pedidos") return false;
     return this.table === "profiles" ? r.id === s?.user.id : r.user_id === s?.user.id;
   }
   _run() {
@@ -79,6 +84,13 @@ class Query {
       return { data: this.mode === "many" ? out : out[0] || null, error: null };
     }
     if (this.op === "insert") {
+      if (this.table === "beta_pedidos") {
+        const p = this.payload;
+        if (rows.some((r) => r.email === p.email)) return { data: null, error: { code: "23505", message: "duplicate key value" } };
+        rows.push({ id: uid(), status: "pendente", created_at: new Date().toISOString(), ...p });
+        return { data: null, error: null };
+      }
+      if (!this.db.auth.session) return { data: null, error: { code: "42501", message: "permission denied" } };
       const userId = this.db.auth.session.user.id;
       const list = (Array.isArray(this.payload) ? this.payload : [this.payload])
         .map((p) => ({ id: uid(), user_id: userId, created_at: new Date().toISOString(), ...p }));
@@ -96,9 +108,12 @@ class Query {
 }
 
 export function criarFakeSupabase() {
-  const db = { users: {}, tables: { profiles: [], clients: [], freelances: [], notas: [] } };
+  const db = { users: {}, tables: { profiles: [], clients: [], freelances: [], notas: [], feedbacks: [], pesquisas: [], erros: [], admins: [], beta_pedidos: [] } };
   db.auth = new FakeAuth(db);
   async function rpc(nome) {
+    if (nome === "resumo_beta") {
+      return { data: { contas: db.tables.profiles.length, com_projeto: new Set(db.tables.freelances.map((f) => f.user_id)).size, ativos_7d: 0, por_profissao: {}, emails_com_conta: Object.keys(db.users) }, error: null };
+    }
     if (nome !== "delete_my_account") return { data: null, error: { message: `função ${nome} não existe` } };
     const id = db.auth.session?.user.id;
     for (const t of ["freelances", "clients", "notas"]) db.tables[t] = db.tables[t].filter((r) => r.user_id !== id);

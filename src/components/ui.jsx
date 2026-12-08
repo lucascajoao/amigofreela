@@ -28,6 +28,8 @@ const P = {
   email: "M3 6h18v12H3zM3 7l9 6 9-6",
   copiar: "M9 9h11v11H9zM5 15H4V4h11v1",
   camera: "M4 8h3l2-3h6l2 3h3v11H4zM12 10.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  balao: "M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12h5",
+  painel: "M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z",
 };
 
 export function Icone({ nome, ...resto }) {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { cadastrar, entrar, entrarComGoogle, enviarRedefinicao, traduzErro } from "../lib/api.js";
 import { problemaSenha } from "../lib/validacao.js";
 import { Simbolo } from "./ui.jsx";
@@ -14,6 +14,18 @@ function LogoGoogle() {
   );
 }
 
+// Quando o Google volta com erro (ex.: email sem convite do beta), o motivo
+// vem no endereço. Lê, traduz e limpa o endereço.
+function erroNaVolta() {
+  if (typeof window === "undefined") return "";
+  const busca = new URLSearchParams(window.location.search);
+  const hash = new URLSearchParams(window.location.hash.replace(/^#\/?/, ""));
+  const desc = busca.get("error_description") || hash.get("error_description");
+  if (!desc && !busca.get("error") && !hash.get("error")) return "";
+  window.history.replaceState(null, "", window.location.pathname);
+  return traduzErro({ message: desc || "Não foi possível entrar." });
+}
+
 export default function Auth({ sb }) {
   const [modo, setModo] = useState("entrar"); // entrar | cadastrar | esqueci
   const [email, setEmail] = useState("");
@@ -21,6 +33,7 @@ export default function Auth({ sb }) {
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState("");
   const [aviso, setAviso] = useState("");
+  useEffect(() => { const e = erroNaVolta(); if (e) setErro(e); }, []);
 
   function trocar(m) { setModo(m); setErro(""); setAviso(""); }
 
@@ -68,6 +81,7 @@ export default function Auth({ sb }) {
           <li><b>Dinheiro</b>Quanto falta receber, de quem, e quanto já entrou no mês.</li>
           <li><b>Planilha</b>Traga sua planilha antiga e leve seus dados quando quiser.</li>
         </ul>
+        <p className="convite-beta">Estamos em beta fechado. <a href="/#beta">Ainda não tem convite? Peça o seu.</a></p>
       </section>
 
       <form className="cartao-entrada" onSubmit={enviar} noValidate>
@@ -79,7 +93,7 @@ export default function Auth({ sb }) {
             <button type="button" aria-pressed={modo === "cadastrar"} onClick={() => trocar("cadastrar")}>Criar conta</button>
           </div>
         )}
-        {modo === "cadastrar" && <p className="olho">15 dias grátis, sem cartão.</p>}
+        {modo === "cadastrar" && <p className="olho">Beta fechado: use o email que recebeu o convite. <a href="/#beta">Pedir convite</a></p>}
 
         {modo !== "esqueci" && <>
           <button type="button" className="botao linha cheio botao-google" onClick={google} disabled={carregando}>

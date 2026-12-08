@@ -18,6 +18,10 @@ import Dinheiro from "./telas/Dinheiro.jsx";
 import { CORES_CLIENTE, Cliente, Clientes, FolhaCliente } from "./telas/Clientes.jsx";
 import Perfil from "./telas/Perfil.jsx";
 import { FolhaExportar, FormNota, Notas } from "./telas/Notas.jsx";
+import { CartaoPesquisa, FolhaFeedback, FolhaPesquisa, adiarPesquisa, pesquisaAdiada, rodadaPendente } from "./telas/Feedback.jsx";
+import Painel from "./telas/Painel.jsx";
+import Falha from "./components/Falha.jsx";
+import { configurarRelatoErros, relatar } from "./lib/erros.js";
 
 // Abas: [rota, rótulo, ícone]. "Notas" aparece na lateral; no celular fica dentro de Dinheiro.
 const abasDe = (T) => [
@@ -47,7 +51,7 @@ export default function App({ sb = clientePadrao }) {
   if (sessao === undefined) return <Carregando />;
   if (recuperando && sessao) return <NovaSenha sb={sb} onPronto={() => setRecuperando(false)} />;
   if (!sessao) return <Auth sb={sb} />;
-  return <Principal sb={sb} sessao={sessao} tema={tema} onTema={setTema} />;
+  return <Falha><Principal sb={sb} sessao={sessao} tema={tema} onTema={setTema} /></Falha>;
 }
 
 function SemConfiguracao() {
@@ -93,6 +97,14 @@ function Principal({ sb, sessao, tema, onTema }) {
   const arquivo = useRef(null);
   const [toast, setToast] = useState(null);
   const [confirmar, janelaConfirmar] = useConfirmar();
+  const [feedbackAberto, setFeedbackAberto] = useState(false);
+  const [pesquisaAberta, setPesquisaAberta] = useState(false);
+  const [, setAdiou] = useState(0);
+  const abrirFeedback = useCallback(() => setFeedbackAberto(true), []);
+  const fecharFeedback = useCallback(() => setFeedbackAberto(false), []);
+  const fecharPesquisa = useCallback(() => setPesquisaAberta(false), []);
+
+  useEffect(() => { configurarRelatoErros(sb); }, [sb]);
 
   const avisar = useCallback((texto, erro = false) => {
     setToast({ texto, erro, id: Date.now() });
@@ -123,6 +135,7 @@ function Principal({ sb, sessao, tema, onTema }) {
       return r ?? true;
     } catch (err) {
       console.error(err);
+      relatar(err, "ação do usuário");
       avisar(api.traduzErro(err), true);
       return false;
     }
@@ -141,7 +154,7 @@ function Principal({ sb, sessao, tema, onTema }) {
   }
   if (!dados) return <Carregando texto="Carregando seus projetos…" />;
 
-  const { perfil, clientes, freelas, notas } = dados;
+  const { perfil, clientes, freelas, notas, pesquisasFeitas = [], admin = false } = dados;
   const T = termos(perfil?.profissao);
   const fotoGoogle = sessao.user.user_metadata?.avatar_url || sessao.user.user_metadata?.picture || "";
 
@@ -247,11 +260,16 @@ function Principal({ sb, sessao, tema, onTema }) {
   const [tela = "hoje", id, acao] = rota.partes;
   const abaAtiva = { projeto: "projetos", novo: "projetos", cliente: "clientes", nota: "notas", perfil: "" }[tela] ?? tela;
   const abaCelular = abaAtiva === "notas" ? "dinheiro" : abaAtiva;
-  const subtela = ["projeto", "novo", "cliente", "perfil", "nota"].includes(tela);
+  const subtela = ["projeto", "novo", "cliente", "perfil", "nota", "painel"].includes(tela);
   const freela = id ? freelas.find((f) => f.id === id) : null;
   const dias = diasDeTeste(perfil.trial_ends_at);
-  const ABAS = abasDe(T);
-  const ABAS_CELULAR = ABAS.filter(([k]) => k !== "notas");
+  const ABAS = admin ? [...abasDe(T), ["painel", "Painel beta", "painel"]] : abasDe(T);
+  const ABAS_CELULAR = ABAS.filter(([k]) => k !== "notas" && k !== "painel");
+  const rodada = rodadaPendente(perfil, pesquisasFeitas);
+  const diasDeUso = perfil.created_at ? Math.floor((Date.now() - new Date(perfil.created_at).getTime()) / 86400000) : 0;
+  const cartaoPesquisa = rodada && !pesquisaAdiada()
+    ? <CartaoPesquisa dias={diasDeUso} onResponder={() => setPesquisaAberta(true)} onAdiar={() => { adiarPesquisa(); setAdiou((n) => n + 1); }} />
+    : null;
   const notasPorId = Object.fromEntries(notas.map((n) => [n.id, n]));
 
   let conteudo;
@@ -268,14 +286,15 @@ function Principal({ sb, sessao, tema, onTema }) {
   else if (tela === "dinheiro") conteudo = <Dinheiro freelas={freelas} clientes={clientes} clientesPorId={clientesPorId} onPago={onPago} />;
   else if (tela === "clientes") conteudo = <Clientes clientes={clientes} freelas={freelas} onNovo={() => setFolhaCliente({})} />;
   else if (tela === "cliente") conteudo = <Cliente c={clientesPorId[id]} freelas={freelas} clientesPorId={clientesPorId} onEditar={(c) => setFolhaCliente(c)} onPago={onPago} />;
+  else if (tela === "painel" && admin) conteudo = <Painel sb={sb} perfil={perfil} onAviso={avisar} />;
   else if (tela === "perfil") conteudo = (
     <Perfil perfil={perfil} email={sessao.user.email} fotoGoogle={fotoGoogle} tema={tema} onTema={onTema} onAviso={avisar} onExportarPeriodo={() => setExportando(true)}
       onSalvar={(p) => executar(() => api.salvarPerfil(sb, userId, p), "Perfil salvo")}
-      onExportar={exportar} onImportar={() => arquivo.current?.click()} onApagarDados={apagarDados} onExcluirConta={excluirConta} onSair={() => api.sair(sb)} />
+      onExportar={exportar} onImportar={() => arquivo.current?.click()} onApagarDados={apagarDados} onExcluirConta={excluirConta} onSair={() => api.sair(sb)} onFeedback={abrirFeedback} admin={admin} />
   );
-  else conteudo = <Hoje perfil={perfil} freelas={freelas} clientesPorId={clientesPorId} onPago={onPago} onImportar={() => arquivo.current?.click()} />;
+  else conteudo = <Hoje perfil={perfil} freelas={freelas} clientesPorId={clientesPorId} onPago={onPago} onImportar={() => arquivo.current?.click()} destaque={cartaoPesquisa} />;
 
-  const reserva = tela === "cliente" ? "/clientes" : tela === "perfil" ? "/hoje" : tela === "nota" ? "/notas" : acao === "editar" ? `/projeto/${id}` : "/projetos";
+  const reserva = tela === "cliente" ? "/clientes" : tela === "perfil" || tela === "painel" ? "/hoje" : tela === "nota" ? "/notas" : acao === "editar" ? `/projeto/${id}` : "/projetos";
 
   return (
     <TermosProvider value={T}>
@@ -291,6 +310,7 @@ function Principal({ sb, sessao, tema, onTema }) {
           ))}
         </nav>
         <div className="rodape-lateral">
+          <button type="button" className="botao-feedback" onClick={abrirFeedback}><Icone nome="balao" /> Dar feedback</button>
           <button type="button" className="quem" onClick={() => ir("/perfil")} aria-current={tela === "perfil" ? "page" : undefined}>
             <Avatar perfil={perfil} fotoGoogle={fotoGoogle} />
             <span><b style={{ color: "var(--tinta)", fontWeight: 600 }}>{perfil.nome}</b><br />Perfil e ajustes</span>
@@ -299,6 +319,9 @@ function Principal({ sb, sessao, tema, onTema }) {
       </aside>
 
       <div className="principal">
+        {perfil.plano === "beta" && (
+          <button type="button" className="faixa-teste" onClick={abrirFeedback}>Você está no <b>beta</b>: conte o que está achando</button>
+        )}
         {perfil.plano === "trial" && dias !== null && (
           <button type="button" className="faixa-teste" onClick={() => ir("/perfil")}>Teste grátis: <b>{dias} {dias === 1 ? "dia" : "dias"}</b></button>
         )}
@@ -307,6 +330,7 @@ function Principal({ sb, sessao, tema, onTema }) {
             ? <button type="button" className="voltar" onClick={() => voltar(reserva)}><Icone nome="voltar" width="20" height="20" /> Voltar</button>
             : <Marca onClick={() => ir("/hoje")} />}
           <span style={{ marginLeft: "auto" }} />
+          <button type="button" className="botao-icone so-celular-inline" onClick={abrirFeedback} aria-label="Dar feedback"><Icone nome="balao" /></button>
           {tela !== "perfil" && <button type="button" className="botao-avatar" onClick={() => ir("/perfil")} aria-label="Abrir perfil"><Avatar perfil={perfil} fotoGoogle={fotoGoogle} /></button>}
         </header>
         <main className="conteudo">{conteudo}</main>
@@ -335,6 +359,8 @@ function Principal({ sb, sessao, tema, onTema }) {
       {exportando && (
         <FolhaExportar nome={perfil.nome} freelas={freelas} notas={notas} clientesPorId={clientesPorId} onFechar={() => setExportando(false)} onAviso={avisar} />
       )}
+      {feedbackAberto && <FolhaFeedback sb={sb} userId={userId} tela={`/${rota.partes.join("/")}`} onFechar={fecharFeedback} onAviso={avisar} />}
+      {pesquisaAberta && rodada && <FolhaPesquisa sb={sb} rodada={rodada} onFechar={fecharPesquisa} onAviso={avisar} onPronto={async () => { setPesquisaAberta(false); await carregar(); }} />}
       {janelaConfirmar}
       <Toast toast={toast} />
     </div>

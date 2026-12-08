@@ -1,0 +1,290 @@
+// Painel do beta: só aparece para administradores (o banco também confere).
+// Lista de espera, feedbacks, pesquisas, erros e números gerais.
+import { useCallback, useEffect, useMemo, useState } from "react";
+import * as api from "../lib/api.js";
+import { primeiroNome } from "../lib/prazos.js";
+import { baixarCSV } from "../lib/relatorios.js";
+import { Chip, Icone } from "../components/ui.jsx";
+import { TIPOS_FEEDBACK } from "./Feedback.jsx";
+
+const PROFISSAO = { freela: "Freelancer", servicos: "Serviços", psicologia: "Psicologia", aulas: "Aulas", outra: "Outra" };
+const TIPO = Object.fromEntries(TIPOS_FEEDBACK.map(([k, r]) => [k, r]));
+const quando = (iso) => (iso ? new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
+const pct = (n, total) => (total ? Math.round((n / total) * 100) : 0);
+
+function numeroWhatsapp(w) {
+  const d = String(w || "").replace(/\D/g, "");
+  if (!d) return "";
+  return d.startsWith("55") && d.length >= 12 ? d : `55${d}`;
+}
+
+export function mensagemConvite({ nome, email }, remetente, endereco) {
+  return `Oi, ${primeiroNome(nome)}! Aqui é ${remetente}, do AmigoFreela. Seu acesso ao beta foi liberado. `
+    + `Para entrar: ${endereco} e use o email ${email} (se for Gmail, dá para entrar direto com o Google). `
+    + `Qualquer dúvida ou ideia, é só me chamar aqui ou usar o botão "Dar feedback" dentro do app. Obrigado por testar!`;
+}
+
+export default function Painel({ sb, perfil, onAviso }) {
+  const [dados, setDados] = useState(null);
+  const [erro, setErro] = useState("");
+  const [aba, setAba] = useState("espera");
+
+  const carregar = useCallback(async () => {
+    try { setDados(await api.carregarPainel(sb)); setErro(""); }
+    catch (err) { setErro(api.traduzErro(err)); }
+  }, [sb]);
+  useEffect(() => { carregar(); }, [carregar]);
+
+  async function agir(fn, ok) {
+    try { await fn(); await carregar(); if (ok) onAviso(ok); }
+    catch (err) { onAviso(api.traduzErro(err), true); }
+  }
+
+  if (erro) return <div className="aviso" role="alert">Não foi possível abrir o painel: {erro}. Confira se a migração v8 já foi rodada no Supabase.</div>;
+  if (!dados) return <p className="vazio">Carregando o painel…</p>;
+
+  const pendentes = dados.pedidos.filter((p) => p.status === "pendente").length;
+  const novos = dados.feedbacks.filter((f) => f.status === "novo").length;
+  const ABAS = [
+    ["espera", "Lista de espera", pendentes],
+    ["feedbacks", "Feedbacks", novos],
+    ["pesquisas", "Pesquisas", dados.pesquisas.length],
+    ["erros", "Erros", dados.erros.length],
+    ["numeros", "Números", null],
+  ];
+
+  return (
+    <>
+      <header className="cabeca">
+        <p className="olho">só você vê esta área</p>
+        <h1 className="titulo">Painel do beta</h1>
+      </header>
+      <div className="chips rolar painel-abas" role="group" aria-label="Seções do painel">
+        {ABAS.map(([k, r, n]) => <Chip key={k} ativo={aba === k} onClick={() => setAba(k)}>{r}{n ? <b> {n}</b> : null}</Chip>)}
+      </div>
+      {aba === "espera" && <ListaEspera sb={sb} pedidos={dados.pedidos} comConta={dados.resumo.emails_com_conta || []} remetente={primeiroNome(perfil.nome)} agir={agir} />}
+      {aba === "feedbacks" && <Feedbacks feedbacks={dados.feedbacks} agir={agir} sb={sb} />}
+      {aba === "pesquisas" && <Pesquisas pesquisas={dados.pesquisas} />}
+      {aba === "erros" && <Erros erros={dados.erros} agir={agir} sb={sb} />}
+      {aba === "numeros" && <Numeros resumo={dados.resumo} pedidos={dados.pedidos} feedbacks={dados.feedbacks} />}
+    </>
+  );
+}
+
+// ── Lista de espera ──────────────────────────────────────────────────────────
+function ListaEspera({ sb, pedidos, comConta, remetente, agir }) {
+  const [filtro, setFiltro] = useState("pendente");
+  const lista = pedidos.filter((p) => filtro === "todos" || p.status === filtro);
+  const endereco = `${window.location.origin}/app`;
+
+  function exportar() {
+    const esc = (v) => { const s = String(v ?? ""); return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const cab = ["Pedido em", "Nome", "Email", "WhatsApp", "Profissão", "Detalhe", "Como organiza", "Maior dificuldade", "Como conheceu", "Status"];
+    const linhas = pedidos.map((p) => [quando(p.created_at), p.nome, p.email, p.whatsapp, PROFISSAO[p.profissao], p.profissao_detalhe, p.como_organiza, p.maior_dor, p.origem, p.status].map(esc).join(";"));
+    baixarCSV(`amigofreela-lista-de-espera-${new Date().toISOString().slice(0, 10)}.csv`, [cab.join(";"), ...linhas].join("\n"));
+  }
+
+  return (
+    <section className="painel-secao">
+      <div className="painel-filtros">
+        <div className="chips" role="group" aria-label="Filtrar pedidos">
+          {[["pendente", "Esperando"], ["aprovado", "Aprovados"], ["recusado", "Recusados"], ["todos", "Todos"]].map(([k, r]) => (
+            <Chip key={k} ativo={filtro === k} onClick={() => setFiltro(k)}>{r} <b>{k === "todos" ? pedidos.length : pedidos.filter((p) => p.status === k).length}</b></Chip>
+          ))}
+        </div>
+        <button type="button" className="ligacao" onClick={exportar}><Icone nome="baixar" width="16" height="16" /> Planilha</button>
+      </div>
+      {!lista.length && <p className="vazio">{filtro === "pendente" ? "Ninguém esperando agora." : "Nada aqui."}</p>}
+      <ul className="painel-lista">
+        {lista.map((p) => {
+          const msg = mensagemConvite(p, remetente, endereco);
+          const wpp = numeroWhatsapp(p.whatsapp);
+          const entrou = comConta.includes(p.email);
+          return (
+            <li key={p.id} className="painel-item">
+              <div className="painel-topo">
+                <strong>{p.nome}</strong>
+                <span className="selo-simples">{PROFISSAO[p.profissao]}{p.profissao_detalhe ? ` · ${p.profissao_detalhe}` : ""}</span>
+                {p.status === "aprovado" && <span className={`selo-simples ${entrou ? "ok" : ""}`}>{entrou ? "Já criou a conta" : "Ainda não entrou"}</span>}
+                <small>{quando(p.created_at)}</small>
+              </div>
+              <p className="painel-contato">{p.email}{p.whatsapp ? ` · ${p.whatsapp}` : ""}{p.origem ? ` · conheceu por: ${p.origem}` : ""}</p>
+              {p.como_organiza && <p><b>Hoje organiza com:</b> {p.como_organiza}</p>}
+              {p.maior_dor && <p><b>Maior dificuldade:</b> {p.maior_dor}</p>}
+              <div className="botoes">
+                {p.status !== "aprovado" && <button type="button" className="botao pequeno" onClick={() => agir(() => api.decidirPedido(sb, p.id, "aprovado"), `${primeiroNome(p.nome)} aprovado(a). Agora avise pelo WhatsApp ou email.`)}>Aprovar</button>}
+                {p.status === "aprovado" && wpp && <a className="botao pequeno" href={`https://wa.me/${wpp}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noreferrer">Avisar no WhatsApp</a>}
+                {p.status === "aprovado" && <a className="botao pequeno linha" href={`mailto:${p.email}?subject=${encodeURIComponent("Seu acesso ao beta do AmigoFreela")}&body=${encodeURIComponent(msg)}`}>Avisar por email</a>}
+                {p.status === "pendente" && <button type="button" className="ligacao" onClick={() => agir(() => api.decidirPedido(sb, p.id, "recusado"), "Pedido recusado")}>Recusar</button>}
+                {p.status !== "pendente" && <button type="button" className="ligacao" onClick={() => agir(() => api.decidirPedido(sb, p.id, "pendente"), "Voltou para a espera")}>Voltar para a espera</button>}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+// ── Feedbacks ────────────────────────────────────────────────────────────────
+function Feedbacks({ feedbacks, agir, sb }) {
+  const [status, setStatus] = useState("novo");
+  const [tipo, setTipo] = useState("");
+  const lista = feedbacks.filter((f) => (status === "todos" || f.status === status) && (!tipo || f.tipo === tipo));
+  return (
+    <section className="painel-secao">
+      <div className="chips" role="group" aria-label="Filtrar por situação">
+        {[["novo", "Novos"], ["lido", "Lidos"], ["resolvido", "Resolvidos"], ["todos", "Todos"]].map(([k, r]) => (
+          <Chip key={k} ativo={status === k} onClick={() => setStatus(k)}>{r} <b>{k === "todos" ? feedbacks.length : feedbacks.filter((f) => f.status === k).length}</b></Chip>
+        ))}
+      </div>
+      <div className="chips" role="group" aria-label="Filtrar por tipo">
+        <Chip ativo={!tipo} onClick={() => setTipo("")}>Todos os tipos</Chip>
+        {TIPOS_FEEDBACK.map(([k, r]) => <Chip key={k} ativo={tipo === k} onClick={() => setTipo(k)}>{r}</Chip>)}
+      </div>
+      {!lista.length && <p className="vazio">Nenhum feedback aqui.</p>}
+      <ul className="painel-lista">
+        {lista.map((f) => (
+          <li key={f.id} className={`painel-item tipo-${f.tipo}`}>
+            <div className="painel-topo">
+              <strong>{TIPO[f.tipo]}</strong>
+              <span className="selo-simples">{f.email}</span>
+              <small>{quando(f.created_at)}</small>
+            </div>
+            <p className="painel-texto">{f.texto}</p>
+            <p className="painel-contato">Tela: {f.tela || "?"} · versão {f.versao || "?"} · {f.aparelho}</p>
+            <div className="botoes">
+              {f.status !== "lido" && <button type="button" className="botao pequeno linha" onClick={() => agir(() => api.mudarStatusFeedback(sb, f.id, "lido"))}>Marcar como lido</button>}
+              {f.status !== "resolvido" && <button type="button" className="botao pequeno linha" onClick={() => agir(() => api.mudarStatusFeedback(sb, f.id, "resolvido"))}>Resolvido</button>}
+              {f.email && <a className="ligacao" href={`mailto:${f.email}?subject=${encodeURIComponent("Sobre o seu feedback no AmigoFreela")}&body=${encodeURIComponent(`\n\n— Você escreveu:\n${f.texto}`)}`}>Responder por email</a>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// ── Pesquisas ────────────────────────────────────────────────────────────────
+export function resumoPesquisas(lista) {
+  const n = lista.length;
+  const muito = lista.filter((p) => p.desapontado === "muito").length;
+  const notas = lista.map((p) => p.recomenda).filter((v) => v !== null && v !== undefined);
+  const promotores = notas.filter((v) => v >= 9).length;
+  const detratores = notas.filter((v) => v <= 6).length;
+  const pag = lista.filter((p) => p.pagaria);
+  return {
+    n, muito, pctMuito: pct(muito, n),
+    pouco: lista.filter((p) => p.desapontado === "pouco").length,
+    nada: lista.filter((p) => p.desapontado === "nada").length,
+    nps: notas.length ? Math.round(((promotores - detratores) / notas.length) * 100) : null, notas: notas.length,
+    pagaria: { total: pag.length, sim: pag.filter((p) => p.pagaria === "sim").length, talvez: pag.filter((p) => p.pagaria === "talvez").length, nao: pag.filter((p) => p.pagaria === "nao").length },
+  };
+}
+
+function Pesquisas({ pesquisas }) {
+  const [rodada, setRodada] = useState("");
+  const lista = pesquisas.filter((p) => !rodada || p.rodada === rodada);
+  const r = useMemo(() => resumoPesquisas(lista), [lista]);
+  return (
+    <section className="painel-secao">
+      <div className="chips" role="group" aria-label="Filtrar por rodada">
+        {[["", "Todas"], ["d7", "7 dias"], ["d21", "21 dias"]].map(([k, t]) => <Chip key={k} ativo={rodada === k} onClick={() => setRodada(k)}>{t}</Chip>)}
+      </div>
+      {!r.n ? <p className="vazio">Ainda sem respostas. A pesquisa aparece para cada pessoa no 7º e no 21º dia de uso.</p> : (
+        <>
+          <div className="placar painel-placar">
+            <div><strong className={r.pctMuito >= 40 ? "tom-feito" : "tom-cobrar"}>{r.pctMuito}%</strong><span>muito desapontados</span></div>
+            <div><strong>{r.nps === null ? "–" : r.nps}</strong><span>NPS ({r.notas} notas)</span></div>
+            <div><strong>{r.n}</strong><span>respostas</span></div>
+          </div>
+          <p className="dica-pequena">
+            <b>Como ler:</b> se 40% ou mais disserem que ficariam <i>muito desapontados</i> sem o app, é sinal forte de que ele resolve um problema real
+            (hoje: {r.muito} muito, {r.pouco} um pouco, {r.nada} tanto faz). NPS acima de 30 é bom; acima de 50, ótimo.
+          </p>
+          {r.pagaria.total > 0 && (
+            <p className="dica-pequena"><b>Assinaria por R$ 16,90/mês?</b> {r.pagaria.sim} sim ({pct(r.pagaria.sim, r.pagaria.total)}%), {r.pagaria.talvez} talvez, {r.pagaria.nao} não.</p>
+          )}
+          <ul className="painel-lista">
+            {lista.map((p) => (
+              <li key={p.id} className="painel-item">
+                <div className="painel-topo">
+                  <strong>{{ muito: "Muito desapontado", pouco: "Um pouco", nada: "Tanto faz" }[p.desapontado]}</strong>
+                  <span className="selo-simples">{p.rodada === "d7" ? "7 dias" : "21 dias"}</span>
+                  {p.recomenda !== null && <span className="selo-simples">nota {p.recomenda}</span>}
+                  {p.pagaria && <span className="selo-simples">assinaria: {{ sim: "sim", talvez: "talvez", nao: "não" }[p.pagaria]}</span>}
+                  <small>{p.email} · {quando(p.created_at)}</small>
+                </div>
+                {p.beneficio && <p><b>De melhor:</b> {p.beneficio}</p>}
+                {p.melhorar && <p><b>Melhoraria:</b> {p.melhorar}</p>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+// ── Erros ────────────────────────────────────────────────────────────────────
+export function agruparErros(erros) {
+  const grupos = new Map();
+  for (const e of erros) {
+    const g = grupos.get(e.mensagem) || { mensagem: e.mensagem, ids: [], pessoas: new Set(), versoes: new Set(), ultimo: e, total: 0 };
+    g.ids.push(e.id); g.pessoas.add(e.user_id); g.versoes.add(e.versao); g.total++;
+    if (e.created_at > g.ultimo.created_at) g.ultimo = e;
+    grupos.set(e.mensagem, g);
+  }
+  return [...grupos.values()].sort((a, b) => b.total - a.total);
+}
+
+function Erros({ erros, agir, sb }) {
+  const grupos = agruparErros(erros);
+  return (
+    <section className="painel-secao">
+      <p className="dica-pequena">Erros que aconteceram no aparelho de alguém, enviados sozinhos. Repetidos ficam agrupados. Depois de corrigir, apague o grupo.</p>
+      {!grupos.length && <p className="vazio">Nenhum erro registrado. Ótimo sinal.</p>}
+      <ul className="painel-lista">
+        {grupos.map((g) => (
+          <li key={g.mensagem} className="painel-item tipo-problema">
+            <div className="painel-topo">
+              <strong className="painel-mono">{g.mensagem}</strong>
+              <span className="selo-simples">{g.total}× · {g.pessoas.size} {g.pessoas.size === 1 ? "pessoa" : "pessoas"}</span>
+              <small>último: {quando(g.ultimo.created_at)}</small>
+            </div>
+            <p className="painel-contato">Tela: {g.ultimo.tela || "?"} · versões: {[...g.versoes].join(", ")} · {g.ultimo.aparelho}</p>
+            {g.ultimo.detalhe && <details><summary>Detalhe técnico</summary><pre className="painel-mono">{g.ultimo.detalhe}</pre></details>}
+            <div className="botoes">
+              <button type="button" className="ligacao" onClick={() => agir(() => api.limparErros(sb, g.ids), "Grupo apagado")}>Apagar este grupo</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// ── Números ──────────────────────────────────────────────────────────────────
+function Numeros({ resumo, pedidos, feedbacks }) {
+  const porProf = resumo.por_profissao || {};
+  return (
+    <section className="painel-secao">
+      <div className="placar painel-placar">
+        <div><strong>{resumo.contas ?? 0}</strong><span>contas</span></div>
+        <div><strong>{resumo.com_projeto ?? 0}</strong><span>já cadastraram algo</span></div>
+        <div><strong>{resumo.ativos_7d ?? 0}</strong><span>ativos nos últimos 7 dias</span></div>
+      </div>
+      <div className="placar painel-placar">
+        <div><strong>{pedidos.filter((p) => p.status === "pendente").length}</strong><span>esperando aprovação</span></div>
+        <div><strong>{pedidos.filter((p) => p.status === "aprovado").length}</strong><span>aprovados</span></div>
+        <div><strong>{feedbacks.length}</strong><span>feedbacks</span></div>
+      </div>
+      <h2 className="painel-sub">Contas por profissão</h2>
+      <ul className="painel-barras">
+        {Object.entries(porProf).sort((a, b) => b[1] - a[1]).map(([k, n]) => (
+          <li key={k}><span>{PROFISSAO[k] || k}</span><i style={{ width: `${pct(n, resumo.contas)}%` }} /><b>{n}</b></li>
+        ))}
+      </ul>
+    </section>
+  );
+}

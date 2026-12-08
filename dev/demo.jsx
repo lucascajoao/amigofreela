@@ -47,6 +47,30 @@ if (!params.has("vazio")) {
       f("11", "lj", "Etiquetas", 240, "Finalizado", dia(-100), { pago: true, pago_em: dia(-90) }),
     );
   }
+  // Beta: ?dias=8 mostra a pesquisa; ?admin mostra o painel com exemplos.
+  Object.assign(sb.db.tables.profiles[0], { plano: "beta", created_at: new Date(Date.now() - Number(params.get("dias") || 2) * 86400000).toISOString() });
+  if (params.has("admin")) {
+    sb.db.tables.admins.push({ user_id: u });
+    const agora = (h) => new Date(Date.now() - h * 3600000).toISOString();
+    sb.db.tables.beta_pedidos.push(
+      { id: "p1", nome: "Júlia Martins", email: "julia@exemplo.com", whatsapp: "11912345678", profissao: "psicologia", profissao_detalhe: "", como_organiza: "Planilha, Caderno ou papel", maior_dor: "Controlar quem já pagou a sessão e emitir os recibos no fim do mês.", origem: "Instagram", status: "pendente", created_at: agora(3) },
+      { id: "p2", nome: "Caio Nunes", email: "caio@exemplo.com", whatsapp: "21998765432", profissao: "freela", profissao_detalhe: "", como_organiza: "De cabeça", maior_dor: "Perco prazo quando o cliente demora a responder.", origem: "Indicação", status: "pendente", created_at: agora(20) },
+      { id: "p3", nome: "Bia Prado", email: "bia@exemplo.com", whatsapp: "", profissao: "outra", profissao_detalhe: "Fotógrafa de eventos", como_organiza: "Outro app", maior_dor: "", origem: "", status: "aprovado", created_at: agora(50) },
+    );
+    sb.db.tables.feedbacks.push(
+      { id: "fb1", user_id: "x1", email: "bia@exemplo.com", tipo: "ideia", texto: "Seria ótimo ver quanto faturei no ano, mês a mês.", tela: "/dinheiro", versao: "8.0.0", aparelho: "390x844 · iPhone Safari", status: "novo", created_at: agora(2) },
+      { id: "fb2", user_id: "x2", email: "leo@exemplo.com", tipo: "problema", texto: "Quando mudo a data do projeto no celular, o teclado cobre o botão Salvar.", tela: "/projeto/9/editar", versao: "8.0.0", aparelho: "412x915 · Android Chrome", status: "novo", created_at: agora(6) },
+      { id: "fb3", user_id: "x3", email: "ana@exemplo.com", tipo: "elogio", texto: "O prazo pausar com o cliente é exatamente o que eu precisava.", tela: "/hoje", versao: "8.0.0", aparelho: "1440x900 · Mac Chrome", status: "lido", created_at: agora(30) },
+    );
+    sb.db.tables.pesquisas.push(
+      { id: "q1", user_id: "x1", email: "bia@exemplo.com", rodada: "d7", desapontado: "muito", beneficio: "Não esqueço mais de cobrar.", melhorar: "Lembrete no WhatsApp.", recomenda: 9, pagaria: "", created_at: agora(10) },
+      { id: "q2", user_id: "x2", email: "leo@exemplo.com", rodada: "d21", desapontado: "pouco", beneficio: "Ver o que falta receber.", melhorar: "Relatório anual.", recomenda: 7, pagaria: "talvez", created_at: agora(40) },
+    );
+    sb.db.tables.erros.push(
+      { id: "e1", user_id: "x2", mensagem: "Cannot read properties of undefined (reading 'nome')", detalhe: "at Cliente (Clientes.jsx:88)", tela: "#/cliente/abc", versao: "8.0.0", aparelho: "412x915 · Android Chrome", created_at: agora(5) },
+      { id: "e2", user_id: "x1", mensagem: "Cannot read properties of undefined (reading 'nome')", detalhe: "at Cliente (Clientes.jsx:88)", tela: "#/cliente/abc", versao: "8.0.0", aparelho: "390x844 · iPhone Safari", created_at: agora(1) },
+    );
+  }
   sb.auth._emit("SIGNED_IN");
 }
 
