@@ -132,6 +132,32 @@ describe("v8: painel do beta", () => {
   });
 });
 
+describe("v9: leva no painel", () => {
+  it("admin vê as vagas da leva e abre uma leva nova", async () => {
+    const sb = criarFakeSupabase();
+    await sb.auth.signUp({ email: "a@b.com", password: "segredo1" });
+    Object.assign(sb.db.tables.profiles[0], { nome: "Lucas João", plano: "beta", created_at: new Date().toISOString() });
+    sb.db.tables.admins.push({ user_id: sb.auth.session.user.id });
+    sb.db.tables.levas.push({ nome: "dezembro", vagas: 30, aberta_em: "2026-01-01T00:00:00Z" });
+    sb.db.tables.beta_pedidos.push({ id: "p1", nome: "Ana", email: "ana@x.com", profissao: "freela", status: "aprovado", decidido_em: "2026-01-02T00:00:00Z", created_at: "2026-01-02T00:00:00Z" });
+    render(<App sb={sb} />);
+    fireEvent.click(await screen.findByRole("link", { name: /Painel beta/ }));
+    expect(await screen.findByText(/1 de 30 vagas preenchidas/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Mudar vagas ou abrir nova leva" }));
+    fireEvent.change(screen.getByLabelText("Nome da leva"), { target: { value: "janeiro" } });
+    fireEvent.change(screen.getByLabelText("Vagas"), { target: { value: "20" } });
+    fireEvent.click(screen.getByRole("button", { name: "Abrir nova leva" }));
+    expect(await screen.findByText(/0 de 20 vagas preenchidas/)).toBeTruthy();
+    expect(sb.db.tables.levas).toHaveLength(2);
+  });
+
+  it("quem não é admin não muda a leva", async () => {
+    const sb = criarFakeSupabase();
+    await sb.auth.signUp({ email: "a@b.com", password: "segredo1" });
+    await expect(api.salvarLeva(sb, "x", 5, true)).rejects.toBeTruthy();
+  });
+});
+
 describe("v8: beta fechado e erros", () => {
   it("cadastro sem convite mostra a explicação, não o erro técnico", () => {
     expect(api.traduzErro({ message: "Database error saving new user" })).toBe(api.MSG_BETA);

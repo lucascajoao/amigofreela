@@ -1,5 +1,5 @@
 // Site público (amigofreela.com.br): apresentação e formulário do beta.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Simbolo } from "../components/ui.jsx";
 import { formatarWhatsapp, soDigitos, whatsappValido } from "../lib/validacao.js";
 
@@ -17,8 +17,24 @@ function temLogin() {
   try { return Object.keys(localStorage).some((k) => k.startsWith("sb-") && k.endsWith("-auth-token")); } catch { return false; }
 }
 
-export default function Site({ enviar }) {
+async function levaDeVerdade() {
+  const [{ supabase }, { levaAtual }] = await Promise.all([import("../lib/supabase.js"), import("../lib/api.js")]);
+  return levaAtual(supabase);
+}
+
+// "restam 12 de 30 vagas" / "resta 1 vaga"
+export function textoVagas(l) {
+  return l.restantes === 1 ? "resta 1 vaga" : `restam ${l.restantes} de ${l.vagas} vagas`;
+}
+
+export default function Site({ enviar, carregarLeva = levaDeVerdade }) {
   const logado = temLogin();
+  const [leva, setLeva] = useState(null);
+  useEffect(() => {
+    let vivo = true;
+    carregarLeva().then((l) => { if (vivo) setLeva(l); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [carregarLeva]);
   return (
     <div className="site">
       <header className="site-topo">
@@ -32,11 +48,15 @@ export default function Site({ enviar }) {
 
       <main id="inicio">
         <section className="site-heroi">
-          <p className="olho">Beta fechado · vagas limitadas</p>
+          <p className="olho">
+            {!leva ? "Beta fechado · vagas limitadas"
+              : leva.cheia ? `Beta fechado · Leva de ${leva.nome} completa`
+                : <>Beta fechado · Leva de {leva.nome}: <b className="site-restam">{textoVagas(leva)}</b></>}
+          </p>
           <h1>Seu trabalho<br /><em className="carimbo">em dia.</em></h1>
           <p className="lead">Prazos, clientes, pagamentos e notas fiscais num lugar só. Feito para quem trabalha por conta própria.</p>
           <div className="botoes">
-            <a href="#beta" className="botao">Quero participar do beta</a>
+            <a href="#beta" className="botao">{leva?.cheia ? "Entrar na lista da próxima leva" : "Quero participar do beta"}</a>
             <a href="/app/" className="ligacao">Já tenho convite: entrar</a>
           </div>
         </section>
@@ -72,7 +92,7 @@ export default function Site({ enviar }) {
           </ol>
         </section>
 
-        <FormBeta enviar={enviar} />
+        <FormBeta enviar={enviar} leva={leva} />
 
         <section className="site-secao" id="perguntas" aria-labelledby="perguntas-titulo">
           <h2 id="perguntas-titulo">Perguntas</h2>
@@ -118,7 +138,24 @@ function traduz(err) {
   return "Não foi possível enviar agora. Tente de novo em instantes.";
 }
 
-export function FormBeta({ enviar = enviarDeVerdade }) {
+function BarraLeva({ leva }) {
+  const usadas = Math.min(leva.vagas, leva.aprovados);
+  return (
+    <div className="site-leva">
+      <div className="site-leva-texto">
+        <b>Leva de {leva.nome}</b>
+        <span>{leva.cheia ? "todas as vagas preenchidas" : textoVagas(leva)}</span>
+      </div>
+      <div className="site-leva-barra" role="meter" aria-label={`Vagas preenchidas na leva de ${leva.nome}`}
+        aria-valuemin={0} aria-valuemax={leva.vagas} aria-valuenow={usadas} aria-valuetext={`${usadas} de ${leva.vagas} vagas preenchidas`}>
+        <i style={{ width: `${(usadas / leva.vagas) * 100}%` }} />
+      </div>
+    </div>
+  );
+}
+
+export function FormBeta({ enviar = enviarDeVerdade, leva = null }) {
+  const cheia = !!leva?.cheia;
   const [f, setF] = useState({ nome: "", email: "", whatsapp: "", profissao: "", profissao_detalhe: "", organiza: [], maior_dor: "", origem: "", aceite: false, site: "" });
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -159,7 +196,9 @@ export function FormBeta({ enviar = enviarDeVerdade }) {
     return (
       <section className="site-secao site-form pronto" id="beta" aria-live="polite">
         <h2>Pedido recebido{pronto.nome ? `, ${pronto.nome}` : ""}!</h2>
-        <p className="lead">Você está na lista. Quando a sua vaga for liberada, avisamos pelo {pronto.canal}.</p>
+        <p className="lead">{cheia
+          ? `Você está na lista da próxima leva. Quando ela abrir e a sua vaga for liberada, avisamos pelo ${pronto.canal}.`
+          : `Você está na lista. Quando a sua vaga for liberada, avisamos pelo ${pronto.canal}.`}</p>
         <p>Conhece alguém que também trabalha por conta própria? Mande o convite:</p>
         <div className="botoes">
           <button type="button" className="botao linha" onClick={compartilhar}>{pronto.copiado ? "Link copiado" : "Compartilhar o AmigoFreela"}</button>
@@ -170,8 +209,11 @@ export function FormBeta({ enviar = enviarDeVerdade }) {
 
   return (
     <section className="site-secao site-form" id="beta" aria-labelledby="beta-titulo">
-      <h2 id="beta-titulo">Peça seu convite</h2>
-      <p className="site-sub">Grátis durante o beta. Quanto mais você contar, melhor a gente entende como ajudar.</p>
+      <h2 id="beta-titulo">{cheia ? "Entre na lista da próxima leva" : "Peça seu convite"}</h2>
+      <p className="site-sub">{cheia
+        ? `A leva de ${leva.nome} lotou. Deixe seu pedido agora e você entra na próxima. Grátis durante o beta.`
+        : "Grátis durante o beta. Quanto mais você contar, melhor a gente entende como ajudar."}</p>
+      {leva && <BarraLeva leva={leva} />}
       <form className="form" onSubmit={submeter} noValidate>
         <div className="duas">
           <label className="campo"><span>Seu nome</span>
@@ -223,7 +265,7 @@ export function FormBeta({ enviar = enviarDeVerdade }) {
         </label>
 
         {erro && <div role="alert" className="aviso">{erro}</div>}
-        <button type="submit" className="botao cheio" disabled={enviando}>{enviando ? "Enviando…" : "Quero meu convite"}</button>
+        <button type="submit" className="botao cheio" disabled={enviando}>{enviando ? "Enviando…" : cheia ? "Entrar na lista da próxima leva" : "Quero meu convite"}</button>
       </form>
     </section>
   );

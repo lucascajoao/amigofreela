@@ -34,6 +34,13 @@ export default function Painel({ sb, perfil, onAviso }) {
     catch (err) { setErro(api.traduzErro(err)); }
   }, [sb]);
   useEffect(() => { carregar(); }, [carregar]);
+  // Voltou para o app (outra aba, celular desbloqueado): busca os pedidos novos sozinho.
+  useEffect(() => {
+    const ver = () => { if (document.visibilityState === "visible") carregar(); };
+    document.addEventListener("visibilitychange", ver);
+    window.addEventListener("focus", ver);
+    return () => { document.removeEventListener("visibilitychange", ver); window.removeEventListener("focus", ver); };
+  }, [carregar]);
 
   async function agir(fn, ok) {
     try { await fn(); await carregar(); if (ok) onAviso(ok); }
@@ -62,7 +69,7 @@ export default function Painel({ sb, perfil, onAviso }) {
       <div className="chips rolar painel-abas" role="group" aria-label="Seções do painel">
         {ABAS.map(([k, r, n]) => <Chip key={k} ativo={aba === k} onClick={() => setAba(k)}>{r}{n ? <b> {n}</b> : null}</Chip>)}
       </div>
-      {aba === "espera" && <ListaEspera sb={sb} pedidos={dados.pedidos} comConta={dados.resumo.emails_com_conta || []} remetente={primeiroNome(perfil.nome)} agir={agir} />}
+      {aba === "espera" && <ListaEspera sb={sb} leva={dados.leva} pedidos={dados.pedidos} comConta={dados.resumo.emails_com_conta || []} remetente={primeiroNome(perfil.nome)} agir={agir} />}
       {aba === "feedbacks" && <Feedbacks feedbacks={dados.feedbacks} agir={agir} sb={sb} />}
       {aba === "pesquisas" && <Pesquisas pesquisas={dados.pesquisas} />}
       {aba === "erros" && <Erros erros={dados.erros} agir={agir} sb={sb} />}
@@ -72,7 +79,45 @@ export default function Painel({ sb, perfil, onAviso }) {
 }
 
 // ── Lista de espera ──────────────────────────────────────────────────────────
-function ListaEspera({ sb, pedidos, comConta, remetente, agir }) {
+function CartaoLeva({ sb, leva, agir }) {
+  const [editando, setEditando] = useState(false);
+  const [nome, setNome] = useState("");
+  const [vagas, setVagas] = useState("");
+  const [erro, setErro] = useState("");
+  function abrir() { setNome(leva?.nome || ""); setVagas(String(leva?.vagas || 30)); setErro(""); setEditando(true); }
+  async function salvar(nova) {
+    const n = parseInt(vagas, 10);
+    if (!nome.trim()) return setErro("Dê um nome para a leva (ex.: janeiro).");
+    if (!(n >= 1 && n <= 1000)) return setErro("O número de vagas vai de 1 a 1000.");
+    setEditando(false);
+    await agir(() => api.salvarLeva(sb, nome.trim().slice(0, 40), n, nova), nova ? `Leva de ${nome.trim()} aberta, com ${n} vagas livres` : "Leva atualizada");
+  }
+  return (
+    <div className="painel-leva">
+      {leva ? (
+        <p><b>Leva de {leva.nome}:</b> {leva.aprovados} de {leva.vagas} vagas preenchidas {leva.cheia ? "(lotada: o site já convida para a próxima)" : `(o site mostra "${leva.restantes === 1 ? "resta 1 vaga" : `restam ${leva.restantes}`}")`}</p>
+      ) : <p>Nenhuma leva aberta: o site mostra só “vagas limitadas”.</p>}
+      <p className="dica-pequena">As vagas só diminuem quando você aprova alguém.</p>
+      {!editando && <button type="button" className="ligacao" onClick={abrir}>Mudar vagas ou abrir nova leva</button>}
+      {editando && (
+        <div className="form painel-leva-form">
+          <div className="duas">
+            <label className="campo"><span>Nome da leva</span><input value={nome} maxLength={40} onChange={(e) => setNome(e.target.value)} /></label>
+            <label className="campo"><span>Vagas</span><input type="number" inputMode="numeric" min={1} max={1000} value={vagas} onChange={(e) => setVagas(e.target.value)} /></label>
+          </div>
+          {erro && <div role="alert" className="aviso">{erro}</div>}
+          <div className="botoes">
+            {leva && <button type="button" className="botao pequeno" onClick={() => salvar(false)}>Salvar nesta leva</button>}
+            <button type="button" className={`botao pequeno ${leva ? "linha" : ""}`} onClick={() => salvar(true)}>Abrir nova leva</button>
+            <button type="button" className="ligacao" onClick={() => setEditando(false)}>Cancelar</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ListaEspera({ sb, leva, pedidos, comConta, remetente, agir }) {
   const [filtro, setFiltro] = useState("pendente");
   const lista = pedidos.filter((p) => filtro === "todos" || p.status === filtro);
   const endereco = `${window.location.origin}/app`;
@@ -86,6 +131,7 @@ function ListaEspera({ sb, pedidos, comConta, remetente, agir }) {
 
   return (
     <section className="painel-secao">
+      <CartaoLeva sb={sb} leva={leva} agir={agir} />
       <div className="painel-filtros">
         <div className="chips" role="group" aria-label="Filtrar pedidos">
           {[["pendente", "Esperando"], ["aprovado", "Aprovados"], ["recusado", "Recusados"], ["todos", "Todos"]].map(([k, r]) => (

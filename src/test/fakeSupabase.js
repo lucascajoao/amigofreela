@@ -108,9 +108,23 @@ class Query {
 }
 
 export function criarFakeSupabase() {
-  const db = { users: {}, tables: { profiles: [], clients: [], freelances: [], notas: [], feedbacks: [], pesquisas: [], erros: [], admins: [], beta_pedidos: [] } };
+  const db = { users: {}, tables: { profiles: [], clients: [], freelances: [], notas: [], feedbacks: [], pesquisas: [], erros: [], admins: [], beta_pedidos: [], levas: [] } };
   db.auth = new FakeAuth(db);
-  async function rpc(nome) {
+  const levaAtual = () => {
+    const l = db.tables.levas[db.tables.levas.length - 1];
+    if (!l) return null;
+    const aprovados = db.tables.beta_pedidos.filter((b) => b.status === "aprovado" && b.decidido_em && b.decidido_em >= l.aberta_em).length;
+    return { nome: l.nome, vagas: l.vagas, aprovados };
+  };
+  async function rpc(nome, args = {}) {
+    if (nome === "leva_atual") return { data: levaAtual(), error: null };
+    if (nome === "salvar_leva") {
+      const uid = db.auth.session?.user.id;
+      if (!db.tables.admins.some((a) => a.user_id === uid)) return { data: null, error: { message: "Só para administradores." } };
+      if (args.p_nova || !db.tables.levas.length) db.tables.levas.push({ nome: args.p_nome.trim(), vagas: args.p_vagas, aberta_em: new Date(Date.now() + 1).toISOString() });
+      else Object.assign(db.tables.levas[db.tables.levas.length - 1], { nome: args.p_nome.trim(), vagas: args.p_vagas });
+      return { data: levaAtual(), error: null };
+    }
     if (nome === "resumo_beta") {
       return { data: { contas: db.tables.profiles.length, com_projeto: new Set(db.tables.freelances.map((f) => f.user_id)).size, ativos_7d: 0, por_profissao: {}, emails_com_conta: Object.keys(db.users) }, error: null };
     }

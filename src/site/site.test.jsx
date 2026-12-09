@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import Site from "./Site.jsx";
+import SiteReal from "./Site.jsx";
+import { situacaoLeva } from "../lib/api.js";
+
+// Nos testes o site não fala com o banco: a leva vem de fora.
+const semLeva = async () => null;
+const Site = (props) => <SiteReal carregarLeva={semLeva} {...props} />;
 
 afterEach(cleanup);
 const preenche = (rotulo, valor) => fireEvent.change(screen.getByLabelText(rotulo), { target: { value: valor } });
@@ -48,5 +53,39 @@ describe("site: formulário do beta", () => {
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Quero meu convite" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/Sem conexão/);
+  });
+});
+
+describe("site: vagas por leva", () => {
+  it("mostra quantas vagas restam (número real vindo do banco)", async () => {
+    const leva = situacaoLeva({ nome: "dezembro", vagas: 30, aprovados: 18 });
+    render(<SiteReal enviar={vi.fn()} carregarLeva={async () => leva} />);
+    expect((await screen.findAllByText("restam 12 de 30 vagas")).length).toBe(2);
+    expect(screen.getByRole("meter").getAttribute("aria-valuenow")).toBe("18");
+    expect(screen.getByRole("button", { name: "Quero meu convite" })).toBeTruthy();
+  });
+
+  it("leva lotada convida para a próxima e continua recebendo pedidos", async () => {
+    const enviar = vi.fn().mockResolvedValue(true);
+    render(<SiteReal enviar={enviar} carregarLeva={async () => situacaoLeva({ nome: "dezembro", vagas: 30, aprovados: 31 })} />);
+    expect(await screen.findByText(/Leva de dezembro completa/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Entre na lista da próxima leva" })).toBeTruthy();
+    preenche("Seu nome", "Jo Lima"); preenche("Email", "jo@ex.com");
+    fireEvent.click(screen.getByRole("radio", { name: /Freelancer/ }));
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Entrar na lista da próxima leva" }));
+    expect(await screen.findByText(/lista da próxima leva. Quando ela abrir/)).toBeTruthy();
+    expect(enviar).toHaveBeenCalled();
+  });
+
+  it("sem leva (ou banco fora do ar) o site continua normal", async () => {
+    render(<SiteReal enviar={vi.fn()} carregarLeva={async () => { throw new Error("fora"); }} />);
+    expect(screen.getByText("Beta fechado · vagas limitadas")).toBeTruthy();
+    expect(screen.queryByRole("meter")).toBeNull();
+  });
+
+  it("uma vaga só fica no singular", () => {
+    expect(situacaoLeva({ nome: "x", vagas: 5, aprovados: 4 })).toMatchObject({ restantes: 1, cheia: false });
+    expect(situacaoLeva(null)).toBe(null);
   });
 });

@@ -77,3 +77,12 @@
 .site-rodape a { color: var(--tinta-2); }
 .site-form .duas { grid-template-columns: 1fr; }
 @media (min-width: 600px) { .site-form .duas { grid-template-columns: 1fr 1fr; } }
+
+/* v9: vagas por leva */
+.site-heroi .olho .site-restam { font-style: normal; font-weight: 700; color: var(--acento); }
+.site-leva { display: grid; gap: 0.45rem; max-width: 40rem; margin: 0.2rem 0 0.4rem; }
+.site-leva-texto { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.2rem 1rem; align-items: baseline; }
+.site-leva-texto b { font-family: var(--display); font-weight: 400; font-size: 1.5rem; letter-spacing: 0.03em; line-height: 1; }
+.site-leva-texto span { color: var(--tinta-2); font-weight: 600; }
+.site-leva-barra { height: 0.8rem; background: var(--fundo); border: 1.5px solid var(--linha-forte); overflow: hidden; }
+.site-leva-barra i { display: block; height: 100%; background: var(--acento); transition: width 0.6s ease; }

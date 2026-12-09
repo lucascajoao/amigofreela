@@ -290,18 +290,37 @@ export async function pedirAcessoBeta(sb, p) {
   return true;
 }
 
+// ── Levas do beta: "restam X de Y vagas" (números reais) ─────────────────────
+// Devolve { nome, vagas, aprovados, restantes, cheia } ou null se não houver leva.
+export function situacaoLeva(l) {
+  if (!l || !l.vagas) return null;
+  const restantes = Math.max(0, l.vagas - (l.aprovados || 0));
+  return { ...l, restantes, cheia: restantes === 0 };
+}
+
+// Para o site: se der qualquer erro, o site só não mostra a leva.
+export async function levaAtual(sb) {
+  try { const { data, error } = await sb.rpc("leva_atual"); return error ? null : situacaoLeva(data); }
+  catch { return null; }
+}
+
+export async function salvarLeva(sb, nome, vagas, nova) {
+  return situacaoLeva(check(await sb.rpc("salvar_leva", { p_nome: nome, p_vagas: vagas, p_nova: nova })));
+}
+
 // ── Painel do beta (só administradores; o banco confere) ─────────────────────
 export async function carregarPainel(sb) {
-  const [pedidos, feedbacks, pesquisas, erros, resumo] = await Promise.all([
+  const [pedidos, feedbacks, pesquisas, erros, resumo, leva] = await Promise.all([
     sb.from("beta_pedidos").select("*").order("created_at", { ascending: false }),
     sb.from("feedbacks").select("*").order("created_at", { ascending: false }),
     sb.from("pesquisas").select("*").order("created_at", { ascending: false }),
     sb.from("erros").select("*").order("created_at", { ascending: false }).limit(500),
     sb.rpc("resumo_beta"),
+    levaAtual(sb),
   ]);
   return {
     pedidos: check(pedidos) || [], feedbacks: check(feedbacks) || [], pesquisas: check(pesquisas) || [],
-    erros: check(erros) || [], resumo: check(resumo) || {},
+    erros: check(erros) || [], resumo: check(resumo) || {}, leva,
   };
 }
 
