@@ -7,9 +7,13 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:celular": "node scripts/build-celular.mjs",
+    "android": "node scripts/build-celular.mjs && npx cap sync android && npx cap open android"
   },
   "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
     "@fontsource-variable/archivo": "^5.3.1",
     "@fontsource-variable/newsreader": "^5.3.1",
     "@fontsource/bebas-neue": "^5.3.1",
@@ -18,6 +22,8 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.1.1",
     "@testing-library/react": "^16.0.0",
     "@vitejs/plugin-react": "^4.3.1",
     "jsdom": "^25.0.0",

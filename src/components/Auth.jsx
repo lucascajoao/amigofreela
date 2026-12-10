@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { doSite, noCelular } from "../lib/plataforma.js";
 import { cadastrar, entrar, entrarComGoogle, enviarRedefinicao, traduzErro } from "../lib/api.js";
 import { problemaSenha } from "../lib/validacao.js";
 import { Simbolo } from "./ui.jsx";
@@ -81,7 +82,7 @@ export default function Auth({ sb }) {
           <li><b>Dinheiro</b>Quanto falta receber, de quem, e quanto já entrou no mês.</li>
           <li><b>Planilha</b>Traga sua planilha antiga e leve seus dados quando quiser.</li>
         </ul>
-        <p className="convite-beta">Estamos em beta fechado. <a href="/#beta">Ainda não tem convite? Peça o seu.</a></p>
+        <p className="convite-beta">Estamos em beta fechado. <a href={doSite("/#beta")}>Ainda não tem convite? Peça o seu.</a></p>
       </section>
 
       <form className="cartao-entrada" onSubmit={enviar} noValidate>
@@ -93,9 +94,9 @@ export default function Auth({ sb }) {
             <button type="button" aria-pressed={modo === "cadastrar"} onClick={() => trocar("cadastrar")}>Criar conta</button>
           </div>
         )}
-        {modo === "cadastrar" && <p className="olho">Beta fechado: use o email que recebeu o convite. <a href="/#beta">Pedir convite</a></p>}
+        {modo === "cadastrar" && <p className="olho">Beta fechado: use o email que recebeu o convite. <a href={doSite("/#beta")}>Pedir convite</a></p>}
 
-        {modo !== "esqueci" && <>
+        {modo !== "esqueci" && !noCelular() && <>
           <button type="button" className="botao linha cheio botao-google" onClick={google} disabled={carregando}>
             <LogoGoogle /> {modo === "cadastrar" ? "Criar conta com Google" : "Entrar com Google"}
           </button>

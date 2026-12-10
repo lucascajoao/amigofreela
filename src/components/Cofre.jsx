@@ -1,11 +1,12 @@
 // Proteção dos dados: antes de mostrar o app, garante a chave da conta (que abre
 // com o próprio login) e o aceite da política de privacidade. Sem senha extra.
 import { useEffect, useState } from "react";
+import { doSite } from "../lib/plataforma.js";
 import * as api from "../lib/api.js";
 import * as cofre from "../lib/cofre.js";
 import { Carregando, Icone } from "./ui.jsx";
 
-export const SAIBA_MAIS = "/seguranca/";
+export const SAIBA_MAIS = doSite("/seguranca/");
 
 // Busca a chave da conta no servidor; se ainda não existe, cria uma.
 // Sem internet, usa a cópia guardada neste aparelho.

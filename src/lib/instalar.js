@@ -1,5 +1,6 @@
 // "Instale o AmigoFreela no celular": guarda o convite do navegador (Android/Chrome)
 // e diz se vale mostrar o aviso. No iPhone não existe convite: mostramos o passo a passo.
+import { noCelular } from "./plataforma.js";
 const CHAVE = "amigofreela-instalar-adiado";
 const DIAS_ADIADO = 14;
 let convite = null;
@@ -9,6 +10,7 @@ export function prepararInstalacao() {
   if (typeof window === "undefined") return;
   window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); convite = e; ouvintes.forEach((f) => f()); });
   window.addEventListener("appinstalled", () => { convite = null; ouvintes.forEach((f) => f()); });
+  if (noCelular()) return;
   if ("serviceWorker" in navigator && location.protocol === "https:") {
     navigator.serviceWorker.register("/app/sw.js", { scope: "/app/" }).catch(() => {});
   }
@@ -17,6 +19,7 @@ export function prepararInstalacao() {
 export const aoMudarConvite = (f) => { ouvintes.add(f); return () => ouvintes.delete(f); };
 
 export function jaInstalado() {
+  if (noCelular()) return true;
   return window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true;
 }
 

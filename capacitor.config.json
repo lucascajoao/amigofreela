@@ -1,0 +1,6 @@
+{
+  "appId": "br.com.amigofreela.app",
+  "appName": "AmigoFreela",
+  "webDir": "dist-celular",
+  "android": { "backgroundColor": "#f4ecdf" }
+}

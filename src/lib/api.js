@@ -2,6 +2,7 @@
 import { hojeISO } from "./prazos.js";
 import { cifrado, cifrar, decifrar, esquecerDoAparelho } from "./cofre.js";
 import * as offline from "./offline.js";
+import { SITE, noCelular } from "./plataforma.js";
 
 const novoId = () => globalThis.crypto.randomUUID();
 const eq = (col, val) => ({ op: "eq", col, val });
@@ -17,7 +18,7 @@ function precisaInternet() {
 // na v4 ("Cannot read properties of undefined (reading 'storage')").
 
 // Endereço do app (o site fica na raiz do domínio; o app, em /app/).
-export const enderecoApp = () => `${window.location.origin}/app/`;
+export const enderecoApp = () => `${noCelular() ? SITE : window.location.origin}/app/`;
 
 export const MSG_BETA = "Esse email ainda não tem convite para o beta. Peça o seu em amigofreela.com.br. Se já foi aprovado, use o mesmo email que pôs no formulário.";
 
