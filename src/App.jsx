@@ -24,6 +24,9 @@ import Falha from "./components/Falha.jsx";
 import CartaoInstalar from "./components/Instalar.jsx";
 import PortaoCofre, { CartaoSeguranca } from "./components/Cofre.jsx";
 import { configurarRelatoErros, relatar } from "./lib/erros.js";
+import { lerPrefs, planejarLembretes, salvarPrefs } from "./lib/lembretes.js";
+import { agendarLembretes, cancelarLembretes, permissaoLembretes, prepararLembretes } from "./lib/lembretesCelular.js";
+import CartaoLembretes, { mostrarLembretes } from "./components/Lembretes.jsx";
 
 // Abas: [rota, rótulo, ícone]. "Notas" aparece na lateral; no celular fica dentro de Dinheiro.
 const abasDe = (T) => [
@@ -134,6 +137,27 @@ function Principal({ sb, sessao, tema, onTema }) {
     return () => window.removeEventListener("online", voltou);
   }, [carregar]);
 
+  // Lembretes no celular: tocar abre a tela certa; "Marcar como pago" já registra.
+  const [prefsLembretes, setPrefsLembretes] = useState(lerPrefs);
+  useEffect(() => {
+    prepararLembretes({
+      aoAbrir: (r) => ir(r),
+      aoMarcarPago: async (id) => {
+        try { await api.marcarPago(sb, id, true); await carregar(); avisar("Pagamento registrado"); }
+        catch (err) { avisar(api.traduzErro(err), true); }
+      },
+    }).catch((err) => relatar(err, "lembretes"));
+  }, [sb, carregar, avisar]);
+  // Sempre que os dados ou os ajustes mudam, refaz a agenda de lembretes.
+  useEffect(() => {
+    if (!dados?.perfil?.nome) return;
+    (async () => {
+      if (prefsLembretes.ativo) await permissaoLembretes(true);
+      await agendarLembretes(planejarLembretes(dados, termos(dados.perfil.profissao), prefsLembretes));
+    })().catch((err) => relatar(err, "lembretes"));
+  }, [dados, prefsLembretes]);
+  function mudarLembretes(p) { salvarPrefs(p); setPrefsLembretes(p); }
+
   async function sairDaConta() {
     const n = await api.alteracoesPendentes();
     if (n) {
@@ -143,6 +167,7 @@ function Principal({ sb, sessao, tema, onTema }) {
         if (!sim) return;
       }
     }
+    await cancelarLembretes().catch(() => {});
     await api.sair(sb);
   }
 
@@ -272,7 +297,7 @@ function Principal({ sb, sessao, tema, onTema }) {
   async function excluirConta() {
     const sim = await confirmar({ titulo: "Excluir sua conta?", texto: "Seu login, seus projetos e seus clientes serão apagados para sempre. Se quiser guardar uma cópia, exporte a planilha antes.", sim: "Excluir minha conta", perigo: true });
     if (!sim) return;
-    try { await api.excluirMinhaConta(sb); }
+    try { await api.excluirMinhaConta(sb); await cancelarLembretes().catch(() => {}); }
     catch (err) { avisar(api.traduzErro(err), true); }
   }
 
@@ -311,7 +336,8 @@ function Principal({ sb, sessao, tema, onTema }) {
     <Perfil perfil={perfil} email={sessao.user.email} fotoGoogle={fotoGoogle} tema={tema} onTema={onTema} onAviso={avisar} onExportarPeriodo={() => setExportando(true)}
       onSalvar={(p) => executar(() => api.salvarPerfil(sb, userId, p), "Perfil salvo")}
       onExportar={exportar} onImportar={() => arquivo.current?.click()} onApagarDados={apagarDados} onExcluirConta={excluirConta} onSair={sairDaConta} onFeedback={abrirFeedback} admin={admin}
-      cofre={<CartaoSeguranca />} />
+      cofre={<CartaoSeguranca />}
+      lembretes={mostrarLembretes() ? <CartaoLembretes prefs={prefsLembretes} onMudar={mudarLembretes} /> : null} />
   );
   else conteudo = <Hoje perfil={perfil} freelas={freelas} clientesPorId={clientesPorId} onPago={onPago} onImportar={() => arquivo.current?.click()} destaque={cartaoPesquisa || <CartaoInstalar />} />;
 

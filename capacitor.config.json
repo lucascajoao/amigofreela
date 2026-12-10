@@ -2,5 +2,16 @@
   "appId": "br.com.amigofreela.app",
   "appName": "AmigoFreela",
   "webDir": "dist-celular",
-  "android": { "backgroundColor": "#f4ecdf" }
+  "android": {
+    "backgroundColor": "#f4ecdf"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_amigofreela",
+      "iconColor": "#D2601A"
+    }
+  },
+  "ios": {
+    "backgroundColor": "#f4ecdf"
+  }
 }

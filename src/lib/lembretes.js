@@ -33,7 +33,12 @@ const em = (dia, hora, minuto = 0) => new Date(dia.getFullYear(), dia.getMonth()
 const maisDias = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const ddmm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
-const horaDe = (f) => (f.hora ? f.hora.replace(/:00$/, "h").replace(":", "h") : "");
+// "08:30" → "8h30"; "14:00" → "14h"
+const horaDe = (f) => {
+  if (!f.hora) return "";
+  const [h, m] = f.hora.split(":").map(Number);
+  return `${h}h${m ? String(m).padStart(2, "0") : ""}`;
+};
 
 // Id numérico estável (o celular identifica cada lembrete por número).
 function idDe(texto) {

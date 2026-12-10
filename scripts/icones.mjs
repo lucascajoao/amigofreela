@@ -1,7 +1,8 @@
-// Troca os ícones e a tela de abertura padrão do Capacitor pelos do AmigoFreela.
-// Uso: node scripts/icones-android.mjs  (lê assets/icon-only.png, 1024×1024)
+// Troca os ícones e a tela de abertura padrão do Capacitor pelos do AmigoFreela
+// (Android e iPhone), e cria o ícone pequeno das notificações no Android.
+// Uso: node scripts/icones.mjs  (lê assets/icon-only.png, 1024×1024)
 import sharp from "sharp";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const raiz = resolve(import.meta.dirname, "..");
@@ -35,4 +36,24 @@ for (const pasta of readdirSync(res)) {
 }
 writeFileSync(resolve(res, "values/ic_launcher_background.xml"),
   `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">${FUNDO}</color>\n</resources>\n`);
+// Ícone pequeno da notificação (Android): o símbolo em branco, fundo transparente.
+const simbolo = readFileSync(resolve(raiz, "assets/simbolo.png"));
+for (const [d, f] of Object.entries(dens)) {
+  if (d === "ldpi") continue;
+  const px = Math.round(24 * f);
+  const pasta = resolve(res, `drawable-${d}`);
+  mkdirSync(pasta, { recursive: true });
+  const branco = await sharp(simbolo).resize(px, px, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .ensureAlpha().extractChannel("alpha").toBuffer();
+  const img = await sharp({ create: { width: px, height: px, channels: 3, background: "#ffffff" } }).joinChannel(branco).png().toBuffer();
+  writeFileSync(resolve(pasta, "ic_stat_amigofreela.png"), img);
+}
+
+// iPhone: ícone 1024 sem transparência e tela de abertura.
+const ios = resolve(raiz, "ios/App/App/Assets.xcassets");
+if (existsSync(ios)) {
+  writeFileSync(resolve(ios, "AppIcon.appiconset/AppIcon-512@2x.png"), await sharp(icone).resize(1024, 1024).flatten({ background: FUNDO }).png().toBuffer());
+  const splash = await abertura(2732, 2732);
+  for (const n of ["splash-2732x2732.png", "splash-2732x2732-1.png", "splash-2732x2732-2.png"]) writeFileSync(resolve(ios, "Splash.imageset", n), splash);
+}
 console.log("ícones prontos");

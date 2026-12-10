@@ -624,3 +624,10 @@ input[type="date"] { min-height: 3rem; }
 /* v13: aviso de sem internet */
 .faixa-offline { text-align: center; font-size: 0.85rem; padding: 0.4rem 1rem; background: var(--ajustes, #f5a03a); color: #2b1d12; }
 .faixa-offline b { font-weight: 700; }
+
+/* Lembretes (app de celular) */
+.lembretes { display: grid; gap: 0.6rem; }
+.lembrete-linha { display: flex; gap: 0.6rem; align-items: flex-start; font-size: 0.95rem; cursor: pointer; }
+.lembrete-linha input { margin-top: 0.2rem; accent-color: var(--acento); }
+.lembrete-linha.principal-linha { font-weight: 600; }
+.lembrete-hora { display: flex; align-items: center; gap: 0.8rem; }
