@@ -21,6 +21,7 @@ import { FolhaExportar, FormNota, Notas } from "./telas/Notas.jsx";
 import { CartaoPesquisa, FolhaFeedback, FolhaPesquisa, adiarPesquisa, pesquisaAdiada, rodadaPendente } from "./telas/Feedback.jsx";
 import Painel from "./telas/Painel.jsx";
 import Falha from "./components/Falha.jsx";
+import CartaoInstalar from "./components/Instalar.jsx";
 import { configurarRelatoErros, relatar } from "./lib/erros.js";
 
 // Abas: [rota, rótulo, ícone]. "Notas" aparece na lateral; no celular fica dentro de Dinheiro.
@@ -292,7 +293,7 @@ function Principal({ sb, sessao, tema, onTema }) {
       onSalvar={(p) => executar(() => api.salvarPerfil(sb, userId, p), "Perfil salvo")}
       onExportar={exportar} onImportar={() => arquivo.current?.click()} onApagarDados={apagarDados} onExcluirConta={excluirConta} onSair={() => api.sair(sb)} onFeedback={abrirFeedback} admin={admin} />
   );
-  else conteudo = <Hoje perfil={perfil} freelas={freelas} clientesPorId={clientesPorId} onPago={onPago} onImportar={() => arquivo.current?.click()} destaque={cartaoPesquisa} />;
+  else conteudo = <Hoje perfil={perfil} freelas={freelas} clientesPorId={clientesPorId} onPago={onPago} onImportar={() => arquivo.current?.click()} destaque={cartaoPesquisa || <CartaoInstalar />} />;
 
   const reserva = tela === "cliente" ? "/clientes" : tela === "perfil" || tela === "painel" ? "/hoje" : tela === "nota" ? "/notas" : acao === "editar" ? `/projeto/${id}` : "/projetos";
 

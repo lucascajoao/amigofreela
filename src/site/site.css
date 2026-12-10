@@ -86,3 +86,18 @@
 .site-leva-texto span { color: var(--tinta-2); font-weight: 600; }
 .site-leva-barra { height: 0.8rem; background: var(--fundo); border: 1.5px solid var(--linha-forte); overflow: hidden; }
 .site-leva-barra i { display: block; height: 100%; background: var(--acento); transition: width 0.6s ease; }
+
+/* v10: passos curtos no topo e perguntas opcionais recolhidas */
+.site-mini-passos { list-style: none; padding: 0; margin: 0.2rem 0 1.2rem; display: grid; gap: 0.3rem; font-size: 1.02rem; }
+.site-mini-passos b { color: var(--acento); margin-right: 0.2rem; }
+.site-mini-passos small { color: var(--tinta-3); }
+.site-mais { border-top: 1.5px dashed var(--linha-forte); padding-top: 0.8rem; display: grid; gap: 1rem; }
+.site-mais > summary { cursor: pointer; font-weight: 600; }
+.site-mais > summary small { font-weight: 400; color: var(--tinta-3); }
+.site-mais[open] > summary { margin-bottom: 0.4rem; }
+
+/* v10: privacidade em blocos */
+.site-privacidade-grade { display: grid; gap: 1.2rem; }
+@media (min-width: 760px) { .site-privacidade-grade { grid-template-columns: 1fr 1fr; } }
+.site-privacidade-grade h3 { font-family: var(--display); font-weight: 400; font-size: 1.5rem; letter-spacing: 0.03em; margin-bottom: 0.3rem; }
+.site-privacidade-grade p + p { margin-top: 0.5rem; }

@@ -3,6 +3,7 @@ import { brlCurto, compararPorPrazo, isAtrasado, isConcluido, soma } from "../li
 import { ir } from "../lib/rota.js";
 import { CartaoProjeto, Chip, Icone, STATUS_COR } from "../components/ui.jsx";
 import { cap, useTermos } from "../lib/profissoes.js";
+import Semana from "./Semana.jsx";
 
 const CHAVE_VISTA = "amigofreela-vista";
 
@@ -13,7 +14,9 @@ export default function Projetos({ freelas, clientes, clientesPorId, filtroInici
   const [filtro, setFiltro] = useState(filtroInicial || "andamento");
   const [cliente, setCliente] = useState("");
   const [ordem, setOrdem] = useState("prazo");
-  const [vista, setVista] = useState(() => { try { return localStorage.getItem(CHAVE_VISTA) || "lista"; } catch { return "lista"; } });
+  const [vistaSalva, setVista] = useState(() => { try { return localStorage.getItem(CHAVE_VISTA) || ""; } catch { return ""; } });
+  // Quem trabalha com horário marcado começa na semana; os outros, na lista.
+  const vista = vistaSalva === "semana" && !T.agenda ? "lista" : vistaSalva || (T.agenda ? "semana" : "lista");
   const [verConcluidos, setVerConcluidos] = useState(false);
   const abrir = (f) => ir(`/projeto/${f.id}`);
 
@@ -61,6 +64,7 @@ export default function Projetos({ freelas, clientes, clientesPorId, filtroInici
           <div className="alternar" role="group" aria-label="Forma de ver">
             <button type="button" aria-pressed={vista === "lista"} aria-label="Ver em lista" onClick={() => mudarVista("lista")}><Icone nome="lista" /></button>
             <button type="button" aria-pressed={vista === "quadro"} aria-label="Ver em quadro" onClick={() => mudarVista("quadro")}><Icone nome="quadro" /></button>
+            {T.agenda && <button type="button" aria-pressed={vista === "semana"} aria-label="Ver a semana" onClick={() => mudarVista("semana")}><Icone nome="semana" /></button>}
           </div>
         </div>
         {vista === "lista" && (
@@ -83,7 +87,9 @@ export default function Projetos({ freelas, clientes, clientesPorId, filtroInici
         </div>
       </div>
 
-      {vista === "quadro" ? (
+      {vista === "semana" ? (
+        <Semana freelas={base} clientesPorId={clientesPorId} />
+      ) : vista === "quadro" ? (
         <div className="quadro">
           {STATUSES.map((s) => {
             const itens = base.filter((f) => f.status === s && !(s === "Finalizado" && f.pago && !verConcluidos));

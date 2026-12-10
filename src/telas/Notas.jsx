@@ -38,7 +38,7 @@ export function Notas({ notas, freelas, clientesPorId, onExportar }) {
         <h1 className="titulo">{T.notas}</h1>
         <div className="botoes" style={{ marginTop: ".6rem" }}>
           <button type="button" className="botao" onClick={() => ir("/nota/nova")}><Icone nome="mais" /> Cadastrar {T.nota.toLowerCase()}</button>
-          <button type="button" className="botao linha" onClick={onExportar}><Icone nome="email" /> Planilha e resumo para o contador</button>
+          <button type="button" className="botao linha" onClick={onExportar}><Icone nome="email" /> Planilha e resumo para a contabilidade</button>
         </div>
       </header>
 
@@ -107,7 +107,7 @@ export function FormNota({ nota, freelas, clientes, clientesPorId, clienteSugeri
       <div className="campo">
         <span>Tipo</span>
         <div className="chips">{T.tiposNota.map((t) => <Chip key={t} ativo={n.tipo === t} onClick={() => u("tipo", t)}>{t}</Chip>)}</div>
-        {n.tipo === "Receita Saúde" && <small>O recibo do Receita Saúde é emitido no app da Receita. Aqui você registra o número para controle e para o contador.</small>}
+        {n.tipo === "Receita Saúde" && <small>O recibo do Receita Saúde é emitido no app da Receita. Aqui você registra o número para controle e para a contabilidade.</small>}
       </div>
       <div className="duas">
         <Campo rotulo="Número"><input value={n.numero} onChange={(e) => u("numero", e.target.value)} placeholder="Ex.: 123" inputMode="numeric" /></Campo>
@@ -158,7 +158,7 @@ export function FormNota({ nota, freelas, clientes, clientesPorId, clienteSugeri
   );
 }
 
-// ── Exportar: planilhas e resumo para o contador ─────────────────────────────
+// ── Exportar: planilhas e resumo para a contabilidade ─────────────────────────────
 function periodoPronto(k, agora = new Date()) {
   const y = agora.getFullYear(), m = agora.getMonth();
   if (k === "mes") return [isoDe(new Date(y, m, 1)), isoDe(new Date(y, m + 1, 0))];
@@ -229,14 +229,14 @@ export function FolhaExportar({ nome, freelas, notas, clientesPorId, onFechar, o
           <Icone nome="baixar" /> {T.notas} ({notasP.length})
         </button>
         <button type="button" className="botao" onClick={() => setVerResumo(!verResumo)}>
-          <Icone nome="email" /> Resumo para o contador
+          <Icone nome="email" /> Resumo para a contabilidade
         </button>
       </div>
 
       {verResumo && (
         <div className="campo">
           <span>Resumo</span>
-          <input type="email" value={contador} onChange={(e) => mudarContador(e.target.value)} placeholder="Email do contador (fica salvo neste aparelho)" aria-label="Email do contador" />
+          <input type="email" value={contador} onChange={(e) => mudarContador(e.target.value)} placeholder="Email da contabilidade (fica salvo neste aparelho)" aria-label="Email da contabilidade" />
           <textarea readOnly value={resumo} rows={10} className="resumo" onFocus={(e) => e.target.select()} />
           <small>Baixe as planilhas acima e anexe no email. O email abre no seu aplicativo de email, já com o texto.</small>
           <div className="botoes">

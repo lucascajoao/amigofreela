@@ -101,6 +101,7 @@ export function normalizaFreela(f) {
     nf: f.nf || "",
     nota_id: f.nota_id || "",
     obs: f.obs || "",
+    hora: f.hora ? String(f.hora).slice(0, 5) : "",
   };
 }
 
@@ -129,6 +130,7 @@ function paraBanco(f) {
     status_desde: f.status_desde || hojeISO(),
     nf: f.nf || "",
     obs: (f.obs || "").slice(0, 5000),
+    hora: f.hora || null,
   };
 }
 
@@ -190,7 +192,7 @@ export async function marcarNF(sb, id, nf) {
 }
 
 export async function salvarCliente(sb, c) {
-  const row = { nome: c.nome.trim(), cor: c.cor };
+  const row = { nome: c.nome.trim(), cor: c.cor, obs: (c.obs || "").trim().slice(0, 1000) };
   if (c.id) return check(await sb.from("clients").update(row).eq("id", c.id));
   return check(await sb.from("clients").insert(row).select().single());
 }
@@ -310,18 +312,32 @@ export async function salvarLeva(sb, nome, vagas, nova) {
 
 // ── Painel do beta (só administradores; o banco confere) ─────────────────────
 export async function carregarPainel(sb) {
-  const [pedidos, feedbacks, pesquisas, erros, resumo, leva] = await Promise.all([
+  const desde = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  const [pedidos, feedbacks, pesquisas, erros, resumo, leva, site] = await Promise.all([
     sb.from("beta_pedidos").select("*").order("created_at", { ascending: false }),
     sb.from("feedbacks").select("*").order("created_at", { ascending: false }),
     sb.from("pesquisas").select("*").order("created_at", { ascending: false }),
     sb.from("erros").select("*").order("created_at", { ascending: false }).limit(500),
     sb.rpc("resumo_beta"),
     levaAtual(sb),
+    sb.from("site_eventos").select("*").gte("dia", desde),
   ]);
   return {
     pedidos: check(pedidos) || [], feedbacks: check(feedbacks) || [], pesquisas: check(pesquisas) || [],
-    erros: check(erros) || [], resumo: check(resumo) || {}, leva,
+    erros: check(erros) || [], resumo: check(resumo) || {}, leva, site: opcional(site),
   };
+}
+
+// Soma os números do site: total de cada passo e de onde vieram as visitas.
+export const PASSOS_SITE = [["visita", "visitaram o site"], ["clicou_participar", "clicaram em participar"], ["comecou_form", "começaram o formulário"], ["enviou", "enviaram o pedido"]];
+export function funilDoSite(eventos = []) {
+  const total = Object.fromEntries(PASSOS_SITE.map(([k]) => [k, 0]));
+  const origens = {};
+  for (const e of eventos) {
+    if (e.evento in total) total[e.evento] += e.total;
+    if (e.evento === "visita") origens[e.origem || "direto"] = (origens[e.origem || "direto"] || 0) + e.total;
+  }
+  return { total, origens: Object.entries(origens).sort((a, b) => b[1] - a[1]) };
 }
 
 export async function decidirPedido(sb, id, status) {

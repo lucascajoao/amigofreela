@@ -55,6 +55,7 @@ export function Cliente({ c, freelas, clientesPorId, onEditar, onPago }) {
       <header className="cabeca" style={{ borderTop: `6px solid ${c.cor}`, marginTop: "1rem", paddingTop: "1.2rem" }}>
         <p className="olho">{T.cliente}</p>
         <h1 className="titulo">{c.nome}</h1>
+        {c.obs && <p className="cliente-obs">{c.obs}</p>}
         <div className="botoes" style={{ marginTop: ".6rem" }}>
           <button type="button" className="botao pequeno" onClick={() => ir(`/novo?cliente=${c.id}`)}><Icone nome="mais" /> {novo(T)}</button>
           <button type="button" className="botao pequeno linha" onClick={() => onEditar(c)}><Icone nome="editar" /> Editar</button>
@@ -83,7 +84,7 @@ export function Cliente({ c, freelas, clientesPorId, onEditar, onPago }) {
 
 export function FolhaCliente({ inicial, onSalvar, onExcluir, onFechar }) {
   const T = useTermos();
-  const [c, setC] = useState({ nome: "", cor: CORES_CLIENTE[0], ...inicial });
+  const [c, setC] = useState({ nome: "", cor: CORES_CLIENTE[0], obs: "", ...inicial });
   const [salvando, setSalvando] = useState(false);
   async function salvar(e) {
     e.preventDefault();
@@ -106,6 +107,9 @@ export function FolhaCliente({ inicial, onSalvar, onExcluir, onFechar }) {
             ))}
           </div>
         </div>
+        <label className="campo"><span>Observações <small>(opcional)</small></span>
+          <textarea rows={3} maxLength={1000} value={c.obs || ""} onChange={(e) => setC({ ...c, obs: e.target.value })} placeholder={T.exObsCliente} />
+        </label>
         <div className="botoes pilha">
           <button type="submit" className="botao" disabled={!c.nome.trim() || salvando}>{salvando ? "Salvando…" : "Salvar"}</button>
           {c.id && <button type="button" className="botao perigo" onClick={() => onExcluir(c)}>Excluir</button>}

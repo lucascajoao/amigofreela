@@ -41,7 +41,7 @@ export function csvNotas(notas, freelas, clientesPorId) {
   return [cab.join(";"), ...linhas].join("\n");
 }
 
-// Texto curto para mandar por email ao contador.
+// Texto curto para mandar por email à contabilidade.
 export function resumoContador({ nome, T, de, ate, freelas, notas, clientesPorId }) {
   const recebidos = projetosDoPeriodo(freelas, { de, ate, base: "recebidos" });
   const notasP = notasDoPeriodo(notas, { de, ate });

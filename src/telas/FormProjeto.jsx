@@ -13,7 +13,7 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, onNovo
   const [f, setF] = useState(() => ({
     client_id: clienteSugerido || (clientes.length === 1 ? clientes[0].id : ""),
     projeto: "", inicio: editando ? "" : hojeISO(), prazo: "", prazo_ajuste: "",
-    status: "Em processo", pago: false, nf: "", obs: "", ...inicial,
+    status: "Em processo", pago: false, nf: "", obs: "", hora: "", ...inicial,
   }));
   const [valorTexto, setValorTexto] = useState(() => valorParaTexto(inicial?.valor));
   const [pedirAjuste, setPedirAjuste] = useState(false);
@@ -62,10 +62,17 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, onNovo
         </div>
       </Campo>
 
-      <div className="duas">
-        <Campo rotulo="Início"><input type="date" value={f.inicio} onChange={(e) => u("inicio", e.target.value)} /></Campo>
-        <Campo rotulo={T.prazo}><input type="date" value={f.prazo} onChange={(e) => u("prazo", e.target.value)} /></Campo>
-      </div>
+      {T.agenda ? (
+        <div className="duas">
+          <Campo rotulo={T.prazo}><input type="date" value={f.prazo} onChange={(e) => u("prazo", e.target.value)} /></Campo>
+          <Campo rotulo="Horário"><input type="time" value={f.hora} onChange={(e) => u("hora", e.target.value)} /></Campo>
+        </div>
+      ) : (
+        <div className="duas">
+          <Campo rotulo="Início"><input type="date" value={f.inicio} onChange={(e) => u("inicio", e.target.value)} /></Campo>
+          <Campo rotulo={T.prazo}><input type="date" value={f.prazo} onChange={(e) => u("prazo", e.target.value)} /></Campo>
+        </div>
+      )}
 
       <div className="campo">
         <span>Em que pé está</span>

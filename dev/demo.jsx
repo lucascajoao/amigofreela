@@ -16,16 +16,17 @@ const dia = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return [d
 if (!params.has("vazio")) {
   await sb.auth.signUp({ email: "demo@amigofreela.com", password: "demo123" });
   const u = sb.auth.session.user.id;
-  const psi = params.get("prof") === "psicologia";
-  Object.assign(sb.db.tables.profiles[0], { nome: psi ? "Marina Alves" : "Rafa Souza", profissao: psi ? "psicologia" : "freela" });
+  const psi = ["saude", "psicologia"].includes(params.get("prof"));
+  Object.assign(sb.db.tables.profiles[0], { nome: psi ? "Marina Alves" : "Rafa Souza", profissao: psi ? "saude" : "freela" });
   const cli = (id, nome, cor) => ({ id, user_id: u, nome, cor });
   const f = (id, client_id, projeto, valor, status, prazo, extra = {}) => ({ id, user_id: u, client_id, projeto, valor, status, prazo, inicio: dia(-20), prazo_ajuste: "", pago: false, pago_em: "", status_desde: dia(-3), nf: "", obs: "", nota_id: "", ...extra });
   if (psi) {
     sb.db.tables.clients.push(cli("a", "M. S.", "#F5A03A"), cli("b", "J. R.", "#B9A2F2"), cli("c", "L. C.", "#5CCDC1"));
     sb.db.tables.freelances.push(
-      f("1", "a", "Sessão semanal", 220, "Em processo", dia(1)),
-      f("2", "b", "Sessão semanal", 220, "Em processo", dia(2)),
-      f("3", "c", "Avaliação inicial", 300, "Em processo", dia(-1)),
+      f("1", "a", "Sessão semanal", 220, "Em processo", dia(1), { hora: "09:00" }),
+      f("2", "b", "Sessão semanal", 220, "Em processo", dia(2), { hora: "14:30" }),
+      f("3", "c", "Avaliação inicial", 300, "Em processo", dia(-1), { hora: "10:00" }),
+      f("3b", "b", "Retorno", 180, "Em processo", dia(1), { hora: "16:00" }),
       f("4", "a", "Sessão semanal", 220, "Finalizado", dia(-6)),
       f("5", "b", "Sessão semanal", 220, "Finalizado", dia(-5), { pago: true, pago_em: dia(-5) }),
       f("6", "a", "Sessão semanal", 220, "Finalizado", dia(-13), { pago: true, pago_em: dia(-13) }),
@@ -53,7 +54,7 @@ if (!params.has("vazio")) {
     sb.db.tables.admins.push({ user_id: u });
     const agora = (h) => new Date(Date.now() - h * 3600000).toISOString();
     sb.db.tables.beta_pedidos.push(
-      { id: "p1", nome: "Júlia Martins", email: "julia@exemplo.com", whatsapp: "11912345678", profissao: "psicologia", profissao_detalhe: "", como_organiza: "Planilha, Caderno ou papel", maior_dor: "Controlar quem já pagou a sessão e emitir os recibos no fim do mês.", origem: "Instagram", status: "pendente", created_at: agora(3) },
+      { id: "p1", nome: "Júlia Martins", email: "julia@exemplo.com", whatsapp: "11912345678", profissao: "saude", profissao_detalhe: "Psicologia", como_organiza: "Planilha, Caderno ou papel", maior_dor: "Controlar quem já pagou a sessão e emitir os recibos no fim do mês.", origem: "Instagram", status: "pendente", created_at: agora(3) },
       { id: "p2", nome: "Caio Nunes", email: "caio@exemplo.com", whatsapp: "21998765432", profissao: "freela", profissao_detalhe: "", como_organiza: "De cabeça", maior_dor: "Perco prazo quando o cliente demora a responder.", origem: "Indicação", status: "pendente", created_at: agora(20) },
       { id: "p3", nome: "Bia Prado", email: "bia@exemplo.com", whatsapp: "", profissao: "outra", profissao_detalhe: "Fotógrafa de eventos", como_organiza: "Outro app", maior_dor: "", origem: "", status: "aprovado", created_at: agora(50) },
     );

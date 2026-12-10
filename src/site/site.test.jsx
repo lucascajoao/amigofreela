@@ -5,7 +5,7 @@ import { situacaoLeva } from "../lib/api.js";
 
 // Nos testes o site não fala com o banco: a leva vem de fora.
 const semLeva = async () => null;
-const Site = (props) => <SiteReal carregarLeva={semLeva} {...props} />;
+const Site = (props) => <SiteReal carregarLeva={semLeva} registrar={() => {}} {...props} />;
 
 afterEach(cleanup);
 const preenche = (rotulo, valor) => fireEvent.change(screen.getByLabelText(rotulo), { target: { value: valor } });
@@ -21,7 +21,7 @@ describe("site: formulário do beta", () => {
     preenche(/WhatsApp/, "11912345678");
     fireEvent.click(screen.getByRole("button", { name: "Quero meu convite" }));
     expect(screen.getByRole("alert").textContent).toBe("Escolha o que você faz.");
-    fireEvent.click(screen.getByRole("radio", { name: /Psicologia/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Profissional da saúde/ }));
     fireEvent.click(screen.getByRole("button", { name: "Planilha" }));
     fireEvent.click(screen.getByRole("button", { name: "De cabeça" }));
     preenche("Qual a sua maior dificuldade hoje?", "Esqueço de cobrar");
@@ -32,7 +32,7 @@ describe("site: formulário do beta", () => {
     await screen.findByText("Pedido recebido, Maria!");
     expect(screen.getByText(/liberada, avisamos pelo WhatsApp/)).toBeTruthy();
     expect(enviar).toHaveBeenCalledWith(expect.objectContaining({
-      nome: "Maria Souza", email: "maria@exemplo.com", whatsapp: "11912345678", profissao: "psicologia",
+      nome: "Maria Souza", email: "maria@exemplo.com", whatsapp: "11912345678", profissao: "saude",
       como_organiza: "Planilha, De cabeça", maior_dor: "Esqueço de cobrar", aceite: true,
     }));
   });

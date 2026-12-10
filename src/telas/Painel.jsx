@@ -7,7 +7,7 @@ import { baixarCSV } from "../lib/relatorios.js";
 import { Chip, Icone } from "../components/ui.jsx";
 import { TIPOS_FEEDBACK } from "./Feedback.jsx";
 
-const PROFISSAO = { freela: "Freelancer", servicos: "Serviços", psicologia: "Psicologia", aulas: "Aulas", outra: "Outra" };
+const PROFISSAO = { freela: "Freelancer", servicos: "Serviços", saude: "Saúde", psicologia: "Psicologia", aulas: "Aulas", outra: "Outra" };
 const TIPO = Object.fromEntries(TIPOS_FEEDBACK.map(([k, r]) => [k, r]));
 const quando = (iso) => (iso ? new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
 const pct = (n, total) => (total ? Math.round((n / total) * 100) : 0);
@@ -73,7 +73,7 @@ export default function Painel({ sb, perfil, onAviso }) {
       {aba === "feedbacks" && <Feedbacks feedbacks={dados.feedbacks} agir={agir} sb={sb} />}
       {aba === "pesquisas" && <Pesquisas pesquisas={dados.pesquisas} />}
       {aba === "erros" && <Erros erros={dados.erros} agir={agir} sb={sb} />}
-      {aba === "numeros" && <Numeros resumo={dados.resumo} pedidos={dados.pedidos} feedbacks={dados.feedbacks} />}
+      {aba === "numeros" && <Numeros resumo={dados.resumo} pedidos={dados.pedidos} feedbacks={dados.feedbacks} site={dados.site} />}
     </>
   );
 }
@@ -311,8 +311,10 @@ function Erros({ erros, agir, sb }) {
 }
 
 // ── Números ──────────────────────────────────────────────────────────────────
-function Numeros({ resumo, pedidos, feedbacks }) {
+function Numeros({ resumo, pedidos, feedbacks, site = [] }) {
   const porProf = resumo.por_profissao || {};
+  const funil = api.funilDoSite(site);
+  const visitas = funil.total.visita;
   return (
     <section className="painel-secao">
       <div className="placar painel-placar">
@@ -325,6 +327,22 @@ function Numeros({ resumo, pedidos, feedbacks }) {
         <div><strong>{pedidos.filter((p) => p.status === "aprovado").length}</strong><span>aprovados</span></div>
         <div><strong>{feedbacks.length}</strong><span>feedbacks</span></div>
       </div>
+      <h2 className="painel-sub">Site nos últimos 30 dias</h2>
+      {visitas === 0
+        ? <p className="vazio">Ainda sem visitas contadas. Os números começam a aparecer a partir desta versão.</p>
+        : <>
+            <ul className="painel-barras" aria-label="Do site ao pedido">
+              {api.PASSOS_SITE.map(([k, rotulo]) => (
+                <li key={k}><span>{rotulo}</span><i style={{ width: `${pct(funil.total[k], visitas)}%` }} /><b>{funil.total[k]}</b></li>
+              ))}
+            </ul>
+            <p className="painel-dica">De cada 100 visitas, {pct(funil.total.enviou, visitas)} viraram pedido. Contamos só números, sem cookies e sem saber quem é quem.</p>
+            <h3 className="painel-sub">De onde vieram</h3>
+            <ul className="painel-barras">
+              {funil.origens.map(([o, n]) => <li key={o}><span>{o}</span><i style={{ width: `${pct(n, visitas)}%` }} /><b>{n}</b></li>)}
+            </ul>
+            <p className="painel-dica">Para saber a origem, divulgue links com ?ref=, por exemplo <b>amigofreela.com.br/?ref=linkedin</b> ou <b>?ref=whatsapp</b>.</p>
+          </>}
       <h2 className="painel-sub">Contas por profissão</h2>
       <ul className="painel-barras">
         {Object.entries(porProf).sort((a, b) => b[1] - a[1]).map(([k, n]) => (

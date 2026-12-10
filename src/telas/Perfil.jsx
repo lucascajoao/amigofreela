@@ -7,9 +7,8 @@ import { Avatar, Campo, Icone } from "../components/ui.jsx";
 import { formatarWhatsapp, soDigitos, whatsappValido } from "../lib/validacao.js";
 
 const TEMAS = [
-  ["auto", "Auto", "var(--fundo-2)", "var(--tinta)", "linear-gradient(90deg,#15110d 50%,#f4ecdf 50%)"],
-  ["noite", "Noite", "#15110d", "#f6eee3", "#f5a03a"],
-  ["papel", "Papel", "#f4ecdf", "#2b1d12", "#c95a12"],
+  ["papel", "Claro", "#f4ecdf", "#2b1d12", "#c95a12"],
+  ["noite", "Escuro", "#15110d", "#f6eee3", "#f5a03a"],
 ];
 
 export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAviso, onExportarPeriodo, onSalvar, onExportar, onImportar, onApagarDados, onExcluirConta, onSair, onFeedback, admin }) {
@@ -103,7 +102,7 @@ export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAvis
       <section className="secao">
         <div className="secao-cabeca"><h2>Seus dados</h2></div>
         <div className="botoes" style={{ marginTop: ".8rem" }}>
-          <button type="button" className="botao linha" onClick={onExportarPeriodo}><Icone nome="email" /> Planilhas por período e resumo para o contador</button>
+          <button type="button" className="botao linha" onClick={onExportarPeriodo}><Icone nome="email" /> Planilhas por período e resumo para a contabilidade</button>
           <button type="button" className="botao linha" onClick={onExportar}><Icone nome="baixar" /> Exportar tudo</button>
           <button type="button" className="botao linha" onClick={onImportar}><Icone nome="subir" /> Importar planilha</button>
         </div>

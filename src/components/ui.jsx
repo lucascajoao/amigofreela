@@ -15,6 +15,7 @@ const P = {
   check: "M4 12.5l5 5L20 6.5",
   lista: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
   quadro: "M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z",
+  semana: "M4 6h16v14H4zM4 10h16M9 3v5M15 3v5",
   editar: "M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4",
   lixo: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
   seta: "M5 12h14M13 6l6 6-6 6",
@@ -63,7 +64,7 @@ export function CartaoProjeto({ f, cliente, onAbrir, onPago, esmaecido, semSelo 
       </div>
       <div className={`valor${f.pago ? " pago" : ""}`}>{brlCurto(f.valor)}</div>
       <div className="rodape">
-        <span className={`sit tom-${sit.tom}`}>{sit.texto}</span>
+        <span className={`sit tom-${sit.tom}`}>{sit.texto}{f.hora && f.status !== "Finalizado" ? ` · ${f.hora}` : ""}</span>
         {!semSelo && <Selo status={f.status} />}
         {f.nf === "A emitir" && <span className="tom-cobrar">{T.nota} a emitir</span>}
         <Icone nome="seta" className="seta-cartao" />

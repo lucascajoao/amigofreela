@@ -3,7 +3,7 @@
 // voltar a chamar um método "solto", os testes quebram como o app quebrou.
 
 let seq = 0;
-const ADMIN_VE = ["feedbacks", "pesquisas", "erros", "beta_pedidos"];
+const ADMIN_VE = ["feedbacks", "pesquisas", "erros", "beta_pedidos", "site_eventos"];
 const uid = () => `id-${++seq}`;
 
 class FakeAuth {
@@ -60,6 +60,7 @@ class Query {
   order() { return this; }
   limit() { return this; }
   not() { return this; }
+  gte(col, val) { this.filters.push((r) => r[col] >= val); return this; }
   eq(col, val) { this.filters.push((r) => r[col] === val); return this; }
   in(col, vals) { this.filters.push((r) => vals.includes(r[col])); return this; }
   maybeSingle() { this.mode = "maybe"; return this; }
@@ -108,7 +109,7 @@ class Query {
 }
 
 export function criarFakeSupabase() {
-  const db = { users: {}, tables: { profiles: [], clients: [], freelances: [], notas: [], feedbacks: [], pesquisas: [], erros: [], admins: [], beta_pedidos: [], levas: [] } };
+  const db = { users: {}, tables: { profiles: [], clients: [], freelances: [], notas: [], feedbacks: [], pesquisas: [], erros: [], admins: [], beta_pedidos: [], levas: [], site_eventos: [] } };
   db.auth = new FakeAuth(db);
   const levaAtual = () => {
     const l = db.tables.levas[db.tables.levas.length - 1];

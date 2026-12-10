@@ -5,6 +5,57 @@ import { CartaoProjeto } from "../components/ui.jsx";
 import { useTermos } from "../lib/profissoes.js";
 import { TrocaDinheiro } from "./Notas.jsx";
 
+// Limite anual de faturamento do MEI em vigor quando esta versão foi feita.
+export const LIMITE_MEI = 81000;
+const NOMES_MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+// Quanto entrou em cada mês de um ano (pela data em que o pagamento caiu).
+export function fechamentoDoAno(freelas, ano) {
+  const meses = Array(12).fill(0);
+  const anos = new Set([String(new Date().getFullYear())]);
+  for (const f of freelas) {
+    if (!f.pago) continue;
+    const d = f.pago_em || f.prazo || "";
+    if (!d) continue;
+    anos.add(d.slice(0, 4));
+    if (d.startsWith(ano)) meses[Number(d.slice(5, 7)) - 1] += Number(f.valor) || 0;
+  }
+  const total = meses.reduce((a, b) => a + b, 0);
+  return { meses, total, anos: [...anos].sort().reverse() };
+}
+
+function FechamentoAno({ freelas }) {
+  const [ano, setAno] = useState(String(new Date().getFullYear()));
+  const { meses, total, anos } = fechamentoDoAno(freelas, ano);
+  const pctMei = Math.min(100, Math.round((total / LIMITE_MEI) * 100));
+  return (
+    <section className="secao fechamento" aria-labelledby="fechamento-titulo">
+      <div className="secao-cabeca">
+        <h2 id="fechamento-titulo">Fechamento do ano</h2>
+        <select className="seletor" value={ano} onChange={(e) => setAno(e.target.value)} aria-label="Ano">
+          {anos.map((a) => <option key={a} value={a}>{a}</option>)}
+        </select>
+      </div>
+      <div className="placar">
+        <div><strong className="tom-feito">{brlCurto(total)}</strong><span>recebido em {ano}</span></div>
+        <div><strong>{brlCurto(total / Math.max(1, meses.filter((v) => v > 0).length))}</strong><span>média por mês com entrada</span></div>
+      </div>
+      <div className="meta-mei">
+        <div className="meta-mei-texto"><b>Se você é MEI:</b> {pctMei}% do limite anual de {brlCurto(LIMITE_MEI)}</div>
+        <div className={`meta-mei-barra${pctMei >= 80 ? " alerta" : ""}`} role="meter" aria-label="Uso do limite do MEI" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pctMei}><i style={{ width: `${pctMei}%` }} /></div>
+        {pctMei >= 80 && <small className="tom-cobrar">Perto do limite. Vale conversar com a contabilidade antes de passar.</small>}
+      </div>
+      <table className="tabela-meses">
+        <caption>Recebido por mês em {ano}. Serve de base para o Carnê-Leão (quem recebe de pessoa física) e para a declaração anual.</caption>
+        <thead><tr><th scope="col">Mês</th><th scope="col">Recebido</th></tr></thead>
+        <tbody>{meses.map((v, i) => <tr key={i} className={v ? "" : "zero"}><th scope="row">{NOMES_MES[i]}</th><td>{brlCurto(v)}</td></tr>)}</tbody>
+        <tfoot><tr><th scope="row">Total</th><td>{brlCurto(total)}</td></tr></tfoot>
+      </table>
+      <p className="painel-dica">Valores pelo que você marcou como pago no app. Confira sempre com a contabilidade: o app organiza, mas não substitui a orientação dela.</p>
+    </section>
+  );
+}
+
 export default function Dinheiro({ freelas, clientes, clientesPorId, onPago }) {
   const T = useTermos();
   const meses = porMes(freelas, 6);
@@ -94,6 +145,7 @@ export default function Dinheiro({ freelas, clientes, clientesPorId, onPago }) {
             )}
         </section>
       </div>
+      <FechamentoAno freelas={freelas} />
     </>
   );
 }

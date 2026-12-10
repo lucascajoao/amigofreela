@@ -30,6 +30,8 @@ const BASE = {
   exItem: "Ex.: Identidade visual de uma padaria",
   exCliente: "Ex.: Padaria Pão Quente",
   exObs: "Contato, link da pasta, detalhes combinados…",
+  exObsCliente: "Contato, como prefere ser chamado, forma de pagamento…",
+  agenda: false, // true: trabalha com horário marcado (mostra hora e a semana em colunas)
   exClientesOnboarding: "Empresas, agências, pessoas. Dá para adicionar mais depois.",
   perguntaClientes: "Para quem você trabalha?",
   nota: "Nota fiscal", notas: "Notas fiscais",
@@ -46,8 +48,9 @@ export const PROFISSOES = {
     exItem: "Ex.: Instalação elétrica da sala", exCliente: "Ex.: Condomínio Jardim",
     explica: { ...BASE.explica, "Em processo": "Você está fazendo o serviço. O prazo está correndo." },
   },
-  psicologia: {
-    ...BASE, id: "psicologia", nome: "Psicologia", desc: "Sessões, avaliações, supervisão…",
+  saude: {
+    ...BASE, id: "saude", nome: "Profissional da saúde", desc: "Psicologia, medicina, odontologia, nutrição…",
+    agenda: true,
     cliente: "paciente", clientes: "pacientes", item: "atendimento", itens: "atendimentos",
     etapas: ["Em processo", "Finalizado"],
     status: { ...BASE.status, "Em processo": "Agendado", "Finalizado": "Realizado" },
@@ -60,8 +63,9 @@ export const PROFISSOES = {
     prazo: "Data do atendimento", entrega: "atendimento", atraso: "sem marcar como realizado",
     feito: "Realizado · falta receber",
     secaoAgora: "Próximos atendimentos", vazioAgora: "Nenhum atendimento nos próximos dias.",
-    exItem: "Ex.: Sessão semanal", exCliente: "Iniciais ou apelido, ex.: M. S.",
+    exItem: "Ex.: Consulta, sessão, retorno…", exCliente: "Iniciais ou apelido, ex.: M. S.",
     exObs: "Evite anotações clínicas aqui: use só o que for administrativo.",
+    exObsCliente: "Só o administrativo: horário preferido, forma de pagamento, convênio… Nada clínico.",
     exClientesOnboarding: "Use iniciais ou apelidos: o app não é prontuário. Dá para adicionar depois.",
     perguntaClientes: "Quem você atende?",
     nota: "Recibo", notas: "Recibos e notas",
@@ -81,7 +85,9 @@ export const PROFISSOES = {
     prazo: "Data da aula", entrega: "aula", atraso: "sem marcar como dada",
     feito: "Dada · falta receber",
     secaoAgora: "Próximas aulas", vazioAgora: "Nenhuma aula nos próximos dias.",
+    agenda: true,
     exItem: "Ex.: Aula de inglês", exCliente: "Ex.: Ana (inglês)",
+    exObsCliente: "Responsável, nível, material, forma de pagamento…",
     exClientesOnboarding: "Nome ou apelido de cada aluno. Dá para adicionar mais depois.",
     perguntaClientes: "Quem são seus alunos?",
   },
@@ -89,8 +95,9 @@ export const PROFISSOES = {
 
 export const LISTA_PROFISSOES = Object.values(PROFISSOES);
 
+// "psicologia" era a profissão antes da v10 (agora faz parte de "saude").
 export function termos(id) {
-  return PROFISSOES[id] || PROFISSOES.freela;
+  return PROFISSOES[id === "psicologia" ? "saude" : id] || PROFISSOES.freela;
 }
 
 // "Novo projeto" / "Nova aula"

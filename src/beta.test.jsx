@@ -85,8 +85,8 @@ describe("v8: painel do beta", () => {
 
   it("admin aprova da lista de espera e ganha o link do WhatsApp", async () => {
     const sb = criarFakeSupabase();
-    await api.pedirAcessoBeta(sb, { nome: "Maria Souza", email: "Maria@Ex.com", whatsapp: "11912345678", profissao: "psicologia", como_organiza: "Planilha", maior_dor: "Esqueço de cobrar", aceite: true });
-    await api.pedirAcessoBeta(sb, { nome: "Maria Souza", email: "maria@ex.com", profissao: "psicologia", aceite: true }); // repetido: sem erro
+    await api.pedirAcessoBeta(sb, { nome: "Maria Souza", email: "Maria@Ex.com", whatsapp: "11912345678", profissao: "saude", como_organiza: "Planilha", maior_dor: "Esqueço de cobrar", aceite: true });
+    await api.pedirAcessoBeta(sb, { nome: "Maria Souza", email: "maria@ex.com", profissao: "saude", aceite: true }); // repetido: sem erro
     expect(sb.db.tables.beta_pedidos).toHaveLength(1);
     await sb.auth.signUp({ email: "a@b.com", password: "segredo1" });
     Object.assign(sb.db.tables.profiles[0], { nome: "Lucas João", plano: "beta", created_at: new Date().toISOString() });
@@ -193,5 +193,56 @@ describe("v8: beta fechado e erros", () => {
     render(<App sb={sb} />);
     fireEvent.click(await screen.findByRole("button", { name: /Marcar Logo como pago/ }));
     await waitFor(() => expect(sb.db.tables.erros.some((e) => /row-level security/.test(e.mensagem))).toBe(true));
+  });
+});
+
+describe("v10: números do site", () => {
+  it("soma os passos e as origens", () => {
+    const f = api.funilDoSite([
+      { dia: "2026-12-09", evento: "visita", origem: "linkedin", total: 30 },
+      { dia: "2026-12-10", evento: "visita", origem: "", total: 10 },
+      { dia: "2026-12-10", evento: "clicou_participar", origem: "linkedin", total: 8 },
+      { dia: "2026-12-10", evento: "enviou", origem: "", total: 2 },
+    ]);
+    expect(f.total).toEqual({ visita: 40, clicou_participar: 8, comecou_form: 0, enviou: 2 });
+    expect(f.origens).toEqual([["linkedin", 30], ["direto", 10]]);
+  });
+});
+
+describe("v10: saúde, semana e fechamento do ano", () => {
+  it("quem era de psicologia continua com o vocabulário de saúde", async () => {
+    const { termos } = await import("./lib/profissoes.js");
+    expect(termos("psicologia").id).toBe("saude");
+    expect(termos("saude").cliente).toBe("paciente");
+    expect(termos("saude").agenda).toBe(true);
+    expect(termos("freela").agenda).toBe(false);
+  });
+
+  it("semana começa na segunda e ordena por horário", async () => {
+    const { diasDaSemana, doDia } = await import("./telas/Semana.jsx");
+    const dias = diasDaSemana(new Date(2026, 11, 10)); // quinta, 10/12/2026
+    expect(dias[0]).toBe("2026-12-07");
+    expect(dias[6]).toBe("2026-12-13");
+    expect(diasDaSemana(new Date(2026, 11, 13))[0]).toBe("2026-12-07"); // domingo
+    const itens = doDia([
+      { id: "a", projeto: "Retorno", prazo: "2026-12-10", hora: "16:00" },
+      { id: "b", projeto: "Consulta", prazo: "2026-12-10", hora: "09:30" },
+      { id: "c", projeto: "Sem hora", prazo: "2026-12-10", hora: "" },
+      { id: "d", projeto: "Outro dia", prazo: "2026-12-11", hora: "08:00" },
+    ], "2026-12-10");
+    expect(itens.map((f) => f.id)).toEqual(["b", "a", "c"]);
+  });
+
+  it("fechamento do ano soma o recebido por mês", async () => {
+    const { fechamentoDoAno } = await import("./telas/Dinheiro.jsx");
+    const r = fechamentoDoAno([
+      { pago: true, pago_em: "2025-03-10", valor: 1000 },
+      { pago: true, pago_em: "2025-03-20", valor: 500 },
+      { pago: true, pago_em: "2024-12-01", valor: 900 },
+      { pago: false, prazo: "2025-04-01", valor: 700 },
+    ], "2025");
+    expect(r.meses[2]).toBe(1500);
+    expect(r.total).toBe(1500);
+    expect(r.anos).toContain("2024");
   });
 });
