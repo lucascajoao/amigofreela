@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cadastrar, entrar, importarFreelas, traduzErro } from "./api.js";
 import { criarFakeSupabase } from "../test/fakeSupabase.js";
+import { decifrar, definirChave, lembrarDoAparelho } from "./cofre.js";
 
 describe("autenticação", () => {
   it("o erro da v4 acontece quando o método é chamado solto", async () => {
@@ -30,6 +31,7 @@ describe("importação", () => {
   it("cria só os clientes que faltam e vincula os projetos", async () => {
     const sb = criarFakeSupabase();
     await cadastrar(sb, "l@x.com", "segredo1");
+    definirChave(await lembrarDoAparelho(sb.auth.session.user.id));
     sb.db.tables.clients.push({ id: "c1", user_id: sb.auth.session.user.id, nome: "OPET", cor: "#000" });
     const r = await importarFreelas(sb, [
       { cliente: "opet", projeto: "Cap. 1", valor: 1200, status: "Finalizado", pago: true },
@@ -38,6 +40,8 @@ describe("importação", () => {
     expect(r).toEqual({ projetos: 2, clientesNovos: 1 });
     const [a, b] = sb.db.tables.freelances;
     expect(a.client_id).toBe("c1");
-    expect(sb.db.tables.clients.find((c) => c.id === b.client_id).nome).toBe("Poliedro");
+    expect(await decifrar(sb.db.tables.clients.find((c) => c.id === b.client_id).nome)).toBe("Poliedro");
+    expect(await decifrar(a.valor_c)).toBe("1200");
+    expect(a.valor).toBe(0);
   });
 });

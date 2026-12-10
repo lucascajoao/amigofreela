@@ -2,6 +2,10 @@
 // Os métodos de auth usam `this` de propósito, como o SDK real: se alguém
 // voltar a chamar um método "solto", os testes quebram como o app quebrou.
 
+import { config as configCofre, criarCofre, guardarNoAparelho } from "../lib/cofre.js";
+
+configCofre.iteracoes = 1000; // nos testes, rápido; no app, 600 mil
+export const SENHA_COFRE_TESTE = "cofre-teste-1";
 let seq = 0;
 const ADMIN_VE = ["feedbacks", "pesquisas", "erros", "beta_pedidos", "site_eventos"];
 const uid = () => `id-${++seq}`;
@@ -27,6 +31,13 @@ class FakeAuth {
     const user = { id: uid(), email };
     this.db.users[email] = { user, password };
     this.db.tables.profiles.push({ id: user.id, nome: "", whatsapp: "", profissao: "freela", foto: "", plano: "trial", trial_ends_at: new Date(Date.now() + 15 * 86400000).toISOString() });
+    // Por padrão a conta de teste já nasce com o cofre aberto neste "aparelho".
+    if (this.db.cofreAutomatico) {
+      const c = await criarCofre(SENHA_COFRE_TESTE);
+      this.db.tables.cofres.push({ user_id: user.id, ...c.registro });
+      await guardarNoAparelho(user.id, c.chave);
+      this.db.codigoTeste = c.codigo;
+    }
     this.session = { user, access_token: "t" };
     this._emit("SIGNED_IN");
     return { data: { user, session: this.session }, error: null };
@@ -108,8 +119,8 @@ class Query {
   }
 }
 
-export function criarFakeSupabase() {
-  const db = { users: {}, tables: { profiles: [], clients: [], freelances: [], notas: [], feedbacks: [], pesquisas: [], erros: [], admins: [], beta_pedidos: [], levas: [], site_eventos: [] } };
+export function criarFakeSupabase({ cofreAutomatico = true } = {}) {
+  const db = { cofreAutomatico, users: {}, tables: { cofres: [], profiles: [], clients: [], freelances: [], notas: [], feedbacks: [], pesquisas: [], erros: [], admins: [], beta_pedidos: [], levas: [], site_eventos: [] } };
   db.auth = new FakeAuth(db);
   const levaAtual = () => {
     const l = db.tables.levas[db.tables.levas.length - 1];

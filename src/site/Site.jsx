@@ -23,9 +23,9 @@ async function levaDeVerdade() {
   return levaAtual(supabase);
 }
 
-// "restam 12 de 30 vagas" / "resta 1 vaga"
+// "26 vagas disponíveis" / "1 vaga disponível"
 export function textoVagas(l) {
-  return l.restantes === 1 ? "resta 1 vaga" : `restam ${l.restantes} de ${l.vagas} vagas`;
+  return l.restantes === 1 ? "1 vaga disponível" : `${l.restantes} vagas disponíveis`;
 }
 
 export default function Site({ enviar, carregarLeva = levaDeVerdade, registrar = registrarDeVerdade }) {
@@ -52,8 +52,8 @@ export default function Site({ enviar, carregarLeva = levaDeVerdade, registrar =
         <section className="site-heroi">
           <p className="olho">
             {!leva ? "Beta fechado · vagas limitadas"
-              : leva.cheia ? `Beta fechado · Leva de ${leva.nome} completa`
-                : <>Beta fechado · Leva de {leva.nome}: <b className="site-restam">{textoVagas(leva)}</b></>}
+              : leva.cheia ? "Beta fechado · vagas esgotadas por enquanto"
+                : <>Beta fechado · <b className="site-restam">{textoVagas(leva)}</b></>}
           </p>
           <h1>Seu trabalho<br /><em className="carimbo">em dia.</em></h1>
           <p className="lead">Prazos, clientes, pagamentos e notas fiscais num lugar só. Feito para quem trabalha por conta própria.</p>
@@ -106,37 +106,52 @@ export default function Site({ enviar, carregarLeva = levaDeVerdade, registrar =
           <div className="site-perguntas">
             <details><summary>Quanto custa?</summary><p>Durante o beta, nada. Antes de começar a cobrar, avisamos com antecedência, e você decide se continua.</p></details>
             <details><summary>Funciona no celular?</summary><p>Sim. Roda no navegador do celular e do computador, e dá para instalar na tela inicial como um app.</p></details>
-            <details><summary>Meus dados ficam seguros?</summary><p>Cada conta só enxerga os próprios dados, com a proteção feita direto no banco. Você exporta tudo em planilha e pode apagar a conta quando quiser.</p></details>
+            <details><summary>Meus dados ficam seguros?</summary><p>Sim. Tudo o que você cadastra é criptografado no seu aparelho antes de ir para o servidor, com uma senha que só você tem. Nem a equipe do AmigoFreela consegue ler. Você exporta tudo em planilha e pode apagar a conta quando quiser. <a href="#privacidade">Ver os detalhes</a></p></details>
             <details><summary>Por que beta fechado?</summary><p>Para acompanhar de perto cada pessoa que entra e ajustar o app ao que vocês realmente precisam, antes de abrir para todo mundo.</p></details>
           </div>
         </section>
 
         <section className="site-secao site-privacidade" id="privacidade" aria-labelledby="privacidade-titulo">
-          <h2 id="privacidade-titulo">Como cuidamos dos seus dados</h2>
-          <p className="site-sub">Em palavras simples, sem juridiquês. O AmigoFreela é um projeto independente em fase beta, e este texto diz exatamente o que fazemos hoje.</p>
+          <h2 id="privacidade-titulo">Privacidade e segurança</h2>
+          <p className="lead">Seus dados de trabalho são criptografados no seu aparelho. <b>Nem a equipe do AmigoFreela consegue ler.</b></p>
           <div className="site-privacidade-grade">
-            <div><h3>O que guardamos</h3>
-              <p><b>No formulário do beta:</b> nome, email, WhatsApp (se você informar), a sua profissão e as respostas opcionais.</p>
-              <p><b>No app:</b> o que você mesmo cadastra (clientes, trabalhos, valores, datas, notas e recibos) e o seu perfil.</p>
-              <p><b>No site:</b> só contamos quantas pessoas visitam e clicam, por dia. Sem cookies de rastreamento e sem saber quem é quem.</p>
+            <div><h3>Criptografia de ponta a ponta</h3>
+              <p>Nomes de clientes e pacientes, descrições dos trabalhos, valores, números de notas e observações são trancados no seu celular ou computador <b>antes</b> de ir para a internet, com uma chave que só você tem: a senha do cofre.</p>
+              <p className="letras-pequenas">Usamos AES-256-GCM, padrão de mercado para dados sigilosos, e a chave é protegida por PBKDF2 com 600 mil rodadas. O servidor recebe só texto embaralhado. Nem quem administra o sistema, nem a empresa de hospedagem, nem alguém que invadisse o banco conseguiria ler. Se a Justiça exigir dados, só existe para entregar o que está fora do cofre: o conteúdo trancado não abre sem a sua senha.</p>
             </div>
-            <div><h3>Para quê</h3>
-              <p>Para o app funcionar, para liberar os convites, falar com você sobre o beta e entender como melhorar. <b>Não vendemos, não alugamos e não repassamos seus dados</b>, e não usamos para anúncios.</p>
+            <div><h3>Guardados no Supabase, com camadas de proteção</h3>
+              <p>Os dados ficam no Supabase, um banco de dados profissional, com conexão criptografada (HTTPS) e criptografia do disco.</p>
+              <p className="letras-pequenas">Além do cofre, cada conta só acessa as próprias linhas do banco: essa trava fica no próprio banco de dados, não só na tela. A senha de login é guardada cifrada pelo sistema de autenticação, nunca em texto. O site é servido pela Vercel, também com HTTPS.</p>
             </div>
-            <div><h3>Quem consegue ver</h3>
-              <p>Cada conta só enxerga os próprios dados: essa trava fica no próprio banco de dados, não só na tela.</p>
-              <p>Sendo honestos: quem administra o sistema tem acesso técnico ao banco, como em qualquer serviço on-line. Esse acesso é restrito e só é usado para suporte, quando você pede, ou para corrigir falhas.</p>
+            <div><h3>O que fica fora do cofre</h3>
+              <p>Só o necessário para a sua conta funcionar e para a gente falar com você.</p>
+              <ul className="letras-pequenas">
+                <li>Email de login.</li>
+                <li>Do perfil: nome, WhatsApp, foto e profissão.</li>
+                <li>Datas, horários e situação dos trabalhos (em aberto, pago), sem nomes nem valores.</li>
+                <li>O que você nos manda por feedback e pesquisas.</li>
+                <li>Do formulário do beta: nome, email, WhatsApp e respostas, usados para liberar seu acesso.</li>
+                <li>No site, só contamos visitas e cliques como números por dia, sem cookies de rastreamento e sem saber quem é quem.</li>
+              </ul>
+              <p className="letras-pequenas">Essas informações têm acesso restrito e são usadas só para o funcionamento do app e o suporte.</p>
             </div>
-            <div><h3>Onde ficam</h3>
-              <p>Em servidores do Supabase (banco de dados) e da Vercel (site), com conexão criptografada (HTTPS) e senha guardada de forma cifrada, nunca em texto.</p>
+            <div><h3>Se você esquecer a senha do cofre</h3>
+              <p>Crie uma nova com o <b>código de recuperação</b>, ou pelo Perfil, num aparelho onde o cofre já está aberto.</p>
+              <p className="letras-pequenas">Como só você tem a chave, se perder a senha, o código e todos os aparelhos com o cofre aberto, ninguém consegue recuperar os dados trancados, nem nós. Por isso pedimos para guardar o código num lugar seguro.</p>
             </div>
-            <div><h3>Pacientes e dados sensíveis</h3>
-              <p>O AmigoFreela <b>não é prontuário</b>. Para pacientes, use iniciais ou apelidos e anote só o administrativo (horário, pagamento). Informações clínicas devem ficar no seu prontuário oficial.</p>
+            <div><h3>Para que usamos</h3>
+              <p>Para o app funcionar, liberar os convites, falar com você sobre o beta e melhorar o produto. <b>Não vendemos, não alugamos e não repassamos seus dados</b>, e não usamos para anúncios.</p>
+            </div>
+            <div><h3>Pacientes e dados de saúde</h3>
+              <p>O AmigoFreela <b>não é prontuário</b>.</p>
+              <p className="letras-pequenas">Mesmo com o cofre, use iniciais ou apelidos para pacientes e anote só o administrativo (horário, pagamento). Informações clínicas devem ficar no seu prontuário oficial.</p>
             </div>
             <div><h3>Seus direitos (LGPD)</h3>
-              <p>Você pode ver, corrigir, levar e apagar seus dados. No app: <b>Perfil → Exportar tudo</b> baixa seus dados em planilha, e <b>Excluir minha conta</b> apaga tudo de vez. Para qualquer pedido, use o botão “Dar feedback” no app ou responda à mensagem do convite.</p>
+              <p>Você pode ver, corrigir, levar e apagar seus dados quando quiser.</p>
+              <p className="letras-pequenas">No app: Perfil → Exportar tudo baixa seus dados em planilha, e Excluir minha conta apaga tudo de vez. Para qualquer outro pedido, use o botão “Dar feedback” no app ou responda à mensagem do convite.</p>
             </div>
           </div>
+          <p className="letras-pequenas site-aceite-nota">Ao pedir o convite e ao criar o seu cofre no app, você confirma que leu e aceita estas regras. O AmigoFreela é um projeto independente em fase beta; este texto descreve exatamente o que fazemos hoje e pode mudar conforme o produto evolui. Mudanças importantes serão avisadas no app antes de valerem. Última atualização: dezembro de 2026.</p>
         </section>
       </main>
 
@@ -170,10 +185,9 @@ function BarraLeva({ leva }) {
   return (
     <div className="site-leva">
       <div className="site-leva-texto">
-        <b>Leva de {leva.nome}</b>
-        <span>{leva.cheia ? "todas as vagas preenchidas" : textoVagas(leva)}</span>
+        <b>{leva.cheia ? "Vagas esgotadas por enquanto" : textoVagas(leva)}</b>
       </div>
-      <div className="site-leva-barra" role="meter" aria-label={`Vagas preenchidas na leva de ${leva.nome}`}
+      <div className="site-leva-barra" role="meter" aria-label="Vagas preenchidas"
         aria-valuemin={0} aria-valuemax={leva.vagas} aria-valuenow={usadas} aria-valuetext={`${usadas} de ${leva.vagas} vagas preenchidas`}>
         <i style={{ width: `${(usadas / leva.vagas) * 100}%` }} />
       </div>
@@ -199,7 +213,7 @@ export function FormBeta({ enviar = enviarDeVerdade, leva = null, registrar = ()
     if (f.whatsapp && !whatsappValido(f.whatsapp)) return setErro("Esse WhatsApp não parece certo. Use o DDD, por exemplo (11) 91234-5678.");
     if (!f.profissao) return setErro("Escolha o que você faz.");
     if (f.profissao === "outra" && !f.profissao_detalhe.trim()) return setErro("Conte qual é a sua profissão.");
-    if (!f.aceite) return setErro("Para entrar na lista, marque que concorda com o contato sobre o beta.");
+    if (!f.aceite) return setErro("Para entrar na lista, marque que leu e aceita a política de privacidade.");
     setEnviando(true);
     try {
       await enviar({ ...f, whatsapp: soDigitos(f.whatsapp), como_organiza: f.organiza.join(", ") });
@@ -239,7 +253,7 @@ export function FormBeta({ enviar = enviarDeVerdade, leva = null, registrar = ()
     <section className="site-secao site-form" id="beta" aria-labelledby="beta-titulo">
       <h2 id="beta-titulo">{cheia ? "Entre na lista da próxima leva" : "Peça seu convite"}</h2>
       <p className="site-sub">{cheia
-        ? `A leva de ${leva.nome} lotou. Deixe seu pedido agora e você entra na próxima. Grátis durante o beta.`
+        ? "As vagas desta rodada acabaram. Deixe seu pedido agora e você entra na próxima. Grátis durante o beta."
         : "Grátis durante o beta. Quanto mais você contar, melhor a gente entende como ajudar."}</p>
       {leva && <BarraLeva leva={leva} />}
       <form className="form" onSubmit={submeter} noValidate onFocus={() => registrar("comecou_form")}>
@@ -292,7 +306,7 @@ export function FormBeta({ enviar = enviarDeVerdade, leva = null, registrar = ()
 
         <label className="site-aceite">
           <input type="checkbox" checked={f.aceite} onChange={(e) => muda("aceite", e.target.checked)} />
-          <span>Concordo em receber contato sobre o beta e com o uso destes dados para isso. <a href="#privacidade">Como cuidamos dos dados</a></span>
+          <span>Li e aceito a <a href="#privacidade">política de privacidade e segurança</a> e concordo em receber contato sobre o beta.</span>
         </label>
 
         {erro && <div role="alert" className="aviso">{erro}</div>}

@@ -605,3 +605,15 @@ input[type="date"] { min-height: 3rem; }
 .tabela-meses tr.zero { color: var(--tinta-3); }
 .tabela-meses tfoot th, .tabela-meses tfoot td { font-weight: 700; border-bottom: 0; border-top: 2px solid var(--linha-forte); }
 .tabela-meses thead th:last-child { text-align: right; }
+
+/* v11: cofre (criptografia de ponta a ponta) */
+.cofre-tela { max-width: 34rem; }
+.cofre-pontos { display: grid; gap: 0.6rem; padding-left: 1.1rem; }
+.cofre-pontos b { display: block; }
+.letras-pequenas { font-size: 0.82rem; color: var(--tinta-3); line-height: 1.45; }
+.letras-pequenas ul { margin: 0.3rem 0 0 1rem; display: grid; gap: 0.3rem; }
+.cofre-aceite { display: flex; gap: 0.6rem; align-items: flex-start; cursor: pointer; }
+.cofre-aceite input { width: 1.2rem; height: 1.2rem; margin-top: 0.15rem; accent-color: var(--acento); flex: none; }
+.cofre-aceite a { color: var(--acento); }
+.cofre-codigo { display: grid; gap: 0.9rem; }
+.cofre-codigo .codigo { font-family: ui-monospace, Consolas, monospace; font-size: 1.25rem; letter-spacing: 0.08em; padding: 0.8rem 1rem; background: var(--fundo-2); border: 2px dashed var(--linha-forte); text-align: center; overflow-wrap: anywhere; user-select: all; }

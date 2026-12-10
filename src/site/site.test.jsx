@@ -26,7 +26,7 @@ describe("site: formulário do beta", () => {
     fireEvent.click(screen.getByRole("button", { name: "De cabeça" }));
     preenche("Qual a sua maior dificuldade hoje?", "Esqueço de cobrar");
     fireEvent.click(screen.getByRole("button", { name: "Quero meu convite" }));
-    expect(screen.getByRole("alert").textContent).toMatch(/marque que concorda/);
+    expect(screen.getByRole("alert").textContent).toMatch(/leu e aceita a política/);
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Quero meu convite" }));
     await screen.findByText("Pedido recebido, Maria!");
@@ -60,7 +60,7 @@ describe("site: vagas por leva", () => {
   it("mostra quantas vagas restam (número real vindo do banco)", async () => {
     const leva = situacaoLeva({ nome: "dezembro", vagas: 30, aprovados: 18 });
     render(<SiteReal enviar={vi.fn()} carregarLeva={async () => leva} />);
-    expect((await screen.findAllByText("restam 12 de 30 vagas")).length).toBe(2);
+    expect((await screen.findAllByText("12 vagas disponíveis")).length).toBe(2);
     expect(screen.getByRole("meter").getAttribute("aria-valuenow")).toBe("18");
     expect(screen.getByRole("button", { name: "Quero meu convite" })).toBeTruthy();
   });
@@ -68,7 +68,7 @@ describe("site: vagas por leva", () => {
   it("leva lotada convida para a próxima e continua recebendo pedidos", async () => {
     const enviar = vi.fn().mockResolvedValue(true);
     render(<SiteReal enviar={enviar} carregarLeva={async () => situacaoLeva({ nome: "dezembro", vagas: 30, aprovados: 31 })} />);
-    expect(await screen.findByText(/Leva de dezembro completa/)).toBeTruthy();
+    expect(await screen.findByText(/vagas esgotadas por enquanto/)).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Entre na lista da próxima leva" })).toBeTruthy();
     preenche("Seu nome", "Jo Lima"); preenche("Email", "jo@ex.com");
     fireEvent.click(screen.getByRole("radio", { name: /Freelancer/ }));

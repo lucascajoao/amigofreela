@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import App from "./App.jsx";
 import { criarFakeSupabase } from "./test/fakeSupabase.js";
+import { decifrar } from "./lib/cofre.js";
 
 beforeEach(() => { window.history.replaceState(null, "", "/"); window.scrollTo = () => {}; });
 afterEach(cleanup);
@@ -44,7 +45,8 @@ describe("fluxo completo", () => {
     // Hoje, vazio, com saudação pelo primeiro nome
     await screen.findByText("Lucas");
     expect(screen.getByText("Vamos começar?")).toBeTruthy();
-    expect(sb.db.tables.clients.map((c) => c.nome)).toEqual(["Editora Opet"]);
+    expect(await Promise.all(sb.db.tables.clients.map((c) => decifrar(c.nome)))).toEqual(["Editora Opet"]);
+    expect(sb.db.tables.clients[0].nome.startsWith("c1:")).toBe(true);
 
     // Novo projeto, com valor no formato brasileiro
     fireEvent.click(within(document.querySelector(".boas-vindas")).getByRole("button", { name: /Novo projeto/ }));
@@ -55,7 +57,9 @@ describe("fluxo completo", () => {
 
     await screen.findByText("Projeto adicionado");
     expect(sb.db.tables.freelances).toHaveLength(1);
-    expect(sb.db.tables.freelances[0]).toMatchObject({ projeto: "Autoria cap. 5", valor: 1200.5, client_id: sb.db.tables.clients[0].id });
+    const salvo = sb.db.tables.freelances[0];
+    expect(salvo).toMatchObject({ valor: 0, client_id: sb.db.tables.clients[0].id });
+    expect([await decifrar(salvo.projeto), await decifrar(salvo.valor_c)]).toEqual(["Autoria cap. 5", "1200.5"]);
     // Abre direto a tela do projeto criado
     expect(await screen.findByRole("heading", { name: "Autoria cap. 5" })).toBeTruthy();
   });
@@ -174,7 +178,8 @@ describe("v7: profissões e notas", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cadastrar nota fiscal" }));
     await screen.findByText("Nota fiscal cadastrada");
     const nota = sb.db.tables.notas[0];
-    expect(nota).toMatchObject({ numero: "42", tipo: "NFS-e" });
+    expect(nota).toMatchObject({ tipo: "NFS-e" });
+    expect(await decifrar(nota.numero)).toBe("42");
     expect(sb.db.tables.freelances.filter((f) => f.nota_id === nota.id).map((f) => f.nf)).toEqual(["Emitida", "Emitida"]);
 
     fireEvent.click(await screen.findByRole("button", { name: /NFS-e nº 42/ }));

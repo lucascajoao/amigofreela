@@ -9,7 +9,7 @@ import "../src/styles.css";
 import App from "../src/App.jsx";
 import { criarFakeSupabase } from "../src/test/fakeSupabase.js";
 
-const sb = criarFakeSupabase();
+const sb = criarFakeSupabase({ cofreAutomatico: !new URLSearchParams(location.search).has("cofre") }); // ?cofre mostra a criação do cofre
 const params = new URLSearchParams(location.search);
 const dia = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-"); };
 

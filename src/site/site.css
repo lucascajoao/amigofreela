@@ -101,3 +101,7 @@
 @media (min-width: 760px) { .site-privacidade-grade { grid-template-columns: 1fr 1fr; } }
 .site-privacidade-grade h3 { font-family: var(--display); font-weight: 400; font-size: 1.5rem; letter-spacing: 0.03em; margin-bottom: 0.3rem; }
 .site-privacidade-grade p + p { margin-top: 0.5rem; }
+.letras-pequenas { font-size: 0.84rem; color: var(--tinta-3); line-height: 1.5; margin-top: 0.4rem; }
+ul.letras-pequenas { padding-left: 1.1rem; display: grid; gap: 0.2rem; }
+.site-aceite-nota { margin-top: 1.4rem; max-width: 70ch; }
+.site-privacidade .letras-pequenas, .site-privacidade .letras-pequenas li { font-size: 0.84rem; color: var(--tinta-3); }
