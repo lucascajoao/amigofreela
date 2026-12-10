@@ -66,6 +66,17 @@ export async function salvarCofre(sb, userId, campos, novo = false) {
   if (novo) return check(await sb.from("cofres").insert({ ...campos }));
   return check(await sb.from("cofres").update({ ...campos, atualizado_em: new Date().toISOString() }).eq("user_id", userId));
 }
+// A chave dos dados da conta (guardada no Supabase Vault; só a própria conta recebe).
+export async function minhaChave(sb) {
+  return check(await sb.rpc("minha_chave")) || null;
+}
+export async function guardarMinhaChave(sb, b64) {
+  return check(await sb.rpc("guardar_minha_chave", { p_chave: b64 }));
+}
+export async function aceitePrivacidade(sb, userId) {
+  const r = check(await sb.from("profiles").select("aceite_privacidade_em").eq("id", userId).maybeSingle());
+  return r?.aceite_privacidade_em || null;
+}
 export async function aceitarPrivacidade(sb, userId) {
   return check(await sb.from("profiles").update({ aceite_privacidade_em: new Date().toISOString() }).eq("id", userId));
 }

@@ -156,3 +156,14 @@ export async function esquecerDoAparelho() {
   if (temIDB()) await transacao("readwrite", (s) => s.clear()).catch(() => {});
 }
 export const chaveAtual = () => atual;
+
+// ── Chave guardada no servidor (Supabase Vault), entregue só à própria conta logada ──
+export async function novaChaveB64() {
+  return paraB64(aleatorio(32));
+}
+export async function chaveDeB64(b64) {
+  return subtle().importKey("raw", deB64(b64), "AES-GCM", true, ["encrypt", "decrypt"]);
+}
+export async function chaveParaB64(chave) {
+  return paraB64(new Uint8Array(await subtle().exportKey("raw", chave)));
+}

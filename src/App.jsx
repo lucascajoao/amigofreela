@@ -22,7 +22,7 @@ import { CartaoPesquisa, FolhaFeedback, FolhaPesquisa, adiarPesquisa, pesquisaAd
 import Painel from "./telas/Painel.jsx";
 import Falha from "./components/Falha.jsx";
 import CartaoInstalar from "./components/Instalar.jsx";
-import PortaoCofre, { CartaoCofre } from "./components/Cofre.jsx";
+import PortaoCofre, { CartaoSeguranca } from "./components/Cofre.jsx";
 import { configurarRelatoErros, relatar } from "./lib/erros.js";
 
 // Abas: [rota, rótulo, ícone]. "Notas" aparece na lateral; no celular fica dentro de Dinheiro.
@@ -293,7 +293,7 @@ function Principal({ sb, sessao, tema, onTema }) {
     <Perfil perfil={perfil} email={sessao.user.email} fotoGoogle={fotoGoogle} tema={tema} onTema={onTema} onAviso={avisar} onExportarPeriodo={() => setExportando(true)}
       onSalvar={(p) => executar(() => api.salvarPerfil(sb, userId, p), "Perfil salvo")}
       onExportar={exportar} onImportar={() => arquivo.current?.click()} onApagarDados={apagarDados} onExcluirConta={excluirConta} onSair={() => api.sair(sb)} onFeedback={abrirFeedback} admin={admin}
-      cofre={<CartaoCofre sb={sb} userId={userId} onAviso={avisar} />} />
+      cofre={<CartaoSeguranca />} />
   );
   else conteudo = <Hoje perfil={perfil} freelas={freelas} clientesPorId={clientesPorId} onPago={onPago} onImportar={() => arquivo.current?.click()} destaque={cartaoPesquisa || <CartaoInstalar />} />;
 

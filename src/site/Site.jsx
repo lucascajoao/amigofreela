@@ -106,52 +106,14 @@ export default function Site({ enviar, carregarLeva = levaDeVerdade, registrar =
           <div className="site-perguntas">
             <details><summary>Quanto custa?</summary><p>Durante o beta, nada. Antes de começar a cobrar, avisamos com antecedência, e você decide se continua.</p></details>
             <details><summary>Funciona no celular?</summary><p>Sim. Roda no navegador do celular e do computador, e dá para instalar na tela inicial como um app.</p></details>
-            <details><summary>Meus dados ficam seguros?</summary><p>Sim. Tudo o que você cadastra é criptografado no seu aparelho antes de ir para o servidor, com uma senha que só você tem. Nem a equipe do AmigoFreela consegue ler. Você exporta tudo em planilha e pode apagar a conta quando quiser. <a href="#privacidade">Ver os detalhes</a></p></details>
+            <details><summary>Meus dados ficam seguros?</summary><p>Sim. Seus dados são protegidos por criptografia e só você, com o seu login, tem acesso a eles. Você exporta tudo em planilha e pode apagar a conta quando quiser. <a href="/seguranca/">Saiba mais</a></p></details>
             <details><summary>Por que beta fechado?</summary><p>Para acompanhar de perto cada pessoa que entra e ajustar o app ao que vocês realmente precisam, antes de abrir para todo mundo.</p></details>
           </div>
         </section>
 
         <section className="site-secao site-privacidade" id="privacidade" aria-labelledby="privacidade-titulo">
           <h2 id="privacidade-titulo">Privacidade e segurança</h2>
-          <p className="lead">Seus dados de trabalho são criptografados no seu aparelho. <b>Nem a equipe do AmigoFreela consegue ler.</b></p>
-          <div className="site-privacidade-grade">
-            <div><h3>Criptografia de ponta a ponta</h3>
-              <p>Nomes de clientes e pacientes, descrições dos trabalhos, valores, números de notas e observações são trancados no seu celular ou computador <b>antes</b> de ir para a internet, com uma chave que só você tem: a senha do cofre.</p>
-              <p className="letras-pequenas">Usamos AES-256-GCM, padrão de mercado para dados sigilosos, e a chave é protegida por PBKDF2 com 600 mil rodadas. O servidor recebe só texto embaralhado. Nem quem administra o sistema, nem a empresa de hospedagem, nem alguém que invadisse o banco conseguiria ler. Se a Justiça exigir dados, só existe para entregar o que está fora do cofre: o conteúdo trancado não abre sem a sua senha.</p>
-            </div>
-            <div><h3>Guardados no Supabase, com camadas de proteção</h3>
-              <p>Os dados ficam no Supabase, um banco de dados profissional, com conexão criptografada (HTTPS) e criptografia do disco.</p>
-              <p className="letras-pequenas">Além do cofre, cada conta só acessa as próprias linhas do banco: essa trava fica no próprio banco de dados, não só na tela. A senha de login é guardada cifrada pelo sistema de autenticação, nunca em texto. O site é servido pela Vercel, também com HTTPS.</p>
-            </div>
-            <div><h3>O que fica fora do cofre</h3>
-              <p>Só o necessário para a sua conta funcionar e para a gente falar com você.</p>
-              <ul className="letras-pequenas">
-                <li>Email de login.</li>
-                <li>Do perfil: nome, WhatsApp, foto e profissão.</li>
-                <li>Datas, horários e situação dos trabalhos (em aberto, pago), sem nomes nem valores.</li>
-                <li>O que você nos manda por feedback e pesquisas.</li>
-                <li>Do formulário do beta: nome, email, WhatsApp e respostas, usados para liberar seu acesso.</li>
-                <li>No site, só contamos visitas e cliques como números por dia, sem cookies de rastreamento e sem saber quem é quem.</li>
-              </ul>
-              <p className="letras-pequenas">Essas informações têm acesso restrito e são usadas só para o funcionamento do app e o suporte.</p>
-            </div>
-            <div><h3>Se você esquecer a senha do cofre</h3>
-              <p>Crie uma nova com o <b>código de recuperação</b>, ou pelo Perfil, num aparelho onde o cofre já está aberto.</p>
-              <p className="letras-pequenas">Como só você tem a chave, se perder a senha, o código e todos os aparelhos com o cofre aberto, ninguém consegue recuperar os dados trancados, nem nós. Por isso pedimos para guardar o código num lugar seguro.</p>
-            </div>
-            <div><h3>Para que usamos</h3>
-              <p>Para o app funcionar, liberar os convites, falar com você sobre o beta e melhorar o produto. <b>Não vendemos, não alugamos e não repassamos seus dados</b>, e não usamos para anúncios.</p>
-            </div>
-            <div><h3>Pacientes e dados de saúde</h3>
-              <p>O AmigoFreela <b>não é prontuário</b>.</p>
-              <p className="letras-pequenas">Mesmo com o cofre, use iniciais ou apelidos para pacientes e anote só o administrativo (horário, pagamento). Informações clínicas devem ficar no seu prontuário oficial.</p>
-            </div>
-            <div><h3>Seus direitos (LGPD)</h3>
-              <p>Você pode ver, corrigir, levar e apagar seus dados quando quiser.</p>
-              <p className="letras-pequenas">No app: Perfil → Exportar tudo baixa seus dados em planilha, e Excluir minha conta apaga tudo de vez. Para qualquer outro pedido, use o botão “Dar feedback” no app ou responda à mensagem do convite.</p>
-            </div>
-          </div>
-          <p className="letras-pequenas site-aceite-nota">Ao pedir o convite e ao criar o seu cofre no app, você confirma que leu e aceita estas regras. O AmigoFreela é um projeto independente em fase beta; este texto descreve exatamente o que fazemos hoje e pode mudar conforme o produto evolui. Mudanças importantes serão avisadas no app antes de valerem. Última atualização: dezembro de 2026.</p>
+          <p className="lead">Seus dados são protegidos por criptografia e só você, com o seu login, tem acesso a eles. Não vendemos nem compartilhamos nada. <a href="/seguranca/">Saiba mais</a></p>
         </section>
       </main>
 
@@ -159,7 +121,7 @@ export default function Site({ enviar, carregarLeva = levaDeVerdade, registrar =
         <span className="marca"><Simbolo /> <span>Amigo<b>Freela</b></span></span>
         <span>© {new Date().getFullYear()} AmigoFreela</span>
         <a href="/app/">Entrar</a>
-        <a href="#privacidade">Privacidade</a>
+        <a href="/seguranca/">Privacidade</a>
       </footer>
     </div>
   );
@@ -306,7 +268,7 @@ export function FormBeta({ enviar = enviarDeVerdade, leva = null, registrar = ()
 
         <label className="site-aceite">
           <input type="checkbox" checked={f.aceite} onChange={(e) => muda("aceite", e.target.checked)} />
-          <span>Li e aceito a <a href="#privacidade">política de privacidade e segurança</a> e concordo em receber contato sobre o beta.</span>
+          <span>Li e aceito a <a href="/seguranca/" target="_blank" rel="noreferrer">política de privacidade e segurança</a> e concordo em receber contato sobre o beta.</span>
         </label>
 
         {erro && <div role="alert" className="aviso">{erro}</div>}

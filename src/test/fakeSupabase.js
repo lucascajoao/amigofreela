@@ -2,7 +2,7 @@
 // Os métodos de auth usam `this` de propósito, como o SDK real: se alguém
 // voltar a chamar um método "solto", os testes quebram como o app quebrou.
 
-import { config as configCofre, criarCofre, guardarNoAparelho } from "../lib/cofre.js";
+import { chaveDeB64, config as configCofre, guardarNoAparelho, novaChaveB64 } from "../lib/cofre.js";
 
 configCofre.iteracoes = 1000; // nos testes, rápido; no app, 600 mil
 export const SENHA_COFRE_TESTE = "cofre-teste-1";
@@ -31,12 +31,12 @@ class FakeAuth {
     const user = { id: uid(), email };
     this.db.users[email] = { user, password };
     this.db.tables.profiles.push({ id: user.id, nome: "", whatsapp: "", profissao: "freela", foto: "", plano: "trial", trial_ends_at: new Date(Date.now() + 15 * 86400000).toISOString() });
-    // Por padrão a conta de teste já nasce com o cofre aberto neste "aparelho".
+    // Por padrão a conta de teste já nasce com a chave criada e a política aceita.
     if (this.db.cofreAutomatico) {
-      const c = await criarCofre(SENHA_COFRE_TESTE);
-      this.db.tables.cofres.push({ user_id: user.id, ...c.registro });
-      await guardarNoAparelho(user.id, c.chave);
-      this.db.codigoTeste = c.codigo;
+      const b64 = await novaChaveB64();
+      this.db.chaves[user.id] = b64;
+      await guardarNoAparelho(user.id, await chaveDeB64(b64));
+      this.db.tables.profiles[this.db.tables.profiles.length - 1].aceite_privacidade_em = new Date().toISOString();
     }
     this.session = { user, access_token: "t" };
     this._emit("SIGNED_IN");
@@ -120,7 +120,7 @@ class Query {
 }
 
 export function criarFakeSupabase({ cofreAutomatico = true } = {}) {
-  const db = { cofreAutomatico, users: {}, tables: { cofres: [], profiles: [], clients: [], freelances: [], notas: [], feedbacks: [], pesquisas: [], erros: [], admins: [], beta_pedidos: [], levas: [], site_eventos: [] } };
+  const db = { cofreAutomatico, chaves: {}, users: {}, tables: { cofres: [], profiles: [], clients: [], freelances: [], notas: [], feedbacks: [], pesquisas: [], erros: [], admins: [], beta_pedidos: [], levas: [], site_eventos: [] } };
   db.auth = new FakeAuth(db);
   const levaAtual = () => {
     const l = db.tables.levas[db.tables.levas.length - 1];
@@ -129,6 +129,12 @@ export function criarFakeSupabase({ cofreAutomatico = true } = {}) {
     return { nome: l.nome, vagas: l.vagas, aprovados };
   };
   async function rpc(nome, args = {}) {
+    if (nome === "minha_chave" || nome === "guardar_minha_chave") {
+      const uid = db.auth.session?.user.id;
+      if (!uid) return { data: null, error: { code: "42501", message: "permission denied" } };
+      if (nome === "guardar_minha_chave" && !db.chaves[uid]) db.chaves[uid] = args.p_chave;
+      return { data: db.chaves[uid] || null, error: null };
+    }
     if (nome === "leva_atual") return { data: levaAtual(), error: null };
     if (nome === "salvar_leva") {
       const uid = db.auth.session?.user.id;

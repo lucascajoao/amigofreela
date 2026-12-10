@@ -105,3 +105,13 @@
 ul.letras-pequenas { padding-left: 1.1rem; display: grid; gap: 0.2rem; }
 .site-aceite-nota { margin-top: 1.4rem; max-width: 70ch; }
 .site-privacidade .letras-pequenas, .site-privacidade .letras-pequenas li { font-size: 0.84rem; color: var(--tinta-3); }
+
+/* v12: página "Saiba mais" de segurança */
+.seguranca-pagina { max-width: 46rem; display: grid; gap: 1.6rem; }
+.seguranca-pagina h2 { font-family: var(--display); font-weight: 400; font-size: 1.9rem; letter-spacing: 0.03em; margin-bottom: 0.4rem; }
+.seguranca-pagina ul { padding-left: 1.2rem; display: grid; gap: 0.45rem; }
+.seguranca-pagina p + p { margin-top: 0.6rem; }
+.seguranca-pagina code { font-size: 0.9em; background: var(--fundo-2); padding: 0 0.3em; }
+.seguranca-pagina section { scroll-margin-top: 1rem; }
+.seguranca-indice { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; font-size: 0.92rem; }
+.seguranca-indice a { color: var(--acento); }

@@ -617,3 +617,6 @@ input[type="date"] { min-height: 3rem; }
 .cofre-aceite a { color: var(--acento); }
 .cofre-codigo { display: grid; gap: 0.9rem; }
 .cofre-codigo .codigo { font-family: ui-monospace, Consolas, monospace; font-size: 1.25rem; letter-spacing: 0.08em; padding: 0.8rem 1rem; background: var(--fundo-2); border: 2px dashed var(--linha-forte); text-align: center; overflow-wrap: anywhere; user-select: all; }
+.seguranca-curta { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.seguranca-curta svg { color: var(--feito); }
+.seguranca-curta a, .cofre-tela .lead a { color: var(--acento); }

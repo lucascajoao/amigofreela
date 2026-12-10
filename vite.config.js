@@ -14,6 +14,7 @@ export default defineConfig({
       input: {
         site: resolve(import.meta.dirname, "index.html"),
         app: resolve(import.meta.dirname, "app/index.html"),
+        seguranca: resolve(import.meta.dirname, "seguranca/index.html"),
       },
     },
   },
