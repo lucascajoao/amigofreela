@@ -1,6 +1,16 @@
 // Todas as chamadas ao Supabase passam por aqui.
 import { hojeISO } from "./prazos.js";
 import { cifrado, cifrar, decifrar, esquecerDoAparelho } from "./cofre.js";
+import * as offline from "./offline.js";
+
+const novoId = () => globalThis.crypto.randomUUID();
+const eq = (col, val) => ({ op: "eq", col, val });
+const emLista = (col, val) => ({ op: "in", col, val });
+const TODOS = { op: "todos" };
+const gravar = (sb, tabela, acao, row, filtro) => offline.escrever(sb, { tabela, acao, row, filtro });
+function precisaInternet() {
+  if (offline.semInternet()) throw new Error("SEM_INTERNET");
+}
 
 // Regra: sempre chamar os métodos a partir do objeto (sb.auth.signUp(...)),
 // nunca guardar o método numa variável solta — foi isso que quebrou o login
@@ -12,6 +22,7 @@ export const enderecoApp = () => `${window.location.origin}/app/`;
 export const MSG_BETA = "Esse email ainda não tem convite para o beta. Peça o seu em amigofreela.com.br. Se já foi aprovado, use o mesmo email que pôs no formulário.";
 
 const ERROS_AUTH = [
+  [/SEM_INTERNET|Failed to fetch|NetworkError|Load failed/i, "Sem internet agora. Tente de novo quando a conexão voltar."],
   [/COFRE_FECHADO/, "O cofre está fechado neste aparelho. Recarregue a página e digite a senha do cofre."],
   [/COFRE_SENHA_ERRADA/, "Senha do cofre incorreta."],
   [/AMIGOFREELA_BETA|database error saving new user/i, MSG_BETA],
@@ -55,6 +66,7 @@ export async function entrarComGoogle(sb) {
 
 export async function sair(sb) {
   await esquecerDoAparelho();
+  await offline.apagarTudoLocal();
   return check(await sb.auth.signOut());
 }
 
@@ -109,11 +121,29 @@ async function trancarAntigos(sb, tabela, linhas) {
     const row = {};
     for (const c of CAMPOS_CIFRADOS[tabela]) if (r[c] && !cifrado(r[c])) row[c] = await cifrar(r[c]);
     if (tabela === "freelances" && Number(r.valor) > 0 && !r.valor_c) { row.valor_c = await cifrar(String(r.valor)); row.valor = 0; }
-    if (Object.keys(row).length) check(await sb.from(tabela).update(row).eq("id", r.id));
+    if (Object.keys(row).length) { check(await sb.from(tabela).update(row).eq("id", r.id)); Object.assign(r, row); }
   }
 }
 
-export async function carregarTudo(sb, userId) {
+// Carrega do banco; sem internet (ou com alterações esperando), usa a cópia do aparelho.
+export async function carregarTudo(sb, userId, aoDescartar) {
+  offline.definirUsuario(userId);
+  let tudoEnviado = true;
+  if (!offline.semInternet()) tudoEnviado = await offline.enviarPendentes(sb, aoDescartar).catch(() => false);
+  const copia = await offline.lerCopia(userId);
+  let dados = null, semConexao = false;
+  if (!offline.semInternet() && tudoEnviado) {
+    try { dados = await buscarNoBanco(sb, userId); await offline.gravarCopia(dados, userId); }
+    catch (err) { if (!offline.ehErroDeRede(err) || !copia) throw err; }
+  }
+  if (!dados) {
+    if (!copia) throw new Error("SEM_INTERNET");
+    dados = copia; semConexao = true;
+  }
+  return { ...(await montar(dados)), semConexao, pendentes: await offline.pendentes(userId), copiaDe: semConexao ? copia?.quando : null };
+}
+
+async function buscarNoBanco(sb, userId) {
   const [perfil, clientes, freelas, notas, pesquisas, admin] = await Promise.all([
     sb.from("profiles").select("*").eq("id", userId).maybeSingle(),
     sb.from("clients").select("*"),
@@ -125,17 +155,24 @@ export async function carregarTudo(sb, userId) {
   const brutos = { clients: check(clientes) || [], freelances: check(freelas) || [], notas: opcional(notas) };
   try { for (const t of Object.keys(brutos)) await trancarAntigos(sb, t, brutos[t]); }
   catch (err) { console.error("cofre: não deu para cifrar dados antigos agora", err); }
-  const abrir = (t) => Promise.all(brutos[t].map((r) => abrirLinha(t, r)));
+  return { perfil: check(perfil), brutos, pesquisas: opcional(pesquisas).map((p) => p.rodada), admin: opcional(admin).length > 0 };
+}
+
+async function montar({ perfil, brutos, pesquisas, admin }) {
+  const abrir = (t) => Promise.all((brutos[t] || []).map((r) => abrirLinha(t, r)));
   const [cl, fr, no] = await Promise.all([abrir("clients"), abrir("freelances"), abrir("notas")]);
   return {
-    perfil: check(perfil),
+    perfil,
     clientes: cl.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
-    freelas: fr.map(normalizaFreela),
-    notas: no.map(normalizaNota),
-    pesquisasFeitas: opcional(pesquisas).map((p) => p.rodada),
-    admin: opcional(admin).length > 0,
+    freelas: fr.sort((a, b) => (b.created_at || "").localeCompare(a.created_at || "")).map(normalizaFreela),
+    notas: no.sort((a, b) => (b.emitida_em || "").localeCompare(a.emitida_em || "")).map(normalizaNota),
+    pesquisasFeitas: pesquisas || [],
+    admin: !!admin,
   };
 }
+
+export const alteracoesPendentes = () => offline.pendentes();
+export const enviarAlteracoes = (sb, aoDescartar) => offline.enviarPendentes(sb, aoDescartar);
 
 export function normalizaFreela(f) {
   return {
@@ -195,7 +232,7 @@ export async function salvarPerfil(sb, userId, p) {
   if (p.whatsapp !== undefined) row.whatsapp = p.whatsapp.trim();
   if (p.profissao !== undefined) row.profissao = p.profissao;
   if (p.foto !== undefined) row.foto = p.foto;
-  return check(await sb.from("profiles").update(row).eq("id", userId));
+  return gravar(sb, "profiles", "update", row, eq("id", userId));
 }
 
 // ── Notas fiscais / recibos ──────────────────────────────────────────────────
@@ -207,52 +244,56 @@ export async function salvarNota(sb, n, idsProjetos, idsAntes = []) {
     client_id: n.client_id || null, obs: await cifrar((n.obs || "").slice(0, 2000)),
   };
   let id = n.id;
-  if (id) check(await sb.from("notas").update(row).eq("id", id));
-  else id = check(await sb.from("notas").insert(row).select().single()).id;
+  if (id) await gravar(sb, "notas", "update", row, eq("id", id));
+  else { id = novoId(); await gravar(sb, "notas", "insert", { id, ...row }); }
   const sairam = idsAntes.filter((x) => !idsProjetos.includes(x));
-  if (sairam.length) check(await sb.from("freelances").update({ nota_id: null, nf: "A emitir" }).in("id", sairam));
-  if (idsProjetos.length) check(await sb.from("freelances").update({ nota_id: id, nf: "Emitida" }).in("id", idsProjetos));
+  if (sairam.length) await gravar(sb, "freelances", "update", { nota_id: null, nf: "A emitir" }, emLista("id", sairam));
+  if (idsProjetos.length) await gravar(sb, "freelances", "update", { nota_id: id, nf: "Emitida" }, emLista("id", idsProjetos));
   return { id };
 }
 
 export async function excluirNota(sb, id) {
-  check(await sb.from("freelances").update({ nota_id: null, nf: "A emitir" }).eq("nota_id", id));
-  return check(await sb.from("notas").delete().eq("id", id));
+  await gravar(sb, "freelances", "update", { nota_id: null, nf: "A emitir" }, eq("nota_id", id));
+  return gravar(sb, "notas", "delete", null, eq("id", id));
 }
 
 export async function salvarFreela(sb, f) {
   const row = await paraBanco(f);
-  if (f.id) return check(await sb.from("freelances").update(row).eq("id", f.id));
-  return check(await sb.from("freelances").insert(row).select().single());
+  if (f.id) return gravar(sb, "freelances", "update", row, eq("id", f.id));
+  const id = novoId();
+  await gravar(sb, "freelances", "insert", { id, ...row });
+  return { id, ...row };
 }
 
 export async function excluirFreela(sb, id) {
-  return check(await sb.from("freelances").delete().eq("id", id));
+  return gravar(sb, "freelances", "delete", null, eq("id", id));
 }
 
 export async function marcarPago(sb, id, pago) {
-  return check(await sb.from("freelances").update({ pago, pago_em: pago ? hojeISO() : null }).eq("id", id));
+  return gravar(sb, "freelances", "update", { pago, pago_em: pago ? hojeISO() : null }, eq("id", id));
 }
 
 // Muda só o status (botões de "próximo passo"). Em Ajustes, grava o novo prazo.
 export async function mudarStatus(sb, id, status, prazo_ajuste) {
   const row = { status, status_desde: hojeISO() };
   if (status === "Ajustes") row.prazo_ajuste = prazo_ajuste || null;
-  return check(await sb.from("freelances").update(row).eq("id", id));
+  return gravar(sb, "freelances", "update", row, eq("id", id));
 }
 
 export async function marcarNF(sb, id, nf) {
-  return check(await sb.from("freelances").update({ nf }).eq("id", id));
+  return gravar(sb, "freelances", "update", { nf }, eq("id", id));
 }
 
 export async function salvarCliente(sb, c) {
   const row = { nome: await cifrar(c.nome.trim().slice(0, 120)), cor: c.cor, obs: await cifrar((c.obs || "").trim().slice(0, 1000)) };
-  if (c.id) return check(await sb.from("clients").update(row).eq("id", c.id));
-  return check(await sb.from("clients").insert(row).select().single());
+  if (c.id) return gravar(sb, "clients", "update", row, eq("id", c.id));
+  const id = novoId();
+  await gravar(sb, "clients", "insert", { id, ...row });
+  return { id, ...row, nome: c.nome.trim(), obs: c.obs || "" };
 }
 
 export async function excluirCliente(sb, id) {
-  return check(await sb.from("clients").delete().eq("id", id));
+  return gravar(sb, "clients", "delete", null, eq("id", id));
 }
 
 export async function definirNovaSenha(sb, password) {
@@ -266,9 +307,9 @@ export async function importarFreelas(sb, itens, clientesExistentes, cores) {
   const faltando = [...new Set(itens.map((i) => i.cliente.trim()).filter(Boolean))]
     .filter((n) => !porNome.has(n.toLowerCase()));
   if (faltando.length) {
-    const linhas = await Promise.all(faltando.map(async (nome, i) => ({ nome: await cifrar(nome.slice(0, 120)), cor: cores[(clientesExistentes.length + i) % cores.length] })));
-    const novos = check(await sb.from("clients").insert(linhas).select());
-    novos.forEach((c, i) => porNome.set(faltando[i].toLowerCase(), c));
+    const linhas = await Promise.all(faltando.map(async (nome, i) => ({ id: novoId(), nome: await cifrar(nome.slice(0, 120)), cor: cores[(clientesExistentes.length + i) % cores.length] })));
+    await gravar(sb, "clients", "insert", linhas);
+    linhas.forEach((c, i) => porNome.set(faltando[i].toLowerCase(), c));
   }
   // Projetos já pagos na planilha antiga: sem a data do pagamento, usa o prazo
   // (senão todos apareceriam como "pagos hoje" no financeiro).
@@ -277,23 +318,25 @@ export async function importarFreelas(sb, itens, clientesExistentes, cores) {
     pago_em: i.pago ? i.pago_em || i.prazo || i.inicio || "" : "",
     client_id: porNome.get(i.cliente.trim().toLowerCase())?.id || "",
   })));
-  if (rows.length) check(await sb.from("freelances").insert(rows));
+  if (rows.length) await gravar(sb, "freelances", "insert", rows.map((r) => ({ id: novoId(), ...r })));
   return { projetos: rows.length, clientesNovos: faltando.length };
 }
 
 // Exclui a conta inteira (login + dados). A função roda no banco
 // (delete_my_account, em schema.sql) e só apaga quem está logado.
 export async function excluirMinhaConta(sb) {
+  precisaInternet();
   check(await sb.rpc("delete_my_account"));
+  await offline.apagarTudoLocal();
   await esquecerDoAparelho();
   await sb.auth.signOut();
 }
 
 // Apaga clientes e projetos do usuário, mantendo a conta.
 export async function apagarMeusDados(sb) {
-  check(await sb.from("freelances").delete().not("id", "is", null));
-  check(await sb.from("notas").delete().not("id", "is", null));
-  check(await sb.from("clients").delete().not("id", "is", null));
+  await gravar(sb, "freelances", "delete", null, TODOS);
+  await gravar(sb, "notas", "delete", null, TODOS);
+  await gravar(sb, "clients", "delete", null, TODOS);
 }
 
 // ── Beta: feedback, pesquisa e erros ─────────────────────────────────────────

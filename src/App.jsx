@@ -119,7 +119,7 @@ function Principal({ sb, sessao, tema, onTema }) {
 
   const carregar = useCallback(async () => {
     try {
-      setDados(await api.carregarTudo(sb, userId));
+      setDados(await api.carregarTudo(sb, userId, (err) => relatar(err, "alteração feita sem internet foi recusada")));
       setErroCarga("");
     } catch (err) {
       setErroCarga(api.traduzErro(err));
@@ -127,6 +127,24 @@ function Principal({ sb, sessao, tema, onTema }) {
   }, [sb, userId]);
 
   useEffect(() => { carregar(); }, [carregar]);
+  // A internet voltou: envia o que ficou guardado e atualiza.
+  useEffect(() => {
+    const voltou = () => carregar();
+    window.addEventListener("online", voltou);
+    return () => window.removeEventListener("online", voltou);
+  }, [carregar]);
+
+  async function sairDaConta() {
+    const n = await api.alteracoesPendentes();
+    if (n) {
+      const ok = await api.enviarAlteracoes(sb).catch(() => false);
+      if (!ok) {
+        const sim = await confirmar({ titulo: "Sair sem enviar?", texto: `Há ${n} ${n === 1 ? "alteração" : "alterações"} feitas sem internet que ainda não foram enviadas. Se sair agora, elas se perdem.`, sim: "Sair mesmo assim", perigo: true });
+        if (!sim) return;
+      }
+    }
+    await api.sair(sb);
+  }
 
   // Executa uma ação, mostra o erro real se falhar e recarrega os dados.
   async function executar(acao, sucesso) {
@@ -292,7 +310,7 @@ function Principal({ sb, sessao, tema, onTema }) {
   else if (tela === "perfil") conteudo = (
     <Perfil perfil={perfil} email={sessao.user.email} fotoGoogle={fotoGoogle} tema={tema} onTema={onTema} onAviso={avisar} onExportarPeriodo={() => setExportando(true)}
       onSalvar={(p) => executar(() => api.salvarPerfil(sb, userId, p), "Perfil salvo")}
-      onExportar={exportar} onImportar={() => arquivo.current?.click()} onApagarDados={apagarDados} onExcluirConta={excluirConta} onSair={() => api.sair(sb)} onFeedback={abrirFeedback} admin={admin}
+      onExportar={exportar} onImportar={() => arquivo.current?.click()} onApagarDados={apagarDados} onExcluirConta={excluirConta} onSair={sairDaConta} onFeedback={abrirFeedback} admin={admin}
       cofre={<CartaoSeguranca />} />
   );
   else conteudo = <Hoje perfil={perfil} freelas={freelas} clientesPorId={clientesPorId} onPago={onPago} onImportar={() => arquivo.current?.click()} destaque={cartaoPesquisa || <CartaoInstalar />} />;
@@ -322,6 +340,14 @@ function Principal({ sb, sessao, tema, onTema }) {
       </aside>
 
       <div className="principal">
+        {(dados.semConexao || dados.pendentes > 0) && (
+          <div className="faixa-offline" role="status">
+            {dados.semConexao ? <><b>Sem internet.</b> Você pode continuar usando: </> : <><b>Enviando…</b> </>}
+            {dados.pendentes > 0
+              ? `${dados.pendentes} ${dados.pendentes === 1 ? "alteração guardada" : "alterações guardadas"} neste aparelho, ${dados.semConexao ? "vão" : "indo"} para a nuvem quando a conexão voltar.`
+              : "o que você fizer fica guardado e é enviado quando a conexão voltar."}
+          </div>
+        )}
         {perfil.plano === "beta" && (
           <button type="button" className="faixa-teste" onClick={abrirFeedback}>Você está no <b>beta</b>: conte o que está achando</button>
         )}

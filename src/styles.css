@@ -620,3 +620,7 @@ input[type="date"] { min-height: 3rem; }
 .seguranca-curta { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
 .seguranca-curta svg { color: var(--feito); }
 .seguranca-curta a, .cofre-tela .lead a { color: var(--acento); }
+
+/* v13: aviso de sem internet */
+.faixa-offline { text-align: center; font-size: 0.85rem; padding: 0.4rem 1rem; background: var(--ajustes, #f5a03a); color: #2b1d12; }
+.faixa-offline b { font-weight: 700; }

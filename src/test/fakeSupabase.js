@@ -71,6 +71,7 @@ class Query {
   order() { return this; }
   limit() { return this; }
   not() { return this; }
+  is(col, val) { this.filters.push((r) => (r[col] ?? null) === val); return this; }
   gte(col, val) { this.filters.push((r) => r[col] >= val); return this; }
   eq(col, val) { this.filters.push((r) => r[col] === val); return this; }
   in(col, vals) { this.filters.push((r) => vals.includes(r[col])); return this; }
@@ -89,6 +90,7 @@ class Query {
     return this.table === "profiles" ? r.id === s?.user.id : r.user_id === s?.user.id;
   }
   _run() {
+    if (this.db.semRede) return { data: null, error: { message: "TypeError: Failed to fetch" } };
     const rows = this.db.tables[this.table];
     const match = (r) => this._mine(r) && this.filters.every((f) => f(r));
     if (this.op === "select") {
@@ -129,6 +131,7 @@ export function criarFakeSupabase({ cofreAutomatico = true } = {}) {
     return { nome: l.nome, vagas: l.vagas, aprovados };
   };
   async function rpc(nome, args = {}) {
+    if (db.semRede) return { data: null, error: { message: "TypeError: Failed to fetch" } };
     if (nome === "minha_chave" || nome === "guardar_minha_chave") {
       const uid = db.auth.session?.user.id;
       if (!uid) return { data: null, error: { code: "42501", message: "permission denied" } };
