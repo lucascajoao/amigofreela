@@ -449,3 +449,16 @@ export async function mudarStatusFeedback(sb, id, status) {
 export async function limparErros(sb, ids) {
   return check(await sb.from("erros").delete().in("id", ids));
 }
+
+// ── E-mail diário (resumo do dia, 1x por dia, horário sorteado pelo servidor) ──
+export async function carregarEmailDiario(sb) {
+  // null: a pessoa ainda não ligou nenhuma vez
+  return check(await sb.from("email_diario").select("ativo, janela_inicio, janela_fim").maybeSingle());
+}
+export async function salvarEmailDiario(sb, userId, { ativo, janela_inicio, janela_fim }, existe) {
+  precisaInternet();
+  const campos = { ativo, janela_inicio, janela_fim };
+  return check(existe
+    ? await sb.from("email_diario").update(campos).eq("user_id", userId)
+    : await sb.from("email_diario").insert(campos));
+}

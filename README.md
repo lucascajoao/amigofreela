@@ -46,3 +46,24 @@ npm run build     # build de produção
 - `src/components/` — peças comuns, entrada e primeiros passos.
 - `src/telas/` — Hoje, Projetos, Projeto, FormProjeto, Dinheiro, Clientes, Perfil.
 - `supabase/schema.sql` — tabelas, regras de segurança e trial de 15 dias.
+
+## E-mail diário (branch `email-diario`, ainda não publicado)
+
+Um resumo por dia, por e-mail, cada dia num horário sorteado dentro da faixa que a pessoa escolhe no Perfil (padrão: 8h às 20h, fuso de São Paulo). O e-mail mostra só quantidades e datas ("Hoje: 2 entregas", "1 projeto com atraso"), porque nomes e valores chegam cifrados e o servidor não consegue abrir.
+
+Peças:
+- `supabase/migracao-email-diario.sql` — tabela `email_diario`, sorteio do horário e as funções que a função de envio usa.
+- `supabase/functions/email-diario/` — manda os e-mails (Resend) e atende o link "Parar de receber".
+- `supabase/functions/_shared/resumoDiario.js` — o que o e-mail diz (lógica pura, testada em `src/lib/emailDiario.test.js`).
+- `supabase/agendar-email-diario.sql` — liga o relógio que chama a função a cada 15 minutos.
+- `src/components/EmailDiario.jsx` — liga, desliga e escolhe a faixa no Perfil.
+
+Para pôr no ar, nesta ordem:
+1. Resend: criar a conta, adicionar o domínio `amigofreela.com.br` e colar no Registro.br os registros que ele mostrar (SPF, DKIM). Criar uma chave de API.
+2. Supabase → SQL Editor: rodar `migracao-email-diario.sql`.
+3. Supabase → Edge Functions → Secrets: `RESEND_API_KEY` (a chave do Resend) e `EMAIL_DIARIO_TOKEN` (uma senha longa inventada na hora).
+4. Publicar a função: `supabase functions deploy email-diario --no-verify-jwt`.
+5. SQL Editor: rodar `agendar-email-diario.sql`, trocando os dois valores entre `<>` (o endereço da função e a mesma senha do passo 3).
+6. Publicar o app (merge da branch) para a opção aparecer no Perfil, ligar na sua conta e esperar o primeiro e-mail.
+
+Se o envio de um e-mail falhar, a pessoa fica sem o resumo daquele dia (o banco já marca como enviado antes, para nunca mandar duas vezes). Os erros aparecem nos logs da função.
