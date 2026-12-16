@@ -92,6 +92,9 @@ const escapar = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<"
 export const primeiroNome = (nome) => String(nome || "").trim().split(/\s+/)[0] || "";
 const saudacao = (nome) => (primeiroNome(nome) ? `Oi, ${primeiroNome(nome)}!` : "Oi!");
 
+// Logo publicado com o site (public/logo.png).
+const LOGO = "https://amigofreela.com.br/logo.png";
+
 function moldura({ oi, antes = [], lista = [], depois = [], botao, link, rodape, linkSair }) {
   const texto = [
     oi, "",
@@ -107,7 +110,8 @@ function moldura({ oi, antes = [], lista = [], depois = [], botao, link, rodape,
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#f4ecdf;font-family:Arial,Helvetica,sans-serif;color:#2b2118">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:14px">
-<tr><td style="padding:24px 24px 4px;font-size:18px;font-weight:bold">${escapar(oi)}</td></tr>
+<tr><td style="padding:20px 24px 4px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding-right:10px"><img src="${LOGO}" width="40" height="40" alt="" style="display:block;border:0;border-radius:9px"></td><td style="font-size:17px;font-weight:bold;color:#2b2118">AmigoFreela</td></tr></table></td></tr>
+<tr><td style="padding:16px 24px 4px;font-size:18px;font-weight:bold">${escapar(oi)}</td></tr>
 <tr><td style="padding:8px 24px 0;font-size:16px;line-height:1.5">${antes.map(p).join("")}${lista.length ? `<ul style="margin:0 0 12px;padding-left:20px">${lista.map((l) => `<li style="margin:4px 0">${escapar(l)}</li>`).join("")}</ul>` : ""}${depois.map(p).join("")}</td></tr>
 <tr><td style="padding:8px 24px 24px"><a href="${escapar(link)}" style="display:inline-block;background:#D2601A;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:bold">${escapar(botao)}</a></td></tr>
 </table>

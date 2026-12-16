@@ -128,3 +128,11 @@ describe("e-mails para quem trabalha com agenda", () => {
     expect(freela.texto).toMatch(/prazos/);
   });
 });
+
+describe("logo", () => {
+  it("todos os e-mails abrem com o logo do AmigoFreela", () => {
+    for (const e of todosOsExemplos({ nome: "Ana", agora: AGORA, linkApp: "https://x", linkSair: "https://y" })) {
+      expect(e.html).toContain('src="https://amigofreela.com.br/logo.png"');
+    }
+  });
+});
