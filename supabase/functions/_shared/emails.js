@@ -212,7 +212,7 @@ export function emailAprovado({ nome, email, assinatura = "Lucas", linkApp, link
     antes: [
       "Boa notícia: seu acesso ao beta do AmigoFreela foi liberado.",
       `Para entrar, abra o app e crie sua conta com o e-mail ${email}. Se for Gmail, dá para entrar direto com o Google.`,
-      "Qualquer dúvida ou ideia, use o botão \"Dar feedback\" dentro do app. Obrigado por testar!",
+      'Qualquer dúvida ou ideia, use o botão "Dar feedback" dentro do app. Obrigado por testar!',
       `${assinatura}, do AmigoFreela`,
     ],
     botao: "Entrar no AmigoFreela", link: linkApp,
