@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { marcarNovidades } from "./lib/novidades.js";
 import App from "./App.jsx";
 import { criarFakeSupabase } from "./test/fakeSupabase.js";
 import * as api from "./lib/api.js";
@@ -17,6 +18,7 @@ async function entrar({ diasDeUso = 1, admin = false, plano = "beta" } = {}) {
   const u = sb.auth.session.user.id;
   Object.assign(sb.db.tables.profiles[0], { nome: "Lucas João", plano, created_at: new Date(Date.now() - diasDeUso * DIA).toISOString() });
   if (admin) sb.db.tables.admins.push({ user_id: u });
+  marcarNovidades(); // a janela de novidades tem o próprio teste
   render(<App sb={sb} />);
   await screen.findByText(/Bom dia|Boa tarde|Boa noite/);
   return sb;

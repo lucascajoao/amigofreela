@@ -28,6 +28,8 @@ import { lerPrefs, planejarLembretes, salvarPrefs } from "./lib/lembretes.js";
 import { agendarLembretes, cancelarLembretes, permissaoLembretes, prepararLembretes } from "./lib/lembretesCelular.js";
 import CartaoLembretes, { mostrarLembretes } from "./components/Lembretes.jsx";
 import CartaoEmails from "./components/EmailAvisos.jsx";
+import JanelaNovidades from "./components/Novidades.jsx";
+import { marcarNovidades, mostrarNovidades } from "./lib/novidades.js";
 
 // Abas: [rota, rótulo, ícone]. "Notas" aparece na lateral; no celular fica dentro de Dinheiro.
 const abasDe = (T) => [
@@ -109,6 +111,10 @@ function Principal({ sb, sessao, tema, onTema }) {
   const abrirFeedback = useCallback(() => setFeedbackAberto(true), []);
   const fecharFeedback = useCallback(() => setFeedbackAberto(false), []);
   const fecharPesquisa = useCallback(() => setPesquisaAberta(false), []);
+  // null = ainda não decidido; true = mostrar agora; false = não mostrar (ou já fechada).
+  // Na mesma visita em que aparece, a janela de instalar fica para a próxima.
+  const [novidades, setNovidades] = useState(null);
+  const fecharNovidades = useCallback(() => setNovidades(false), []);
 
   useEffect(() => { configurarRelatoErros(sb); }, [sb]);
 
@@ -131,6 +137,9 @@ function Principal({ sb, sessao, tema, onTema }) {
   }, [sb, userId]);
 
   useEffect(() => { carregar(); }, [carregar]);
+  useEffect(() => {
+    if (novidades === null && dados?.perfil) setNovidades(mostrarNovidades(dados.perfil) ? true : "nao");
+  }, [dados, novidades]);
   // A internet voltou: envia o que ficou guardado e atualiza.
   useEffect(() => {
     const voltou = () => carregar();
@@ -213,11 +222,13 @@ function Principal({ sb, sessao, tema, onTema }) {
 
   if (!perfil?.nome) {
     return (
-      <Onboarding nomeSugerido={sessao.user.user_metadata?.full_name || sessao.user.user_metadata?.name || ""} onConcluir={async ({ nome, whatsapp, profissao, regime, clientes: novos }) => {
-        await api.salvarPerfil(sb, userId, { nome, whatsapp, profissao, regime });
+      <Onboarding nomeSugerido={sessao.user.user_metadata?.full_name || sessao.user.user_metadata?.name || ""} onConcluir={async ({ nome, profissao, regime, clientes: novos }) => {
+        await api.salvarPerfil(sb, userId, { nome, profissao, regime });
         for (const c of novos) await api.salvarCliente(sb, c);
+        marcarNovidades();
         await carregar();
-        ir("/hoje", { substituir: true });
+        // Termina o cadastro já no primeiro lançamento; dá para deixar para depois.
+        ir("/novo?primeiro=1", { substituir: true });
       }} />
     );
   }
@@ -350,7 +361,7 @@ function Principal({ sb, sessao, tema, onTema }) {
     ? <FormProjeto key={freela.id} inicial={freela} clientes={clientes} onNovoCliente={novoCliente} onSalvar={salvarProjeto} />
     : <Projeto f={null} />;
   else if (tela === "projeto") conteudo = <Projeto f={freela} cliente={clientesPorId[freela?.client_id]} nota={notasPorId[freela?.nota_id]} onStatus={onStatus} onPago={onPago} onNF={onNF} onExcluir={onExcluirProjeto} />;
-  else if (tela === "novo") conteudo = <FormProjeto key="novo" clientes={clientes} clienteSugerido={rota.params.cliente} onNovoCliente={novoCliente} onSalvar={salvarProjeto} />;
+  else if (tela === "novo") conteudo = <FormProjeto key={rota.params.primeiro ? "primeiro" : "novo"} primeiro={!!rota.params.primeiro} clientes={clientes} clienteSugerido={rota.params.cliente} onNovoCliente={novoCliente} onSalvar={salvarProjeto} />;
   else if (tela === "notas") conteudo = <Notas notas={notas} freelas={freelas} clientesPorId={clientesPorId} onExportar={() => setExportando(true)} />;
   else if (tela === "nota") conteudo = id === "nova" || notasPorId[id]
     ? <FormNota key={id} nota={notasPorId[id]} freelas={freelas} clientes={clientes} clientesPorId={clientesPorId} clienteSugerido={rota.params.cliente} onSalvar={salvarNota} onExcluir={excluirNota} />
@@ -445,7 +456,10 @@ function Principal({ sb, sessao, tema, onTema }) {
       )}
       {feedbackAberto && <FolhaFeedback sb={sb} userId={userId} tela={`/${rota.partes.join("/")}`} onFechar={fecharFeedback} onAviso={avisar} />}
       {pesquisaAberta && rodada && <FolhaPesquisa sb={sb} rodada={rodada} onFechar={fecharPesquisa} onAviso={avisar} onPronto={async () => { setPesquisaAberta(false); await carregar(); }} />}
-      {!pesquisaAberta && !feedbackAberto && <JanelaInstalar />}
+      {novidades === true && !pesquisaAberta && !feedbackAberto && (
+        <JanelaNovidades regime={perfil.regime} onFechar={fecharNovidades} onVerEmails={() => ir("/perfil")} onFeedback={abrirFeedback} />
+      )}
+      {novidades === "nao" && !pesquisaAberta && !feedbackAberto && <JanelaInstalar />}
       {janelaConfirmar}
       <Toast toast={toast} />
     </div>

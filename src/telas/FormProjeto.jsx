@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { hojeISO, lerValor, valorParaTexto } from "../lib/prazos.js";
-import { voltar } from "../lib/rota.js";
+import { ir, voltar } from "../lib/rota.js";
 import { cap, novo, useTermos } from "../lib/profissoes.js";
 import { Campo, Chip, Icone, STATUS_COR } from "../components/ui.jsx";
 import { PedirPrazoAjuste } from "./Projeto.jsx";
 
 const NF = ["A emitir", "Emitida", "Não se aplica"];
 
-export default function FormProjeto({ inicial, clientes, clienteSugerido, onNovoCliente, onSalvar }) {
+export default function FormProjeto({ inicial, clientes, clienteSugerido, primeiro = false, onNovoCliente, onSalvar }) {
   const T = useTermos();
   const editando = !!inicial?.id;
   const [f, setF] = useState(() => ({
@@ -39,8 +39,9 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, onNovo
   return (
     <form className="form" onSubmit={salvar} style={{ maxWidth: "40rem", paddingBottom: "1rem" }}>
       <header className="cabeca" style={{ paddingBottom: 0 }}>
-        <p className="olho">{editando ? `Editar ${T.item}` : novo(T)}</p>
+        <p className="olho">{editando ? `Editar ${T.item}` : primeiro ? `${T.g === "a" ? "Sua primeira" : "Seu primeiro"} ${T.item}` : novo(T)}</p>
         <h1 className="titulo pequeno">{editando ? f.projeto || cap(T.item) : "O que você vai fazer?"}</h1>
+        {primeiro && <p className="dica">Registre agora e o app já começa a acompanhar {T.agenda ? "sua agenda" : "seus prazos"} e pagamentos.</p>}
       </header>
 
       <Campo rotulo={cap(T.item)}>
@@ -111,7 +112,9 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, onNovo
         <button type="submit" className="botao" disabled={!valido || salvando}>
           {salvando ? "Salvando…" : editando ? "Salvar alterações" : `Adicionar ${T.item}`}
         </button>
-        <button type="button" className="botao fantasma" onClick={() => voltar("/projetos")}>Cancelar</button>
+        {primeiro
+          ? <button type="button" className="botao fantasma" onClick={() => ir("/hoje", { substituir: true })}>Fazer isso depois</button>
+          : <button type="button" className="botao fantasma" onClick={() => voltar("/projetos")}>Cancelar</button>}
       </div>
 
       {pedirAjuste && (

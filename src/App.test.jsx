@@ -28,7 +28,7 @@ describe("fluxo completo", () => {
     fireEvent.change(screen.getByLabelText("Senha"), { target: { value: "segredo1" } });
     fireEvent.click(screen.getByRole("button", { name: "Criar conta grátis" }));
 
-    // Primeiros passos: nome → profissão → como declara → WhatsApp → clientes
+    // Primeiros passos: nome → profissão → como declara → clientes
     await screen.findByText("Como podemos te chamar?");
     fireEvent.change(screen.getByPlaceholderText("Como quer ser chamado"), { target: { value: "Lucas João" } });
     fireEvent.click(screen.getByRole("button", { name: /Continuar/ }));
@@ -40,21 +40,19 @@ describe("fluxo completo", () => {
     expect(screen.getByRole("alert").textContent).toMatch(/Escolha uma opção/);
     fireEvent.click(screen.getByRole("radio", { name: /^MEI/ }));
     fireEvent.click(screen.getByRole("button", { name: /Continuar/ }));
-    await screen.findByText("Qual é o seu WhatsApp?");
-    fireEvent.click(screen.getByRole("button", { name: /Continuar/ }));
     await screen.findByText("Para quem você trabalha?");
+    expect(screen.queryByText("Qual é o seu WhatsApp?")).toBeNull();
     fireEvent.change(screen.getByPlaceholderText("Ex.: Padaria Pão Quente"), { target: { value: "Editora Opet" } });
     fireEvent.click(screen.getByLabelText("Adicionar cliente"));
     fireEvent.click(screen.getByRole("button", { name: /Começar/ }));
 
-    // Hoje, vazio, com saudação pelo primeiro nome
-    await screen.findByText("Lucas");
-    expect(screen.getByText("Vamos começar?")).toBeTruthy();
+    // O cadastro termina já no primeiro projeto
+    await screen.findByText("Seu primeiro projeto");
+    expect(sb.db.tables.profiles[0].whatsapp ?? "").toBe("");
     expect(await Promise.all(sb.db.tables.clients.map((c) => decifrar(c.nome)))).toEqual(["Editora Opet"]);
     expect(sb.db.tables.clients[0].nome.startsWith("c1:")).toBe(true);
 
-    // Novo projeto, com valor no formato brasileiro
-    fireEvent.click(within(document.querySelector(".boas-vindas")).getByRole("button", { name: /Novo projeto/ }));
+    // Primeiro projeto, com valor no formato brasileiro
     fireEvent.change(await screen.findByPlaceholderText("Ex.: Identidade visual de uma padaria"), { target: { value: "Autoria cap. 5" } });
     fireEvent.click(screen.getByRole("button", { name: "Editora Opet" }));
     fireEvent.change(screen.getByLabelText("Valor em reais"), { target: { value: "1.200,50" } });
@@ -116,6 +114,45 @@ describe("segurança e Google", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Entrar com Google/ }));
     await new Promise((r) => setTimeout(r, 0));
     expect(sb.auth.calls).toContainEqual(["oauth", "google", true]);
+  });
+
+  it("o primeiro projeto pode ficar para depois", async () => {
+    const sb = criarFakeSupabase();
+    render(<App sb={sb} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Criar conta" }));
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "aline@exemplo.com" } });
+    fireEvent.change(screen.getByLabelText("Senha"), { target: { value: "segredo1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Criar conta grátis" }));
+    fireEvent.change(await screen.findByPlaceholderText("Como quer ser chamado"), { target: { value: "Aline" } });
+    fireEvent.click(screen.getByRole("button", { name: /Continuar/ }));
+    fireEvent.click(await screen.findByRole("radio", { name: /Aulas particulares/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Continuar/ }));
+    fireEvent.click(await screen.findByRole("radio", { name: /^Autônomo/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Continuar/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Começar/ }));
+    await screen.findByText("Sua primeira aula");
+    fireEvent.click(screen.getByRole("button", { name: "Fazer isso depois" }));
+    expect(await screen.findByText("Vamos começar?")).toBeTruthy();
+    expect(sb.db.tables.freelances).toHaveLength(0);
+    // Conta nova não recebe a janela de novidades
+    expect(screen.queryByRole("dialog", { name: "Novidades no AmigoFreela" })).toBeNull();
+  });
+
+  it("quem já usava o app vê as novidades uma vez", async () => {
+    localStorage.clear();
+    const sb = criarFakeSupabase();
+    await sb.auth.signUp({ email: "a@b.com", password: "segredo1" });
+    Object.assign(sb.db.tables.profiles[0], { nome: "Lucas João", created_at: "2026-12-10T12:00:00Z" });
+    const { unmount } = render(<App sb={sb} />);
+    const janela = await screen.findByRole("dialog", { name: "Novidades no AmigoFreela" });
+    expect(within(janela).getByText(/conte se você é MEI/)).toBeTruthy();
+    fireEvent.click(within(janela).getByRole("button", { name: "Escolher meus e-mails" }));
+    expect(await screen.findByRole("button", { name: "Salvar perfil" })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Novidades no AmigoFreela" })).toBeNull();
+    unmount();
+    render(<App sb={sb} />);
+    await screen.findByRole("button", { name: "Salvar perfil" });
+    expect(screen.queryByRole("dialog", { name: "Novidades no AmigoFreela" })).toBeNull();
   });
 
   it("cadastro recusa senha fraca", async () => {

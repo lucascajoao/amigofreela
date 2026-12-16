@@ -1,16 +1,14 @@
 import { useState } from "react";
 import { CORES_CLIENTE } from "../telas/Clientes.jsx";
 import { Icone } from "./ui.jsx";
-import { soDigitos, whatsappValido } from "../lib/validacao.js";
 import { LISTA_PROFISSOES, REGIMES, termos } from "../lib/profissoes.js";
 
-// Primeira entrada, em cinco passos curtos: nome, o que faz, como declara (MEI ou outro),
-// WhatsApp e primeiros clientes.
-const ULTIMO = 4;
+// Primeira entrada, em quatro passos curtos: nome, o que faz, como declara (MEI ou outro)
+// e primeiros clientes. O WhatsApp fica no perfil, para quando os avisos por lá chegarem.
+const ULTIMO = 3;
 export default function Onboarding({ nomeSugerido = "", onConcluir }) {
   const [passo, setPasso] = useState(0);
   const [nome, setNome] = useState(nomeSugerido);
-  const [wpp, setWpp] = useState("");
   const [profissao, setProfissao] = useState("freela");
   const [regime, setRegime] = useState("");
   const T = termos(profissao);
@@ -30,12 +28,11 @@ export default function Onboarding({ nomeSugerido = "", onConcluir }) {
     setErro("");
     if (passo === 0 && !nome.trim()) return setErro("Como podemos te chamar?");
     if (passo === 2 && !regime) return setErro("Escolha uma opção. Se não souber, marque a última.");
-    if (passo === 3 && !whatsappValido(wpp)) return setErro("Esse número não parece um WhatsApp. Use o DDD, por exemplo (11) 91234-5678.");
     if (passo < ULTIMO) return setPasso(passo + 1);
     const lista = novoCliente.trim() && !clientes.includes(novoCliente.trim()) ? [...clientes, novoCliente.trim()] : clientes;
     setSalvando(true);
     try {
-      await onConcluir({ nome: nome.trim().slice(0, 120), whatsapp: soDigitos(wpp), profissao, regime, clientes: lista.map((n, i) => ({ nome: n, cor: CORES_CLIENTE[i % CORES_CLIENTE.length] })) });
+      await onConcluir({ nome: nome.trim().slice(0, 120), profissao, regime, clientes: lista.map((n, i) => ({ nome: n, cor: CORES_CLIENTE[i % CORES_CLIENTE.length] })) });
     } catch (err) {
       setErro(err.message || "Não foi possível salvar.");
       setSalvando(false);
@@ -46,7 +43,7 @@ export default function Onboarding({ nomeSugerido = "", onConcluir }) {
 
   return (
     <form className="passos-tela" onSubmit={avancar}>
-      <div className="progresso" aria-label={`Passo ${passo + 1} de ${ULTIMO + 1}`}>{[0, 1, 2, 3, 4].map((i) => <i key={i} className={i <= passo ? "on" : ""} />)}</div>
+      <div className="progresso" aria-label={`Passo ${passo + 1} de ${ULTIMO + 1}`}>{[0, 1, 2, 3].map((i) => <i key={i} className={i <= passo ? "on" : ""} />)}</div>
 
       {passo === 0 && <>
         <p className="olho">Bem-vindo ao AmigoFreela</p>
@@ -83,15 +80,6 @@ export default function Onboarding({ nomeSugerido = "", onConcluir }) {
       </>}
 
       {passo === 3 && <>
-        <p className="olho">Quase lá.</p>
-        <h1>Qual é o seu WhatsApp?</h1>
-        <label className="campo"><span>WhatsApp (opcional)</span>
-          <input autoFocus type="tel" inputMode="tel" autoComplete="tel" value={wpp} onChange={(e) => setWpp(e.target.value)} placeholder="(11) 91234-5678" />
-          <small>Para avisos pelo WhatsApp, quando esse recurso chegar. Nada de spam.</small>
-        </label>
-      </>}
-
-      {passo === 4 && <>
         <p className="olho">Último passo</p>
         <h1>{T.perguntaClientes}</h1>
         <div className="campo">

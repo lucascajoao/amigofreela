@@ -634,3 +634,7 @@ input[type="date"] { min-height: 3rem; }
 .lembrete-linha input { margin-top: 0.2rem; accent-color: var(--acento); }
 .lembrete-linha.principal-linha { font-weight: 600; }
 .lembrete-hora { display: flex; align-items: center; gap: 0.8rem; }
+
+/* Janela de novidades */
+.lista-novidades { margin: 0.25rem 0 1rem; padding-left: 1.1rem; display: grid; gap: 0.55rem; color: var(--tinta-2); line-height: 1.45; }
+.lista-novidades b { color: var(--tinta); font-weight: 600; }
