@@ -41,6 +41,7 @@ export function traduzErro(err) {
   const msg = err?.message || String(err || "");
   const troca = msg.match(/AMIGOFREELA_TROCA_PROFISSAO:?(\d{4})-(\d{2})-(\d{2})?/);
   if (troca) return troca[3] ? `Você já trocou de profissão duas vezes. A próxima troca fica liberada em ${troca[3]}/${troca[2]}.` : "Você já trocou de profissão duas vezes. A próxima troca fica liberada 15 dias depois da última.";
+  if (/AMIGOFREELA_NOME_VAZIO/.test(msg)) return "Seu nome não pode ficar em branco.";
   for (const [re, pt] of ERROS_AUTH) if (re.test(msg)) return pt;
   return msg || "Algo deu errado. Tente de novo.";
 }

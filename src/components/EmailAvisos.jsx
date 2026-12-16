@@ -17,13 +17,14 @@ export default function CartaoEmails({ sb, userId, email, onAviso }) {
   const [prefs, setPrefs] = useState(PADRAO);
   const [existe, setExiste] = useState(false);
   const [carregado, setCarregado] = useState(false);
+  const [falhou, setFalhou] = useState(false);
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
     let vivo = true;
     api.carregarEmails(sb)
       .then((d) => { if (!vivo) return; if (d) { setPrefs(d); setExiste(true); } setCarregado(true); })
-      .catch(() => vivo && setCarregado(true));
+      .catch(() => { if (vivo) { setFalhou(true); setCarregado(true); } });
     return () => { vivo = false; };
   }, [sb]);
 
@@ -49,6 +50,13 @@ export default function CartaoEmails({ sb, userId, email, onAviso }) {
   }
 
   if (!carregado) return null;
+  // Sem conseguir ler os ajustes (sem internet, por exemplo), não mostra opções que não daria para salvar.
+  if (falhou) return (
+    <section className="secao lembretes" aria-labelledby="emails-titulo">
+      <div className="secao-cabeca"><h2 id="emails-titulo">E-mails</h2></div>
+      <p className="letras-pequenas">Não foi possível carregar seus ajustes de e-mail agora. Tente de novo com internet.</p>
+    </section>
+  );
   const horas = (de, ate) => Array.from({ length: ate - de + 1 }, (_, i) => de + i);
   const algum = prefs.resumo || prefs.prazos || prefs.lancamentos;
 
@@ -63,16 +71,16 @@ export default function CartaoEmails({ sb, userId, email, onAviso }) {
         </label>
       ))}
       {algum && <>
-        <label className="lembrete-hora">
+        <div className="lembrete-hora" role="group" aria-label="Horário dos e-mails">
           <span>Entre</span>
-          <select className="seletor" value={prefs.janela_inicio} disabled={salvando} onChange={(e) => mudar("janela_inicio", Number(e.target.value))}>
+          <select className="seletor" aria-label="A partir de" value={prefs.janela_inicio} disabled={salvando} onChange={(e) => mudar("janela_inicio", Number(e.target.value))}>
             {horas(6, 21).map((h) => <option key={h} value={h}>{h}h</option>)}
           </select>
           <span>e</span>
-          <select className="seletor" value={prefs.janela_fim} disabled={salvando} onChange={(e) => mudar("janela_fim", Number(e.target.value))}>
+          <select className="seletor" aria-label="Até" value={prefs.janela_fim} disabled={salvando} onChange={(e) => mudar("janela_fim", Number(e.target.value))}>
             {horas(7, 22).map((h) => <option key={h} value={h}>{h}h</option>)}
           </select>
-        </label>
+        </div>
         <p className="letras-pequenas">
           Os e-mails mostram só quantidades e datas: nomes e valores continuam protegidos no app.
         </p>

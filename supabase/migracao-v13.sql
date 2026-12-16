@@ -7,6 +7,8 @@
 --    inserção, então versões antigas do app continuam funcionando.
 -- 3) Troca de profissão: as duas primeiras são livres; depois, uma a cada 15 dias.
 --    O banco recusa a troca fora do prazo com AMIGOFREELA_TROCA_PROFISSAO.
+--    A escolha do cadastro (quando o nome ainda está vazio) não conta; por isso o nome,
+--    depois de preenchido, não pode voltar a ficar vazio (AMIGOFREELA_NOME_VAZIO).
 -- 4) Os e-mails passam a olhar só os itens da profissão atual.
 
 alter table public.profiles
@@ -24,11 +26,15 @@ language plpgsql
 set search_path = ''
 as $$
 begin
+  -- Sem esta regra, apagar o nome faria a próxima troca passar por "cadastro".
+  if coalesce(old.nome, '') <> '' and coalesce(btrim(new.nome), '') = '' then
+    raise exception 'AMIGOFREELA_NOME_VAZIO';
+  end if;
   if new.profissao is not distinct from old.profissao then
     return new;
   end if;
   -- Primeira escolha (no cadastro, antes de ter nome) não conta como troca.
-  if old.nome is null or old.nome = '' then
+  if coalesce(old.nome, '') = '' then
     return new;
   end if;
   if old.trocas_profissao >= 2 and old.profissao_trocada_em > now() - interval '15 days' then
@@ -42,7 +48,7 @@ $$;
 
 drop trigger if exists controlar_troca_profissao on public.profiles;
 create trigger controlar_troca_profissao
-  before update of profissao on public.profiles
+  before update of profissao, nome on public.profiles
   for each row execute function public.controlar_troca_profissao();
 
 alter table public.clients add column if not exists profissao text;
