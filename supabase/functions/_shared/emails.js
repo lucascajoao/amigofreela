@@ -213,7 +213,7 @@ export function emailAprovado({ nome, email, assinatura = "Lucas", linkApp, link
       "Boa notícia: seu acesso ao beta do AmigoFreela foi liberado.",
       `Para entrar, abra o app e crie sua conta com o e-mail ${email}. Se for Gmail, dá para entrar direto com o Google.`,
       'Qualquer dúvida ou ideia, use o botão "Dar feedback" dentro do app. Obrigado por testar!',
-      `${assinatura}, do AmigoFreela`,
+      `${assinatura} do AmigoFreela`,
     ],
     botao: "Entrar no AmigoFreela", link: linkApp,
     rodape: RODAPE_BETA,
@@ -231,12 +231,12 @@ export function emailEntrar({ nome, email, vez = 1, assinatura = "Lucas", linkAp
       ? [
         "Passando só mais uma vez: seu acesso ao beta do AmigoFreela continua liberado.",
         `É só criar a conta com o e-mail ${email}. Este é o último lembrete, e se agora não for a hora, tudo bem.`,
-        `${assinatura}, do AmigoFreela`,
+        `${assinatura} do AmigoFreela`,
       ]
       : [
         "Seu acesso ao beta do AmigoFreela foi liberado há alguns dias, mas a conta ainda não foi criada.",
         `Leva um minuto: é só entrar com o e-mail ${email}. Se for Gmail, dá para entrar direto com o Google.`,
-        `${assinatura}, do AmigoFreela`,
+        `${assinatura} do AmigoFreela`,
       ],
     botao: "Criar minha conta", link: linkApp,
     rodape: RODAPE_BETA,

@@ -92,7 +92,7 @@ describe("e-mails do beta", () => {
     const e = emailAprovado({ nome: "Caio Lima", email: "caio@x.com", assinatura: "Lucas", ...links });
     expect(e.texto).toContain("Oi, Caio!");
     expect(e.texto).toContain("caio@x.com");
-    expect(e.texto).toContain("Lucas, do AmigoFreela");
+    expect(e.texto).toContain("Lucas do AmigoFreela");
   });
   it("o segundo lembrete avisa que é o último", () => {
     expect(emailEntrar({ nome: "Caio", email: "caio@x.com", vez: 1, ...links }).texto).not.toContain("último");
