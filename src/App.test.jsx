@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import App from "./App.jsx";
 import { criarFakeSupabase } from "./test/fakeSupabase.js";
 import { decifrar } from "./lib/cofre.js";
@@ -96,14 +96,42 @@ describe("fluxo completo", () => {
     expect(sb.db.tables.freelances[0].pago_em).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
-  it("excluir pede confirmação na própria tela", async () => {
+  it("excluir some na hora, oferece Desfazer e apaga ao sair do app", async () => {
     window.history.replaceState(null, "", "#/projeto/f3");
     const sb = await entrarComDados([{ id: "f3", projeto: "Cap. 9", valor: 100, status: "Em processo", prazo: "2099-01-01" }]);
     fireEvent.click(await screen.findByRole("button", { name: /Excluir/ }));
-    const janela = await screen.findByRole("dialog", { name: "Excluir projeto?" });
-    fireEvent.click(within(janela).getByRole("button", { name: "Excluir" }));
     await screen.findByText("Projeto excluído");
-    expect(sb.db.tables.freelances).toHaveLength(0);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText("Cap. 9")).toBeNull();
+    expect(sb.db.tables.freelances).toHaveLength(1); // ainda dá para desfazer
+    window.dispatchEvent(new Event("pagehide"));
+    await waitFor(() => expect(sb.db.tables.freelances).toHaveLength(0));
+  });
+
+  it("Desfazer traz o projeto de volta sem apagar nada", async () => {
+    window.history.replaceState(null, "", "#/projeto/f4");
+    const sb = await entrarComDados([{ id: "f4", projeto: "Cap. 10", valor: 100, status: "Em processo", prazo: "2099-01-01" }]);
+    fireEvent.click(await screen.findByRole("button", { name: /Excluir/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Desfazer" }));
+    await screen.findByText("Pronto, voltou");
+    expect(await screen.findByText("Cap. 10")).toBeTruthy();
+    window.dispatchEvent(new Event("pagehide"));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(sb.db.tables.freelances).toHaveLength(1);
+  });
+
+  it("marcar como pago muda na hora e comemora", async () => {
+    window.history.replaceState(null, "", "#/hoje");
+    const vibrar = vi.fn();
+    navigator.vibrate = vibrar;
+    const sb = await entrarComDados([{ id: "f5", projeto: "Cap. 11", valor: 800, status: "Finalizado", prazo: "2026-01-10" }]);
+    fireEvent.click(await screen.findByRole("button", { name: "Marcar Cap. 11 como pago" }));
+    expect(screen.queryByRole("button", { name: "Marcar Cap. 11 como pago" })).toBeNull(); // mudou sem esperar o servidor
+    const toast = await screen.findByText("Pagamento registrado");
+    expect(toast.closest(".toast").className).toContain("festa");
+    expect(vibrar).toHaveBeenCalled();
+    expect(sb.db.tables.freelances[0].pago).toBe(true);
+    delete navigator.vibrate;
   });
 });
 
@@ -215,6 +243,19 @@ describe("v7: profissões e notas", () => {
     expect(sb.db.tables.profiles[0].regime).toBe("mei");
   });
 
+  it("meta do mês fica guardada cifrada e mostra quanto falta", async () => {
+    window.history.replaceState(null, "", "#/dinheiro");
+    const hoje = new Date();
+    const dia = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-01`;
+    const sb = await entrarComDados([{ id: "f1", projeto: "Revisão", valor: 500, status: "Finalizado", prazo: dia, pago: true, pago_em: dia }]);
+    fireEvent.change(await screen.findByLabelText("Meta do mês (R$)"), { target: { value: "2.000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar meta" }));
+    await waitFor(() => expect(document.querySelector(".meta-mes .meta-mei-texto")?.textContent.replace(/\s/g, " ")).toBe("R$ 500 de R$ 2.000 · faltam R$ 1.500"));
+    const guardado = sb.db.tables.profiles[0].meta_c;
+    expect(guardado).not.toContain("2000");
+    expect(await decifrar(guardado)).toBe("2000");
+  });
+
   it("psicologia: troca o vocabulário e as etapas", async () => {
     window.history.replaceState(null, "", "#/projeto/f1");
     const sb = criarFakeSupabase();
@@ -251,9 +292,9 @@ describe("v7: profissões e notas", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: /NFS-e nº 42/ }));
     fireEvent.click(await screen.findByRole("button", { name: /Excluir/ }));
-    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Excluir" }));
-    await screen.findByText("Excluído");
-    expect(sb.db.tables.notas).toHaveLength(0);
+    await screen.findByText(/Os projetos voltam para “a emitir”/);
+    window.dispatchEvent(new Event("pagehide"));
+    await waitFor(() => expect(sb.db.tables.notas).toHaveLength(0));
     expect(sb.db.tables.freelances.slice(0, 2).map((f) => [f.nota_id, f.nf])).toEqual([[null, "A emitir"], [null, "A emitir"]]);
   });
 });

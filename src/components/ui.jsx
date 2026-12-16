@@ -1,5 +1,5 @@
 // Peças de interface reaproveitadas em todas as telas.
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { brlCurto, situacao } from "../lib/prazos.js";
 import { cap, useTermos } from "../lib/profissoes.js";
 
@@ -52,28 +52,83 @@ export function Selo({ status }) {
 }
 
 // ── Cartão de projeto ───────────────────────────────────────────────────────
+// Gestos no celular: deslizar para a esquerda marca (ou desmarca) o pagamento;
+// para a direita, avança para a próxima etapa. Os botões continuam valendo.
+export const GestosContext = createContext(null);
+const LIMIAR = 90;
+
+export function proximaEtapa(f, T) {
+  if (!f || f.status === "Finalizado") return null;
+  const passo = T.passos?.[f.status]?.[0];
+  return passo && passo[0] !== "Ajustes" ? passo[0] : null;
+}
+
+function useDeslize(onEsquerda, onDireita) {
+  const ini = useRef(null);
+  const moveu = useRef(false);
+  const [dx, setDx] = useState(0);
+  return {
+    dx,
+    handlers: {
+      onTouchStart: (e) => { const t = e.touches[0]; ini.current = { x: t.clientX, y: t.clientY, dir: null }; moveu.current = false; },
+      onTouchMove: (e) => {
+        const i = ini.current; if (!i) return;
+        const t = e.touches[0]; const ddx = t.clientX - i.x; const ddy = t.clientY - i.y;
+        if (!i.dir) {
+          if (Math.abs(ddx) > 12 && Math.abs(ddx) > Math.abs(ddy) * 1.5) i.dir = "h";
+          else if (Math.abs(ddy) > 12) i.dir = "v";
+        }
+        if (i.dir !== "h") return;
+        moveu.current = true;
+        if ((ddx < 0 && !onEsquerda) || (ddx > 0 && !onDireita)) return setDx(0);
+        setDx(Math.max(-130, Math.min(130, ddx)));
+      },
+      onTouchEnd: () => {
+        if (dx <= -LIMIAR) onEsquerda?.();
+        else if (dx >= LIMIAR) onDireita?.();
+        setDx(0); ini.current = null;
+      },
+      onTouchCancel: () => { setDx(0); ini.current = null; },
+      onClickCapture: (e) => { if (moveu.current) { e.preventDefault(); e.stopPropagation(); moveu.current = false; } },
+    },
+  };
+}
+
 export function CartaoProjeto({ f, cliente, onAbrir, onPago, esmaecido, semSelo }) {
   const T = useTermos();
+  const gestos = useContext(GestosContext);
   const sit = situacao(f, new Date(), T);
+  const proxima = gestos?.onAvancar ? proximaEtapa(f, T) : null;
+  const { dx, handlers } = useDeslize(
+    gestos?.onPago ? () => gestos.onPago(f) : null,
+    proxima ? () => gestos.onAvancar(f, proxima) : null,
+  );
   return (
-    <div className={`cartao${esmaecido ? " esmaecido" : ""}`} style={{ "--cor": cliente?.cor }} role="button" tabIndex={0}
-      onClick={() => onAbrir(f)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onAbrir(f))}>
-      <div>
-        <div className="cliente">{cliente?.nome || `Sem ${T.cliente}`}</div>
-        <div className="nome">{f.projeto}</div>
-      </div>
-      <div className={`valor${f.pago ? " pago" : ""}`}>{brlCurto(f.valor)}</div>
-      <div className="rodape">
-        <span className={`sit tom-${sit.tom}`}>{sit.texto}{f.hora && f.status !== "Finalizado" ? ` · ${f.hora}` : ""}</span>
-        {!semSelo && <Selo status={f.status} />}
-        {f.nf === "A emitir" && <span className="tom-cobrar">{T.nota} a emitir</span>}
-        <Icone nome="seta" className="seta-cartao" />
-        {onPago && (
-          <button type="button" className={`rapido${f.pago ? " feito" : ""}`} onClick={(e) => { e.stopPropagation(); onPago(f); }}
-            aria-label={f.pago ? `Desmarcar pagamento de ${f.projeto}` : `Marcar ${f.projeto} como pago`}>
-            {f.pago ? <><Icone nome="check" /> Pago</> : "Recebi"}
-          </button>
-        )}
+    <div className={`deslize${dx ? " ativo" : ""}`} {...handlers}>
+      {dx !== 0 && (
+        <div className={`deslize-fundo ${dx > 0 ? "direita" : "esquerda"}${Math.abs(dx) >= LIMIAR ? " pronto" : ""}`} aria-hidden="true">
+          {dx > 0 ? <span><Icone nome="seta" /> {T.status[proxima] || proxima}</span> : <span>{f.pago ? "Desmarcar pago" : <><Icone nome="check" /> Recebi</>}</span>}
+        </div>
+      )}
+      <div className={`cartao${esmaecido ? " esmaecido" : ""}`} style={{ "--cor": cliente?.cor, transform: dx ? `translateX(${dx}px)` : undefined }} role="button" tabIndex={0}
+        onClick={() => onAbrir(f)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onAbrir(f))}>
+        <div>
+          <div className="cliente">{cliente?.nome || `Sem ${T.cliente}`}</div>
+          <div className="nome">{f.projeto}</div>
+        </div>
+        <div className={`valor${f.pago ? " pago" : ""}`}>{brlCurto(f.valor)}</div>
+        <div className="rodape">
+          <span className={`sit tom-${sit.tom}`}>{sit.texto}{f.hora && f.status !== "Finalizado" ? ` · ${f.hora}` : ""}</span>
+          {!semSelo && <Selo status={f.status} />}
+          {f.nf === "A emitir" && <span className="tom-cobrar">{T.nota} a emitir</span>}
+          <Icone nome="seta" className="seta-cartao" />
+          {onPago && (
+            <button type="button" className={`rapido${f.pago ? " feito" : ""}`} onClick={(e) => { e.stopPropagation(); onPago(f); }}
+              aria-label={f.pago ? `Desmarcar pagamento de ${f.projeto}` : `Marcar ${f.projeto} como pago`}>
+              {f.pago ? <><Icone nome="check" /> Pago</> : "Recebi"}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -142,12 +197,25 @@ export function useConfirmar() {
   return [confirmar, janela];
 }
 
+// Aviso rápido no rodapé. Pode trazer um botão (ex.: "Desfazer") e, quando algo
+// importante acontece (pagamento recebido, entrega), uma pequena comemoração.
 export function Toast({ toast }) {
   if (!toast) return null;
   return (
-    <div role="status" className={`toast${toast.erro ? " erro" : ""}`}>
+    <div role="status" className={`toast${toast.erro ? " erro" : ""}${toast.festa ? " festa" : ""}`}>
       <Icone nome={toast.erro ? "alerta" : "check"} />
-      {toast.texto}
+      <span>{toast.texto}</span>
+      {toast.acao && <button type="button" className="toast-acao" onClick={toast.acao.fn}>{toast.acao.rotulo}</button>}
+    </div>
+  );
+}
+
+// Enquanto os dados chegam: blocos no formato da tela, em vez de uma tela vazia.
+export function Esqueleto() {
+  return (
+    <div className="esqueleto" role="status" aria-label="Carregando seus dados">
+      <i className="e-olho" /><i className="e-titulo" />
+      {[0, 1, 2, 3, 4].map((n) => <div key={n} className="e-cartao"><i /><i /><i /></div>)}
     </div>
   );
 }

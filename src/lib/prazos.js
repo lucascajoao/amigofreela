@@ -182,11 +182,12 @@ export function porMes(freelas, quantos = 6, agora = new Date()) {
   });
 }
 
-// "1.200,50" → 1200.5 ; "990" → 990 ; "128.5" → 128.5
+// "1.200,50" → 1200.5 ; "2.000" → 2000 ; "990" → 990 ; "128.5" → 128.5
 export function lerValor(v) {
   const s = String(v ?? "").replace(/[R$\s]/g, "");
   if (!s) return 0;
-  const n = s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s;
+  const milhar = /^\d{1,3}(\.\d{3})+$/.test(s); // ponto de milhar, sem centavos
+  const n = s.includes(",") || milhar ? s.replace(/\./g, "").replace(",", ".") : s;
   return Number(n) || 0;
 }
 

@@ -166,13 +166,20 @@ async function montar({ perfil, brutos, pesquisas, admin }) {
   const abrir = (t) => Promise.all((brutos[t] || []).map((r) => abrirLinha(t, r)));
   const [cl, fr, no] = await Promise.all([abrir("clients"), abrir("freelances"), abrir("notas")]);
   return {
-    perfil,
+    perfil: perfil && { ...perfil, meta: await lerMeta(perfil.meta_c) },
     clientes: cl.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
     freelas: fr.sort((a, b) => (b.created_at || "").localeCompare(a.created_at || "")).map(normalizaFreela),
     notas: no.sort((a, b) => (b.emitida_em || "").localeCompare(a.emitida_em || "")).map(normalizaNota),
     pesquisasFeitas: pesquisas || [],
     admin: !!admin,
   };
+}
+
+// A meta do mês fica cifrada, como os valores dos projetos.
+async function lerMeta(meta_c) {
+  if (!meta_c) return null;
+  try { return Number(await decifrar(meta_c)) || null; }
+  catch { return null; }
 }
 
 export const alteracoesPendentes = () => offline.pendentes();
@@ -231,7 +238,7 @@ async function paraBanco(f) {
   };
 }
 
-// Só manda os campos informados (nome, whatsapp, profissao, regime, foto).
+// Só manda os campos informados (nome, whatsapp, profissao, regime, foto, meta).
 export async function salvarPerfil(sb, userId, p) {
   const row = {};
   if (p.nome !== undefined) row.nome = p.nome.trim().slice(0, 120);
@@ -239,6 +246,7 @@ export async function salvarPerfil(sb, userId, p) {
   if (p.profissao !== undefined) row.profissao = p.profissao;
   if (p.regime !== undefined) row.regime = p.regime || null;
   if (p.foto !== undefined) row.foto = p.foto;
+  if (p.meta !== undefined) row.meta_c = p.meta > 0 ? await cifrar(String(Math.round(p.meta * 100) / 100)) : "";
   return gravar(sb, "profiles", "update", row, eq("id", userId));
 }
 

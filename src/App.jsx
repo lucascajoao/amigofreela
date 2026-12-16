@@ -2,12 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase as clientePadrao } from "./lib/supabase.js";
 import * as api from "./lib/api.js";
 import { gerarCSV, lerCSV, linhasParaFreelas } from "./lib/csv.js";
-import { diasDeTeste } from "./lib/prazos.js";
+import { diasDeTeste, hojeISO } from "./lib/prazos.js";
 import { ir, useRota, voltar } from "./lib/rota.js";
 import { useTema } from "./lib/tema.js";
 import { problemaSenha } from "./lib/validacao.js";
 import { TermosProvider, cap, daProfissao, novo, termos, trocaLiberadaEm } from "./lib/profissoes.js";
-import { Avatar, Carregando, Icone, Marca, Toast, useConfirmar } from "./components/ui.jsx";
+import { Avatar, Carregando, Esqueleto, GestosContext, Icone, Marca, Toast, useConfirmar } from "./components/ui.jsx";
 import Auth from "./components/Auth.jsx";
 import Onboarding from "./components/Onboarding.jsx";
 import Hoje from "./telas/Hoje.jsx";
@@ -118,14 +118,39 @@ function Principal({ sb, sessao, tema, onTema }) {
 
   useEffect(() => { configurarRelatoErros(sb); }, [sb]);
 
-  const avisar = useCallback((texto, erro = false) => {
-    setToast({ texto, erro, id: Date.now() });
+  const avisar = useCallback((texto, erro = false, extra = {}) => {
+    setToast({ texto, erro, id: Date.now(), ...extra });
   }, []);
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), toast.erro ? 5000 : 2600);
+    const t = setTimeout(() => setToast(null), toast.acao ? 6000 : toast.erro ? 5000 : 2600);
     return () => clearTimeout(t);
   }, [toast]);
+  // Pagamento recebido ou trabalho entregue: aviso verde e uma vibração curta.
+  const comemorar = useCallback((texto) => {
+    try { navigator.vibrate?.(30); } catch { /* sem vibração neste aparelho */ }
+    avisar(texto, false, { festa: true });
+  }, [avisar]);
+
+  // Excluir com "Desfazer": o item some na hora e só é apagado de verdade depois
+  // de alguns segundos. Se a pessoa sair do app antes, a exclusão vai na hora.
+  const [ocultos, setOcultos] = useState(() => new Set());
+  const exclusao = useRef(null);
+  const concluirExclusao = useCallback(async () => {
+    const e = exclusao.current;
+    if (!e) return;
+    exclusao.current = null;
+    clearTimeout(e.timer);
+    try { await e.acao(); }
+    catch (err) { relatar(err, "exclusão"); avisar(api.traduzErro(err), true); }
+    try { await e.recarregar(); } finally { setOcultos((o) => { const n = new Set(o); n.delete(e.id); return n; }); }
+  }, [avisar]);
+  useEffect(() => {
+    const sair = () => { if (document.visibilityState === "hidden") concluirExclusao(); };
+    document.addEventListener("visibilitychange", sair);
+    window.addEventListener("pagehide", concluirExclusao);
+    return () => { document.removeEventListener("visibilitychange", sair); window.removeEventListener("pagehide", concluirExclusao); };
+  }, [concluirExclusao]);
 
   const carregar = useCallback(async () => {
     try {
@@ -171,6 +196,7 @@ function Principal({ sb, sessao, tema, onTema }) {
   function mudarLembretes(p) { salvarPrefs(p); setPrefsLembretes(p); }
 
   async function sairDaConta() {
+    await concluirExclusao(); // uma exclusão com "Desfazer" ainda na espera vai antes de sair
     const n = await api.alteracoesPendentes();
     if (n) {
       const ok = await api.enviarAlteracoes(sb).catch(() => false);
@@ -209,15 +235,16 @@ function Principal({ sb, sessao, tema, onTema }) {
       </div>
     );
   }
-  if (!dados) return <Carregando texto="Carregando seus projetos…" />;
+  if (!dados) return <Esqueleto />;
 
   const { perfil, clientes: todosClientes, freelas: todosFreelas, notas: todasNotas, pesquisasFeitas = [], admin = false } = dados;
   const T = termos(perfil?.profissao);
   // O que foi criado em outra profissão fica guardado e reaparece quando a pessoa volta para ela.
   const doAtual = daProfissao(perfil?.profissao);
-  const clientes = todosClientes.filter(doAtual);
-  const freelas = todosFreelas.filter(doAtual);
-  const notas = todasNotas.filter(doAtual);
+  const visivel = (r) => doAtual(r) && !ocultos.has(r.id);
+  const clientes = todosClientes.filter(visivel);
+  const freelas = todosFreelas.filter(visivel);
+  const notas = todasNotas.filter(visivel);
   const fotoGoogle = sessao.user.user_metadata?.avatar_url || sessao.user.user_metadata?.picture || "";
 
   if (!perfil?.nome) {
@@ -234,13 +261,46 @@ function Principal({ sb, sessao, tema, onTema }) {
   }
 
   // ── Ações ────────────────────────────────────────────────────────────────
-  const onPago = (f) => executar(() => api.marcarPago(sb, f.id, !f.pago), f.pago ? "Pagamento desmarcado" : "Pagamento registrado");
-  const onStatus = (f, status, prazoAjuste) => executar(() => api.mudarStatus(sb, f.id, status, prazoAjuste), `Agora: ${T.status[status]}`);
-  const onNF = (f, nf) => executar(() => api.marcarNF(sb, f.id, nf), nf ? `${T.nota}: ${nf.toLowerCase()}` : `${T.nota}: limpo`);
+  // A tela muda no toque; o servidor confirma por trás. Se der erro, volta ao que era.
+  async function otimista(f, mudanca, acao, depois) {
+    setDados((d) => d && { ...d, freelas: d.freelas.map((x) => (x.id === f.id ? { ...x, ...mudanca } : x)) });
+    try {
+      await acao();
+      depois?.();
+      carregar();
+      return true;
+    } catch (err) {
+      relatar(err, "ação do usuário");
+      avisar(api.traduzErro(err), true);
+      await carregar();
+      return false;
+    }
+  }
+  const onPago = (f) => otimista(f, { pago: !f.pago, pago_em: f.pago ? null : hojeISO() }, () => api.marcarPago(sb, f.id, !f.pago),
+    () => (f.pago ? avisar("Pagamento desmarcado") : comemorar("Pagamento registrado")));
+  const onStatus = (f, status, prazoAjuste) => otimista(f, { status, status_desde: hojeISO(), ...(prazoAjuste ? { prazo_ajuste: prazoAjuste } : {}) },
+    () => api.mudarStatus(sb, f.id, status, prazoAjuste),
+    () => (status === "Finalizado" ? comemorar : avisar)(`Agora: ${T.status[status]}`));
+  const onNF = (f, nf) => otimista(f, { nf }, () => api.marcarNF(sb, f.id, nf), () => avisar(nf ? `${T.nota}: ${nf.toLowerCase()}` : `${T.nota}: limpo`));
 
-  async function onExcluirProjeto(f) {
-    const sim = await confirmar({ titulo: `Excluir ${T.item}?`, texto: `“${f.projeto}” some da lista e dos totais. Não dá para desfazer.`, sim: "Excluir", perigo: true });
-    if (sim && (await executar(() => api.excluirFreela(sb, f.id), `${cap(T.item)} excluíd${T.g}`))) ir("/projetos", { substituir: true });
+  // Esconde na hora, mostra "Desfazer" e só apaga depois de alguns segundos.
+  async function excluirComDesfazer(id, texto, acao) {
+    await concluirExclusao(); // uma exclusão de cada vez
+    setOcultos((o) => new Set(o).add(id));
+    const desfazer = () => {
+      if (exclusao.current?.id !== id) return;
+      clearTimeout(exclusao.current.timer);
+      exclusao.current = null;
+      setOcultos((o) => { const n = new Set(o); n.delete(id); return n; });
+      avisar("Pronto, voltou");
+    };
+    exclusao.current = { id, acao, recarregar: carregar, timer: setTimeout(() => concluirExclusao(), 6000) };
+    avisar(texto, false, { acao: { rotulo: "Desfazer", fn: desfazer } });
+  }
+
+  function onExcluirProjeto(f) {
+    ir("/projetos", { substituir: true });
+    return excluirComDesfazer(f.id, `${cap(T.item)} excluíd${T.g}`, () => api.excluirFreela(sb, f.id));
   }
 
   async function salvarNota(n, ids, idsAntes) {
@@ -250,9 +310,9 @@ function Principal({ sb, sessao, tema, onTema }) {
     return true;
   }
 
-  async function excluirNota(n) {
-    const sim = await confirmar({ titulo: "Excluir?", texto: `Os ${T.itens} desta ${T.nota.toLowerCase()} continuam, e voltam para “a emitir”.`, sim: "Excluir", perigo: true });
-    if (sim && (await executar(() => api.excluirNota(sb, n.id), "Excluído"))) ir("/notas", { substituir: true });
+  function excluirNota(n) {
+    ir("/notas", { substituir: true });
+    return excluirComDesfazer(n.id, `Excluíd${T.nota === "Recibo" ? "o" : "a"}. Os ${T.itens} voltam para “a emitir”.`, () => api.excluirNota(sb, n.id));
   }
 
   function novoCliente() {
@@ -270,12 +330,10 @@ function Principal({ sb, sessao, tema, onTema }) {
     return r;
   }
 
-  async function excluirCliente(c) {
-    const sim = await confirmar({ titulo: `Excluir ${c.nome}?`, texto: `Os ${T.itens} continuam, mas ficam sem ${T.cliente}.`, sim: "Excluir", perigo: true });
-    if (sim && (await executar(() => api.excluirCliente(sb, c.id), "Excluído"))) {
-      fecharFolhaCliente();
-      ir("/clientes", { substituir: true });
-    }
+  function excluirCliente(c) {
+    fecharFolhaCliente();
+    ir("/clientes", { substituir: true });
+    return excluirComDesfazer(c.id, `${c.nome} excluído. Os ${T.itens} continuam.`, () => api.excluirCliente(sb, c.id));
   }
 
   async function salvarProjeto(f) {
@@ -367,7 +425,8 @@ function Principal({ sb, sessao, tema, onTema }) {
     ? <FormNota key={id} nota={notasPorId[id]} freelas={freelas} clientes={clientes} clientesPorId={clientesPorId} clienteSugerido={rota.params.cliente} onSalvar={salvarNota} onExcluir={excluirNota} />
     : <Notas notas={notas} freelas={freelas} clientesPorId={clientesPorId} onExportar={() => setExportando(true)} />;
   else if (tela === "dinheiro") conteudo = <Dinheiro freelas={freelas} todosFreelas={todosFreelas} clientes={clientes} clientesPorId={clientesPorId} onPago={onPago}
-    regime={perfil.regime} onRegime={(regime) => executar(() => api.salvarPerfil(sb, userId, { regime }), "Salvo")} />;
+    regime={perfil.regime} onRegime={(regime) => executar(() => api.salvarPerfil(sb, userId, { regime }), "Salvo")}
+    meta={perfil.meta} onMeta={(meta) => executar(() => api.salvarPerfil(sb, userId, { meta }), meta ? "Meta salva" : "Meta tirada")} />;
   else if (tela === "clientes") conteudo = <Clientes clientes={clientes} freelas={freelas} onNovo={() => setFolhaCliente({})} />;
   else if (tela === "cliente") conteudo = <Cliente c={clientesPorId[id]} freelas={freelas} clientesPorId={clientesPorId} onEditar={(c) => setFolhaCliente(c)} onPago={onPago} />;
   else if (tela === "painel" && admin) conteudo = <Painel sb={sb} perfil={perfil} onAviso={avisar} />;
@@ -383,8 +442,11 @@ function Principal({ sb, sessao, tema, onTema }) {
 
   const reserva = tela === "cliente" ? "/clientes" : tela === "perfil" || tela === "painel" ? "/hoje" : tela === "nota" ? "/notas" : acao === "editar" ? `/projeto/${id}` : "/projetos";
 
+  const gestos = { onPago, onAvancar: (f, status) => onStatus(f, status) };
+
   return (
     <TermosProvider value={T}>
+    <GestosContext.Provider value={gestos}>
     <div className="app">
       <aside className="lateral">
         <Marca onClick={() => ir("/hoje")} />
@@ -463,6 +525,7 @@ function Principal({ sb, sessao, tema, onTema }) {
       {janelaConfirmar}
       <Toast toast={toast} />
     </div>
+    </GestosContext.Provider>
     </TermosProvider>
   );
 }

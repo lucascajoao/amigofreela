@@ -10,6 +10,7 @@
 --    A escolha do cadastro (quando o nome ainda está vazio) não conta; por isso o nome,
 --    depois de preenchido, não pode voltar a ficar vazio (AMIGOFREELA_NOME_VAZIO).
 -- 4) Os e-mails passam a olhar só os itens da profissão atual.
+-- 5) profiles.meta_c: meta de recebimento do mês, cifrada no aparelho como os valores.
 
 alter table public.profiles
   add column if not exists regime text,
@@ -19,6 +20,11 @@ alter table public.profiles drop constraint if exists profiles_regime_check;
 alter table public.profiles add constraint profiles_regime_check
   check (regime is null or regime in ('mei', 'simples', 'autonomo', 'outro'));
 grant update (regime) on public.profiles to authenticated;
+
+alter table public.profiles add column if not exists meta_c text not null default '';
+alter table public.profiles drop constraint if exists profiles_meta_c_check;
+alter table public.profiles add constraint profiles_meta_c_check check (length(meta_c) <= 500);
+grant update (meta_c) on public.profiles to authenticated;
 
 create or replace function public.controlar_troca_profissao()
 returns trigger

@@ -638,3 +638,42 @@ input[type="date"] { min-height: 3rem; }
 /* Janela de novidades */
 .lista-novidades { margin: 0.25rem 0 1rem; padding-left: 1.1rem; display: grid; gap: 0.55rem; color: var(--tinta-2); line-height: 1.45; }
 .lista-novidades b { color: var(--tinta); font-weight: 600; }
+
+/* Deslizar o cartão (celular) */
+.deslize { position: relative; overflow: hidden; touch-action: pan-y; }
+.deslize .cartao { transition: transform 0.2s ease-out; }
+.deslize.ativo .cartao { transition: none; background: var(--fundo); }
+.deslize-fundo { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 1.2rem; font-weight: 700; font-size: 0.92rem; color: var(--tinta-2); background: var(--fundo-2); }
+.deslize-fundo span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.deslize-fundo svg { width: 1.1rem; height: 1.1rem; }
+.deslize-fundo.esquerda { justify-content: flex-end; }
+.deslize-fundo.esquerda.pronto { background: var(--feito); color: #fff; }
+.deslize-fundo.direita.pronto { background: var(--acento); color: #fff; }
+
+/* Aviso com botão e comemoração */
+.toast-acao { margin-left: 0.4rem; background: none; border: 0; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 0.2em; padding: 0.2rem 0.3rem; cursor: pointer; }
+.toast.festa { background: var(--feito); color: #fff; }
+.toast.festa svg { animation: comemora 0.6s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes comemora { 0% { transform: scale(0.2) rotate(-30deg); } 60% { transform: scale(1.5) rotate(8deg); } 100% { transform: none; } }
+
+/* Esqueleto de carregamento */
+.esqueleto { padding: 1.6rem 1.1rem; max-width: 46rem; margin: 0 auto; display: grid; gap: 0.9rem; }
+.esqueleto i { display: block; border-radius: 6px; background: linear-gradient(90deg, var(--fundo-2) 25%, var(--linha) 50%, var(--fundo-2) 75%); background-size: 200% 100%; animation: brilho 1.3s linear infinite; }
+.esqueleto .e-olho { width: 30%; height: 0.8rem; }
+.esqueleto .e-titulo { width: 60%; height: 2.4rem; margin-bottom: 0.8rem; }
+.esqueleto .e-cartao { display: grid; gap: 0.45rem; padding: 0.9rem 0 0.9rem 1rem; border-bottom: 1px solid var(--linha); }
+.esqueleto .e-cartao i:nth-child(1) { width: 25%; height: 0.7rem; }
+.esqueleto .e-cartao i:nth-child(2) { width: 70%; height: 1.05rem; }
+.esqueleto .e-cartao i:nth-child(3) { width: 40%; height: 0.8rem; }
+@keyframes brilho { to { background-position: -200% 0; } }
+
+/* Meta do mês */
+.meta-mes { margin: 0 0 1.4rem; }
+.meta-mes .meta-mei-barra i { background: var(--feito); }
+.meta-mes form { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-top: 0.5rem; }
+.meta-mes input { max-width: 10rem; }
+.deslize .cartao:focus-visible { outline-offset: -3px; }
+.coluna .deslize { margin-bottom: 0.5rem; }
+.coluna .deslize .cartao { margin-bottom: 0; }
+.meta-mei-barra.batida i { background: var(--feito); }
+.meta-mes .meta-mei-texto { margin: 0.3rem 0 0.5rem; }

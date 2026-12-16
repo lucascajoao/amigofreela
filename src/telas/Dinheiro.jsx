@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { brlCurto, mesCurto, mesKey, nomeMes, porMes, soma } from "../lib/prazos.js";
+import { brlCurto, hojeISO, lerValor, mesCurto, mesKey, nomeMes, porMes, soma, valorParaTexto } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
 import { CartaoProjeto } from "../components/ui.jsx";
 import { useTermos } from "../lib/profissoes.js";
@@ -67,7 +67,65 @@ function FechamentoAno({ freelas, regime, onRegime }) {
   );
 }
 
-export default function Dinheiro({ freelas, todosFreelas = freelas, clientes, clientesPorId, onPago, regime, onRegime }) {
+// Quanto entrou no mês corrente (pela data em que o pagamento caiu).
+export function recebidoNoMes(freelas, agora = new Date()) {
+  const mes = hojeISO(agora).slice(0, 7);
+  return soma(freelas.filter((f) => f.pago && (f.pago_em || f.prazo || "").startsWith(mes)));
+}
+
+function MetaMes({ freelas, meta, onMeta }) {
+  const [editando, setEditando] = useState(false);
+  const [texto, setTexto] = useState("");
+  const recebido = recebidoNoMes(freelas);
+  const mes = nomeMes(hojeISO().slice(0, 7)).split(" ")[0].toLowerCase();
+  const pct = meta ? Math.min(100, Math.round((recebido / meta) * 100)) : 0;
+
+  function abrirEdicao() { setTexto(meta ? valorParaTexto(meta) : ""); setEditando(true); }
+  async function salvar(e) {
+    e.preventDefault();
+    const v = lerValor(texto);
+    if (v <= 0) return;
+    await onMeta(v);
+    setEditando(false);
+  }
+
+  if (editando || !meta) {
+    return (
+      <section className="secao meta-mes" aria-labelledby="meta-titulo">
+        <h2 id="meta-titulo">Meta de {mes}</h2>
+        {!meta && !editando && <p className="painel-dica">Quanto você quer receber por mês? O app mostra quanto falta.</p>}
+        <form className="meta-mes-form" onSubmit={salvar}>
+          <label className="campo">
+            <span>Meta do mês (R$)</span>
+            <input inputMode="decimal" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ex.: 3.000" />
+          </label>
+          <div className="botoes">
+            <button type="submit" className="botao pequeno" disabled={lerValor(texto) <= 0}>Salvar meta</button>
+            {editando && meta ? <button type="button" className="botao pequeno linha" onClick={() => setEditando(false)}>Cancelar</button> : null}
+            {editando && meta ? <button type="button" className="ligacao" onClick={async () => { await onMeta(null); setEditando(false); }}>Tirar meta</button> : null}
+          </div>
+        </form>
+      </section>
+    );
+  }
+
+  const falta = Math.max(0, meta - recebido);
+  return (
+    <section className="secao meta-mes" aria-labelledby="meta-titulo">
+      <div className="secao-cabeca">
+        <h2 id="meta-titulo">Meta de {mes}</h2>
+        <button type="button" className="ligacao" onClick={abrirEdicao}>Mudar meta</button>
+      </div>
+      <div className="meta-mei-texto">
+        <b>{brlCurto(recebido)}</b> de {brlCurto(meta)}
+        {falta > 0 ? <> · faltam {brlCurto(falta)}</> : <> · meta batida!</>}
+      </div>
+      <div className={`meta-mei-barra${pct >= 100 ? " batida" : ""}`} role="meter" aria-label={`Meta de ${mes}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{ width: `${pct}%` }} /></div>
+    </section>
+  );
+}
+
+export default function Dinheiro({ freelas, todosFreelas = freelas, clientes, clientesPorId, onPago, regime, onRegime, meta, onMeta }) {
   const T = useTermos();
   const meses = porMes(freelas, 6);
   const [mesSel, setMesSel] = useState(meses[meses.length - 1].mes);
@@ -108,6 +166,8 @@ export default function Dinheiro({ freelas, todosFreelas = freelas, clientes, cl
         <h1 className="titulo"><em>{brlCurto(aReceber)}</em></h1>
         <p className="lead">Em {ano} você já recebeu <strong>{brlCurto(recebidoAno)}</strong>.</p>
       </header>
+
+      {onMeta && <MetaMes freelas={todosFreelas} meta={meta} onMeta={onMeta} />}
 
       <div className="duas-colunas">
         <section className="secao">

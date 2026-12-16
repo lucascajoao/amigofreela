@@ -54,6 +54,9 @@ describe("v6: textos e valores", () => {
   it("lê valores no formato brasileiro", () => {
     expect(lerValor("1.200,50")).toBe(1200.5);
     expect(lerValor("990")).toBe(990);
+    expect(lerValor("2.000")).toBe(2000);
+    expect(lerValor("1.500.000")).toBe(1500000);
+    expect(lerValor("128.5")).toBe(128.5);
     expect(lerValor("R$ 128,5")).toBe(128.5);
     expect(lerValor("")).toBe(0);
   });
