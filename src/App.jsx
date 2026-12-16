@@ -27,7 +27,7 @@ import { configurarRelatoErros, relatar } from "./lib/erros.js";
 import { lerPrefs, planejarLembretes, salvarPrefs } from "./lib/lembretes.js";
 import { agendarLembretes, cancelarLembretes, permissaoLembretes, prepararLembretes } from "./lib/lembretesCelular.js";
 import CartaoLembretes, { mostrarLembretes } from "./components/Lembretes.jsx";
-import CartaoEmailDiario from "./components/EmailDiario.jsx";
+import CartaoEmails from "./components/EmailAvisos.jsx";
 
 // Abas: [rota, rótulo, ícone]. "Notas" aparece na lateral; no celular fica dentro de Dinheiro.
 const abasDe = (T) => [
@@ -338,7 +338,7 @@ function Principal({ sb, sessao, tema, onTema }) {
       onSalvar={(p) => executar(() => api.salvarPerfil(sb, userId, p), "Perfil salvo")}
       onExportar={exportar} onImportar={() => arquivo.current?.click()} onApagarDados={apagarDados} onExcluirConta={excluirConta} onSair={sairDaConta} onFeedback={abrirFeedback} admin={admin}
       cofre={<CartaoSeguranca />}
-      emailDiario={<CartaoEmailDiario sb={sb} userId={userId} email={sessao.user.email} onAviso={avisar} />}
+      emails={<CartaoEmails sb={sb} userId={userId} email={sessao.user.email} onAviso={avisar} />}
       lembretes={mostrarLembretes() ? <CartaoLembretes prefs={prefsLembretes} onMudar={mudarLembretes} /> : null} />
   );
   else conteudo = <Hoje perfil={perfil} freelas={freelas} clientesPorId={clientesPorId} onPago={onPago} onImportar={() => arquivo.current?.click()} destaque={cartaoPesquisa || <CartaoInstalar />} />;

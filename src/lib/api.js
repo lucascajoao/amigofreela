@@ -450,15 +450,16 @@ export async function limparErros(sb, ids) {
   return check(await sb.from("erros").delete().in("id", ids));
 }
 
-// ── E-mail diário (resumo do dia, 1x por dia, horário sorteado pelo servidor) ──
-export async function carregarEmailDiario(sb) {
-  // null: a pessoa ainda não ligou nenhuma vez
-  return check(await sb.from("email_diario").select("ativo, janela_inicio, janela_fim").maybeSingle());
+// ── E-mails automáticos (resumo, prazos, lembrete de lançar; quem envia é o servidor) ──
+const CAMPOS_EMAILS = "resumo, prazos, lancamentos, janela_inicio, janela_fim";
+export async function carregarEmails(sb) {
+  // null: conta antiga sem preferências ainda (o servidor cria ligado ao rodar a migração)
+  return check(await sb.from("email_avisos").select(CAMPOS_EMAILS).maybeSingle());
 }
-export async function salvarEmailDiario(sb, userId, { ativo, janela_inicio, janela_fim }, existe) {
+export async function salvarEmails(sb, userId, { resumo, prazos, lancamentos, janela_inicio, janela_fim }, existe) {
   precisaInternet();
-  const campos = { ativo, janela_inicio, janela_fim };
+  const campos = { resumo, prazos, lancamentos, janela_inicio, janela_fim };
   return check(existe
-    ? await sb.from("email_diario").update(campos).eq("user_id", userId)
-    : await sb.from("email_diario").insert(campos));
+    ? await sb.from("email_avisos").update(campos).eq("user_id", userId)
+    : await sb.from("email_avisos").insert(campos));
 }

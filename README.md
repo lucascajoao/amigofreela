@@ -47,23 +47,33 @@ npm run build     # build de produção
 - `src/telas/` — Hoje, Projetos, Projeto, FormProjeto, Dinheiro, Clientes, Perfil.
 - `supabase/schema.sql` — tabelas, regras de segurança e trial de 15 dias.
 
-## E-mail diário (branch `email-diario`, ainda não publicado)
+## E-mails automáticos (branch `email-diario`, ainda não publicado)
 
-Um resumo por dia, por e-mail, cada dia num horário sorteado dentro da faixa que a pessoa escolhe no Perfil (padrão: 8h às 20h, fuso de São Paulo). O e-mail mostra só quantidades e datas ("Hoje: 2 entregas", "1 projeto com atraso"), porque nomes e valores chegam cifrados e o servidor não consegue abrir.
+Quem envia é o servidor, pelo Resend, a partir de `avisos@amigofreela.com.br`. Os e-mails mostram só quantidades e datas ("Hoje: 2 entregas", "1 projeto com atraso"), porque nomes e valores chegam cifrados e o servidor não consegue abrir. Todo e-mail tem o link "Parar de receber".
+
+Para quem usa o app (no máximo um por dia; cada um liga e desliga em Perfil → E-mails, todos começam ligados):
+- **Resumo** a cada 2 ou 3 dias, num horário sorteado dentro da faixa da pessoa (padrão 8h às 20h, fuso de São Paulo).
+- **Aviso de prazo** quando um prazo cai hoje ou amanhã, logo no começo da faixa. Cada prazo avisa uma vez. Se cai no dia do resumo, o resumo sai mais cedo e já fala do prazo.
+- **Lembrete de lançar**, simpático, quando passa uma semana sem nada novo (ou 3 dias depois de criar a conta sem nada lançado). Vai no lugar do resumo, no máximo uma vez por semana.
+
+Para quem pediu o beta (das 9h às 20h):
+- **Acesso liberado**, até 15 minutos depois do "Aprovar" no Painel.
+- **Lembrete para criar a conta**, para quem foi aprovado e não entrou: 3 dias depois e, se ainda não entrou, mais uma vez 4 dias depois. Quem foi aprovado antes desta versão conta como avisado na data da aprovação.
 
 Peças:
-- `supabase/migracao-email-diario.sql` — tabela `email_diario`, sorteio do horário e as funções que a função de envio usa.
-- `supabase/functions/email-diario/` — manda os e-mails (Resend) e atende o link "Parar de receber".
-- `supabase/functions/_shared/resumoDiario.js` — o que o e-mail diz (lógica pura, testada em `src/lib/emailDiario.test.js`).
-- `supabase/agendar-email-diario.sql` — liga o relógio que chama a função a cada 15 minutos.
-- `src/components/EmailDiario.jsx` — liga, desliga e escolhe a faixa no Perfil.
+- `supabase/migracao-emails.sql` — tabelas `email_avisos` e `email_prazos_avisados`, colunas novas em `beta_pedidos`, as regras de quem recebe o quê e a senha do relógio (criada no cofre, ninguém copia).
+- `supabase/functions/emails/` — manda os e-mails e atende o link "Parar de receber" (abrir mostra um botão de confirmar).
+- `supabase/functions/_shared/emails.js` — o que cada e-mail diz (lógica pura, testada em `src/lib/emails.test.js`).
+- `supabase/agendar-emails.sql` — liga o relógio que chama a função a cada 15 minutos.
+- `src/components/EmailAvisos.jsx` — o cartão "E-mails" do Perfil.
 
 Para pôr no ar, nesta ordem:
-1. Resend: criar a conta, adicionar o domínio `amigofreela.com.br` e colar no Registro.br os registros que ele mostrar (SPF, DKIM). Criar uma chave de API.
-2. Supabase → SQL Editor: rodar `migracao-email-diario.sql`.
-3. Supabase → Edge Functions → Secrets: `RESEND_API_KEY` (a chave do Resend) e `EMAIL_DIARIO_TOKEN` (uma senha longa inventada na hora).
-4. Publicar a função: `supabase functions deploy email-diario --no-verify-jwt`.
-5. SQL Editor: rodar `agendar-email-diario.sql`, trocando os dois valores entre `<>` (o endereço da função e a mesma senha do passo 3).
-6. Publicar o app (merge da branch) para a opção aparecer no Perfil, ligar na sua conta e esperar o primeiro e-mail.
+1. Resend: domínio `amigofreela.com.br` verificado e uma chave de API criada.
+2. Supabase → SQL Editor: rodar `migracao-emails.sql`.
+3. Supabase → Edge Functions → Secrets: `RESEND_API_KEY` (a chave do Resend).
+4. Publicar a função: `supabase functions deploy emails --no-verify-jwt`.
+5. Para revisar os textos: o comando de exemplos no fim de `agendar-emails.sql` manda um de cada para quem administra.
+6. SQL Editor: rodar `agendar-emails.sql`. A partir daí os e-mails começam a sair.
+7. Publicar o app (merge da branch) para o cartão aparecer no Perfil.
 
-Se o envio de um e-mail falhar, a pessoa fica sem o resumo daquele dia (o banco já marca como enviado antes, para nunca mandar duas vezes). Os erros aparecem nos logs da função.
+Se o envio de um e-mail falhar, ele não é repetido (o banco marca antes de mandar, para nunca mandar dois iguais). Os erros aparecem nos logs da função.

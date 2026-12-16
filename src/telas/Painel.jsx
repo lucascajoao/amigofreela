@@ -158,7 +158,7 @@ function ListaEspera({ sb, leva, pedidos, comConta, remetente, agir }) {
               {p.como_organiza && <p><b>Hoje organiza com:</b> {p.como_organiza}</p>}
               {p.maior_dor && <p><b>Maior dificuldade:</b> {p.maior_dor}</p>}
               <div className="botoes">
-                {p.status !== "aprovado" && <button type="button" className="botao pequeno" onClick={() => agir(() => api.decidirPedido(sb, p.id, "aprovado"), `${primeiroNome(p.nome)} aprovado(a). Agora avise pelo WhatsApp ou email.`)}>Aprovar</button>}
+                {p.status !== "aprovado" && <button type="button" className="botao pequeno" onClick={() => agir(() => api.decidirPedido(sb, p.id, "aprovado"), `${primeiroNome(p.nome)} aprovado(a). O e-mail com o acesso sai sozinho em até 15 minutos (das 9h às 20h).`)}>Aprovar</button>}
                 {p.status === "aprovado" && wpp && <a className="botao pequeno" href={`https://wa.me/${wpp}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noreferrer">Avisar no WhatsApp</a>}
                 {p.status === "aprovado" && <a className="botao pequeno linha" href={`mailto:${p.email}?subject=${encodeURIComponent("Seu acesso ao beta do AmigoFreela")}&body=${encodeURIComponent(msg)}`}>Avisar por email</a>}
                 {p.status === "pendente" && <button type="button" className="ligacao" onClick={() => agir(() => api.decidirPedido(sb, p.id, "recusado"), "Pedido recusado")}>Recusar</button>}

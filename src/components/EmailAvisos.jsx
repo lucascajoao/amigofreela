@@ -1,11 +1,16 @@
-// Perfil → E-mail diário: um resumo por dia, cada dia num horário diferente
-// dentro da janela escolhida. Quem envia é o servidor (função email-diario).
+// Perfil → E-mails: o que a pessoa quer receber por e-mail e em que faixa de horário.
+// Quem envia é o servidor (função emails). Todo mundo começa com tudo ligado.
 import { useEffect, useState } from "react";
 import * as api from "../lib/api.js";
 
-const PADRAO = { ativo: false, janela_inicio: 8, janela_fim: 20 };
+const PADRAO = { resumo: true, prazos: true, lancamentos: true, janela_inicio: 8, janela_fim: 20 };
+const OPCOES = [
+  ["resumo", "Resumo a cada 2 ou 3 dias, cada vez num horário diferente"],
+  ["prazos", "Aviso quando um prazo cai hoje ou amanhã"],
+  ["lancamentos", "Lembrete quando passar uma semana sem nada lançado"],
+];
 
-export default function CartaoEmailDiario({ sb, userId, email, onAviso }) {
+export default function CartaoEmails({ sb, userId, email, onAviso }) {
   const [prefs, setPrefs] = useState(PADRAO);
   const [existe, setExiste] = useState(false);
   const [carregado, setCarregado] = useState(false);
@@ -13,7 +18,7 @@ export default function CartaoEmailDiario({ sb, userId, email, onAviso }) {
 
   useEffect(() => {
     let vivo = true;
-    api.carregarEmailDiario(sb)
+    api.carregarEmails(sb)
       .then((d) => { if (!vivo) return; if (d) { setPrefs(d); setExiste(true); } setCarregado(true); })
       .catch(() => vivo && setCarregado(true));
     return () => { vivo = false; };
@@ -29,9 +34,9 @@ export default function CartaoEmailDiario({ sb, userId, email, onAviso }) {
     setPrefs(novo);
     setSalvando(true);
     try {
-      await api.salvarEmailDiario(sb, userId, novo, existe);
+      await api.salvarEmails(sb, userId, novo, existe);
       setExiste(true);
-      if (campo === "ativo") onAviso?.(valor ? "E-mail diário ligado" : "E-mail diário desligado");
+      if (campo in Object.fromEntries(OPCOES)) onAviso?.(valor ? "E-mail ligado" : "E-mail desligado");
     } catch (err) {
       setPrefs(antes);
       onAviso?.(api.traduzErro(err), true);
@@ -42,15 +47,19 @@ export default function CartaoEmailDiario({ sb, userId, email, onAviso }) {
 
   if (!carregado) return null;
   const horas = (de, ate) => Array.from({ length: ate - de + 1 }, (_, i) => de + i);
+  const algum = prefs.resumo || prefs.prazos || prefs.lancamentos;
 
   return (
-    <section className="secao lembretes" aria-labelledby="email-diario-titulo">
-      <div className="secao-cabeca"><h2 id="email-diario-titulo">E-mail diário</h2></div>
-      <label className="lembrete-linha principal-linha">
-        <input type="checkbox" checked={prefs.ativo} disabled={salvando} onChange={(e) => mudar("ativo", e.target.checked)} />
-        <span>Receber um resumo do dia por e-mail{email ? ` em ${email}` : ""}</span>
-      </label>
-      {prefs.ativo && <>
+    <section className="secao lembretes" aria-labelledby="emails-titulo">
+      <div className="secao-cabeca"><h2 id="emails-titulo">E-mails</h2></div>
+      {email && <p className="letras-pequenas">Enviados para {email}. No máximo um por dia.</p>}
+      {OPCOES.map(([campo, rotulo]) => (
+        <label key={campo} className="lembrete-linha">
+          <input type="checkbox" checked={prefs[campo]} disabled={salvando} onChange={(e) => mudar(campo, e.target.checked)} />
+          <span>{rotulo}</span>
+        </label>
+      ))}
+      {algum && <>
         <label className="lembrete-hora">
           <span>Entre</span>
           <select className="seletor" value={prefs.janela_inicio} disabled={salvando} onChange={(e) => mudar("janela_inicio", Number(e.target.value))}>
@@ -62,8 +71,7 @@ export default function CartaoEmailDiario({ sb, userId, email, onAviso }) {
           </select>
         </label>
         <p className="letras-pequenas">
-          Uma vez por dia, cada dia num horário diferente dentro dessa faixa. O e-mail mostra só quantidades e datas:
-          nomes e valores continuam protegidos no app.
+          Os e-mails mostram só quantidades e datas: nomes e valores continuam protegidos no app.
         </p>
       </>}
     </section>

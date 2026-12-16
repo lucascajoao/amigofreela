@@ -11,7 +11,7 @@ const TEMAS = [
   ["noite", "Escuro", "#15110d", "#f6eee3", "#f5a03a"],
 ];
 
-export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAviso, onExportarPeriodo, onSalvar, onExportar, onImportar, onApagarDados, onExcluirConta, onSair, onFeedback, admin, cofre, lembretes, emailDiario }) {
+export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAviso, onExportarPeriodo, onSalvar, onExportar, onImportar, onApagarDados, onExcluirConta, onSair, onFeedback, admin, cofre, lembretes, emails }) {
   const [nome, setNome] = useState(perfil?.nome || "");
   const [wpp, setWpp] = useState(formatarWhatsapp(perfil?.whatsapp || ""));
   const [erro, setErro] = useState("");
@@ -100,7 +100,7 @@ export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAvis
       </section>
 
       {lembretes}
-      {emailDiario}
+      {emails}
       {cofre}
 
       <section className="secao">
