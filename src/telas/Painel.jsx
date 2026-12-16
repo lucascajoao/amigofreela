@@ -245,7 +245,7 @@ function Pesquisas({ pesquisas }) {
             <div><strong>{r.n}</strong><span>respostas</span></div>
           </div>
           <p className="dica-pequena">
-            <b>Como ler:</b> se 40% ou mais disserem que ficariam <i>muito desapontados</i> sem o app, é sinal forte de que ele resolve um problema real
+            <b>Como ler:</b> se 40% ou mais disserem que ficariam “muito desapontados” sem o app, é sinal forte de que ele resolve um problema real
             (hoje: {r.muito} muito, {r.pouco} um pouco, {r.nada} tanto faz). NPS acima de 30 é bom; acima de 50, ótimo.
           </p>
           {r.pagaria.total > 0 && (

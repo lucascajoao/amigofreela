@@ -7,7 +7,7 @@ import { permissaoLembretes } from "../lib/lembretesCelular.js";
 
 export const mostrarLembretes = () => noCelular() || new URLSearchParams(window.location.search).has("lembretes");
 
-export default function CartaoLembretes({ prefs, onMudar }) {
+export default function CartaoLembretes({ prefs, onMudar, regime }) {
   const T = useTermos();
   const [permissao, setPermissao] = useState("granted");
   useEffect(() => { permissaoLembretes(false).then((p) => setPermissao(p === "indisponivel" ? "granted" : p)); }, []);
@@ -27,7 +27,7 @@ export default function CartaoLembretes({ prefs, onMudar }) {
     ["notas", `${T.notas}: no dia 1º, o que falta emitir`],
     ["resumo", "Resumo da semana, toda segunda"],
     ["mei", "Limite do MEI: quando passar de 80% e de 100%"],
-  ];
+  ].filter(([k]) => k !== "mei" || !regime || regime === "mei");
 
   return (
     <section className="secao lembretes" aria-labelledby="lembretes-titulo">

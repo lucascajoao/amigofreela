@@ -3,7 +3,6 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import "@fontsource/bebas-neue";
 import "@fontsource-variable/archivo";
-import "@fontsource-variable/newsreader/opsz-italic.css";
 import "../styles.css";
 import "./site.css";
 import { Simbolo } from "../components/ui.jsx";

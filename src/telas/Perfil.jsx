@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { diasDeTeste } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
 import { reduzirFoto } from "../lib/foto.js";
-import { LISTA_PROFISSOES, useTermos } from "../lib/profissoes.js";
+import { LISTA_PROFISSOES, REGIMES, trocaLiberadaEm, useTermos } from "../lib/profissoes.js";
 import { Avatar, Campo, Icone } from "../components/ui.jsx";
 import { formatarWhatsapp, soDigitos, whatsappValido } from "../lib/validacao.js";
 
@@ -11,13 +11,14 @@ const TEMAS = [
   ["noite", "Escuro", "#15110d", "#f6eee3", "#f5a03a"],
 ];
 
-export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAviso, onExportarPeriodo, onSalvar, onExportar, onImportar, onApagarDados, onExcluirConta, onSair, onFeedback, admin, cofre, lembretes, emails }) {
+export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAviso, onExportarPeriodo, onSalvar, onTrocarProfissao, onExportar, onImportar, onApagarDados, onExcluirConta, onSair, onFeedback, admin, cofre, lembretes, emails }) {
   const [nome, setNome] = useState(perfil?.nome || "");
   const [wpp, setWpp] = useState(formatarWhatsapp(perfil?.whatsapp || ""));
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   const dias = diasDeTeste(perfil?.trial_ends_at);
   const T = useTermos();
+  const liberaEm = trocaLiberadaEm(perfil);
   const arquivoFoto = useRef(null);
   const [enviandoFoto, setEnviandoFoto] = useState(false);
 
@@ -56,7 +57,7 @@ export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAvis
 
       <form className="form" onSubmit={salvar}>
         <Campo rotulo="Seu nome"><input value={nome} autoComplete="name" onChange={(e) => setNome(e.target.value)} /></Campo>
-        <Campo rotulo="WhatsApp" dica="Para avisos de prazo, quando esse recurso chegar.">
+        <Campo rotulo="WhatsApp" dica="Para avisos pelo WhatsApp, quando esse recurso chegar.">
           <input type="tel" inputMode="tel" autoComplete="tel" value={wpp} onChange={(e) => setWpp(e.target.value)} placeholder="(11) 91234-5678" />
         </Campo>
         {erro && <div role="alert" className="aviso">{erro}</div>}
@@ -68,12 +69,28 @@ export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAvis
         <div className="profissoes" role="radiogroup" aria-label="Profissão" style={{ marginTop: ".8rem" }}>
           {LISTA_PROFISSOES.map((p) => (
             <button key={p.id} type="button" role="radio" aria-checked={(perfil?.profissao || "freela") === p.id}
-              onClick={() => p.id !== perfil?.profissao && onSalvar({ profissao: p.id })}>
+              onClick={() => (onTrocarProfissao ? onTrocarProfissao(p.id) : p.id !== perfil?.profissao && onSalvar({ profissao: p.id }))}>
               <b>{p.nome}</b><small>{p.desc}</small>
             </button>
           ))}
         </div>
-        <p className="olho" style={{ fontSize: ".95rem", marginTop: ".7rem" }}>Muda só as palavras e as etapas que aparecem. Seus dados continuam os mesmos.</p>
+        <p className="olho" style={{ fontSize: ".95rem", marginTop: ".7rem" }}>
+          Cada profissão tem a sua lista de {T.clientes} e {T.itens}. Ao trocar, o que você já lançou fica guardado e volta quando você escolher a profissão de novo.
+          {liberaEm ? ` Próxima troca liberada em ${liberaEm.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}.` : ""}
+        </p>
+      </section>
+
+      <section className="secao">
+        <div className="secao-cabeca"><h2>Como você declara</h2></div>
+        <div className="profissoes" role="radiogroup" aria-label="Como você declara" style={{ marginTop: ".8rem" }}>
+          {REGIMES.map(([id, nomeRegime, desc]) => (
+            <button key={id} type="button" role="radio" aria-checked={perfil?.regime === id}
+              onClick={() => id !== perfil?.regime && onSalvar({ regime: id })}>
+              <b>{nomeRegime}</b><small>{desc}</small>
+            </button>
+          ))}
+        </div>
+        <p className="olho" style={{ fontSize: ".95rem", marginTop: ".7rem" }}>Se você for MEI, o app acompanha o limite anual de faturamento em Dinheiro.</p>
       </section>
 
       <section className="secao">

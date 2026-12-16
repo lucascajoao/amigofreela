@@ -2,15 +2,17 @@ import { useState } from "react";
 import { CORES_CLIENTE } from "../telas/Clientes.jsx";
 import { Icone } from "./ui.jsx";
 import { soDigitos, whatsappValido } from "../lib/validacao.js";
-import { LISTA_PROFISSOES, termos } from "../lib/profissoes.js";
+import { LISTA_PROFISSOES, REGIMES, termos } from "../lib/profissoes.js";
 
-// Primeira entrada, em quatro passos curtos: nome, o que faz, WhatsApp e primeiros clientes.
-const ULTIMO = 3;
+// Primeira entrada, em cinco passos curtos: nome, o que faz, como declara (MEI ou outro),
+// WhatsApp e primeiros clientes.
+const ULTIMO = 4;
 export default function Onboarding({ nomeSugerido = "", onConcluir }) {
   const [passo, setPasso] = useState(0);
   const [nome, setNome] = useState(nomeSugerido);
   const [wpp, setWpp] = useState("");
   const [profissao, setProfissao] = useState("freela");
+  const [regime, setRegime] = useState("");
   const T = termos(profissao);
   const [novoCliente, setNovoCliente] = useState("");
   const [clientes, setClientes] = useState([]);
@@ -27,12 +29,13 @@ export default function Onboarding({ nomeSugerido = "", onConcluir }) {
     e.preventDefault();
     setErro("");
     if (passo === 0 && !nome.trim()) return setErro("Como podemos te chamar?");
-    if (passo === 2 && !whatsappValido(wpp)) return setErro("Esse número não parece um WhatsApp. Use o DDD, por exemplo (11) 91234-5678.");
+    if (passo === 2 && !regime) return setErro("Escolha uma opção. Se não souber, marque a última.");
+    if (passo === 3 && !whatsappValido(wpp)) return setErro("Esse número não parece um WhatsApp. Use o DDD, por exemplo (11) 91234-5678.");
     if (passo < ULTIMO) return setPasso(passo + 1);
     const lista = novoCliente.trim() && !clientes.includes(novoCliente.trim()) ? [...clientes, novoCliente.trim()] : clientes;
     setSalvando(true);
     try {
-      await onConcluir({ nome: nome.trim().slice(0, 120), whatsapp: soDigitos(wpp), profissao, clientes: lista.map((n, i) => ({ nome: n, cor: CORES_CLIENTE[i % CORES_CLIENTE.length] })) });
+      await onConcluir({ nome: nome.trim().slice(0, 120), whatsapp: soDigitos(wpp), profissao, regime, clientes: lista.map((n, i) => ({ nome: n, cor: CORES_CLIENTE[i % CORES_CLIENTE.length] })) });
     } catch (err) {
       setErro(err.message || "Não foi possível salvar.");
       setSalvando(false);
@@ -43,7 +46,7 @@ export default function Onboarding({ nomeSugerido = "", onConcluir }) {
 
   return (
     <form className="passos-tela" onSubmit={avancar}>
-      <div className="progresso" aria-label={`Passo ${passo + 1} de ${ULTIMO + 1}`}>{[0, 1, 2, 3].map((i) => <i key={i} className={i <= passo ? "on" : ""} />)}</div>
+      <div className="progresso" aria-label={`Passo ${passo + 1} de ${ULTIMO + 1}`}>{[0, 1, 2, 3, 4].map((i) => <i key={i} className={i <= passo ? "on" : ""} />)}</div>
 
       {passo === 0 && <>
         <p className="olho">Bem-vindo ao AmigoFreela</p>
@@ -63,19 +66,32 @@ export default function Onboarding({ nomeSugerido = "", onConcluir }) {
             </button>
           ))}
         </div>
-        <small className="dica">Isso só muda as palavras do app (cliente ou paciente, projeto ou aula). Dá para trocar depois no perfil.</small>
+        <small className="dica">Isso muda as palavras do app (cliente ou paciente, projeto ou aula). Dá para trocar depois no perfil.</small>
       </>}
 
       {passo === 2 && <>
+        <p className="olho">Para o app acompanhar o que importa para você.</p>
+        <h1>Como você declara o que recebe?</h1>
+        <div className="profissoes" role="radiogroup" aria-label="Como você declara">
+          {REGIMES.map(([id, nomeRegime, desc]) => (
+            <button key={id} type="button" role="radio" aria-checked={regime === id} onClick={() => setRegime(id)}>
+              <b>{nomeRegime}</b><small>{desc}</small>
+            </button>
+          ))}
+        </div>
+        <small className="dica">Se você for MEI, o app avisa quando estiver perto do limite anual de faturamento.</small>
+      </>}
+
+      {passo === 3 && <>
         <p className="olho">Quase lá.</p>
         <h1>Qual é o seu WhatsApp?</h1>
         <label className="campo"><span>WhatsApp (opcional)</span>
           <input autoFocus type="tel" inputMode="tel" autoComplete="tel" value={wpp} onChange={(e) => setWpp(e.target.value)} placeholder="(11) 91234-5678" />
-          <small>Para avisos de prazo, quando esse recurso chegar. Nada de spam.</small>
+          <small>Para avisos pelo WhatsApp, quando esse recurso chegar. Nada de spam.</small>
         </label>
       </>}
 
-      {passo === 3 && <>
+      {passo === 4 && <>
         <p className="olho">Último passo</p>
         <h1>{T.perguntaClientes}</h1>
         <div className="campo">

@@ -6,7 +6,7 @@ import { diasDeTeste } from "./lib/prazos.js";
 import { ir, useRota, voltar } from "./lib/rota.js";
 import { useTema } from "./lib/tema.js";
 import { problemaSenha } from "./lib/validacao.js";
-import { TermosProvider, cap, novo, termos } from "./lib/profissoes.js";
+import { TermosProvider, cap, daProfissao, novo, termos, trocaLiberadaEm } from "./lib/profissoes.js";
 import { Avatar, Carregando, Icone, Marca, Toast, useConfirmar } from "./components/ui.jsx";
 import Auth from "./components/Auth.jsx";
 import Onboarding from "./components/Onboarding.jsx";
@@ -21,7 +21,7 @@ import { FolhaExportar, FormNota, Notas } from "./telas/Notas.jsx";
 import { CartaoPesquisa, FolhaFeedback, FolhaPesquisa, adiarPesquisa, pesquisaAdiada, rodadaPendente } from "./telas/Feedback.jsx";
 import Painel from "./telas/Painel.jsx";
 import Falha from "./components/Falha.jsx";
-import CartaoInstalar from "./components/Instalar.jsx";
+import CartaoInstalar, { JanelaInstalar } from "./components/Instalar.jsx";
 import PortaoCofre, { CartaoSeguranca } from "./components/Cofre.jsx";
 import { configurarRelatoErros, relatar } from "./lib/erros.js";
 import { lerPrefs, planejarLembretes, salvarPrefs } from "./lib/lembretes.js";
@@ -154,7 +154,9 @@ function Principal({ sb, sessao, tema, onTema }) {
     if (!dados?.perfil?.nome) return;
     (async () => {
       if (prefsLembretes.ativo) await permissaoLembretes(true);
-      await agendarLembretes(planejarLembretes(dados, termos(dados.perfil.profissao), prefsLembretes));
+      const doAtual = daProfissao(dados.perfil.profissao);
+      const daAtual = { ...dados, clientes: dados.clientes.filter(doAtual), freelas: dados.freelas.filter(doAtual), notas: dados.notas.filter(doAtual), todosFreelas: dados.freelas };
+      await agendarLembretes(planejarLembretes(daAtual, termos(dados.perfil.profissao), prefsLembretes));
     })().catch((err) => relatar(err, "lembretes"));
   }, [dados, prefsLembretes]);
   function mudarLembretes(p) { salvarPrefs(p); setPrefsLembretes(p); }
@@ -200,14 +202,19 @@ function Principal({ sb, sessao, tema, onTema }) {
   }
   if (!dados) return <Carregando texto="Carregando seus projetos…" />;
 
-  const { perfil, clientes, freelas, notas, pesquisasFeitas = [], admin = false } = dados;
+  const { perfil, clientes: todosClientes, freelas: todosFreelas, notas: todasNotas, pesquisasFeitas = [], admin = false } = dados;
   const T = termos(perfil?.profissao);
+  // O que foi criado em outra profissão fica guardado e reaparece quando a pessoa volta para ela.
+  const doAtual = daProfissao(perfil?.profissao);
+  const clientes = todosClientes.filter(doAtual);
+  const freelas = todosFreelas.filter(doAtual);
+  const notas = todasNotas.filter(doAtual);
   const fotoGoogle = sessao.user.user_metadata?.avatar_url || sessao.user.user_metadata?.picture || "";
 
   if (!perfil?.nome) {
     return (
-      <Onboarding nomeSugerido={sessao.user.user_metadata?.full_name || sessao.user.user_metadata?.name || ""} onConcluir={async ({ nome, whatsapp, profissao, clientes: novos }) => {
-        await api.salvarPerfil(sb, userId, { nome, whatsapp, profissao });
+      <Onboarding nomeSugerido={sessao.user.user_metadata?.full_name || sessao.user.user_metadata?.name || ""} onConcluir={async ({ nome, whatsapp, profissao, regime, clientes: novos }) => {
+        await api.salvarPerfil(sb, userId, { nome, whatsapp, profissao, regime });
         for (const c of novos) await api.salvarCliente(sb, c);
         await carregar();
         ir("/hoje", { substituir: true });
@@ -268,8 +275,27 @@ function Principal({ sb, sessao, tema, onTema }) {
     return true;
   }
 
+  async function trocarProfissao(id) {
+    if (id === (perfil.profissao || "freela")) return;
+    const libera = trocaLiberadaEm(perfil);
+    if (libera) return avisar(`Você já trocou de profissão duas vezes. A próxima troca fica liberada em ${libera.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}.`, true);
+    const nova = termos(id);
+    const trocas = perfil.trocas_profissao || 0;
+    const limite = trocas === 0
+      ? "Depois desta, você ainda tem mais uma troca livre. A partir da terceira, dá para trocar uma vez a cada 15 dias."
+      : trocas === 1
+        ? "Esta é a última troca livre. Depois dela, a próxima só fica liberada 15 dias depois."
+        : "Depois desta, a próxima troca só fica liberada 15 dias depois.";
+    const sim = await confirmar({
+      titulo: `Trocar para ${nova.nome}?`,
+      texto: `Seus ${T.clientes} e ${T.itens} ficam guardados e voltam se você escolher ${T.nome} de novo. Como ${nova.nome}, você começa com a lista vazia. ${limite}`,
+      sim: "Trocar",
+    });
+    if (sim) await executar(() => api.trocarProfissao(sb, userId, id), `Agora: ${nova.nome}`);
+  }
+
   function exportar() {
-    const csv = gerarCSV(freelas, clientesPorId);
+    const csv = gerarCSV(todosFreelas, clientesPorId);
     const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -329,17 +355,18 @@ function Principal({ sb, sessao, tema, onTema }) {
   else if (tela === "nota") conteudo = id === "nova" || notasPorId[id]
     ? <FormNota key={id} nota={notasPorId[id]} freelas={freelas} clientes={clientes} clientesPorId={clientesPorId} clienteSugerido={rota.params.cliente} onSalvar={salvarNota} onExcluir={excluirNota} />
     : <Notas notas={notas} freelas={freelas} clientesPorId={clientesPorId} onExportar={() => setExportando(true)} />;
-  else if (tela === "dinheiro") conteudo = <Dinheiro freelas={freelas} clientes={clientes} clientesPorId={clientesPorId} onPago={onPago} />;
+  else if (tela === "dinheiro") conteudo = <Dinheiro freelas={freelas} todosFreelas={todosFreelas} clientes={clientes} clientesPorId={clientesPorId} onPago={onPago}
+    regime={perfil.regime} onRegime={(regime) => executar(() => api.salvarPerfil(sb, userId, { regime }), "Salvo")} />;
   else if (tela === "clientes") conteudo = <Clientes clientes={clientes} freelas={freelas} onNovo={() => setFolhaCliente({})} />;
   else if (tela === "cliente") conteudo = <Cliente c={clientesPorId[id]} freelas={freelas} clientesPorId={clientesPorId} onEditar={(c) => setFolhaCliente(c)} onPago={onPago} />;
   else if (tela === "painel" && admin) conteudo = <Painel sb={sb} perfil={perfil} onAviso={avisar} />;
   else if (tela === "perfil") conteudo = (
     <Perfil perfil={perfil} email={sessao.user.email} fotoGoogle={fotoGoogle} tema={tema} onTema={onTema} onAviso={avisar} onExportarPeriodo={() => setExportando(true)}
-      onSalvar={(p) => executar(() => api.salvarPerfil(sb, userId, p), "Perfil salvo")}
+      onSalvar={(p) => executar(() => api.salvarPerfil(sb, userId, p), "Perfil salvo")} onTrocarProfissao={trocarProfissao}
       onExportar={exportar} onImportar={() => arquivo.current?.click()} onApagarDados={apagarDados} onExcluirConta={excluirConta} onSair={sairDaConta} onFeedback={abrirFeedback} admin={admin}
       cofre={<CartaoSeguranca />}
       emails={<CartaoEmails sb={sb} userId={userId} email={sessao.user.email} onAviso={avisar} />}
-      lembretes={mostrarLembretes() ? <CartaoLembretes prefs={prefsLembretes} onMudar={mudarLembretes} /> : null} />
+      lembretes={mostrarLembretes() ? <CartaoLembretes prefs={prefsLembretes} onMudar={mudarLembretes} regime={perfil.regime} /> : null} />
   );
   else conteudo = <Hoje perfil={perfil} freelas={freelas} clientesPorId={clientesPorId} onPago={onPago} onImportar={() => arquivo.current?.click()} destaque={cartaoPesquisa || <CartaoInstalar />} />;
 
@@ -414,10 +441,11 @@ function Principal({ sb, sessao, tema, onTema }) {
         <FolhaCliente inicial={folhaCliente} onSalvar={salvarCliente} onExcluir={excluirCliente} onFechar={() => fecharFolhaCliente()} />
       )}
       {exportando && (
-        <FolhaExportar nome={perfil.nome} freelas={freelas} notas={notas} clientesPorId={clientesPorId} onFechar={() => setExportando(false)} onAviso={avisar} />
+        <FolhaExportar nome={perfil.nome} freelas={todosFreelas} notas={todasNotas} clientesPorId={clientesPorId} onFechar={() => setExportando(false)} onAviso={avisar} />
       )}
       {feedbackAberto && <FolhaFeedback sb={sb} userId={userId} tela={`/${rota.partes.join("/")}`} onFechar={fecharFeedback} onAviso={avisar} />}
       {pesquisaAberta && rodada && <FolhaPesquisa sb={sb} rodada={rodada} onFechar={fecharPesquisa} onAviso={avisar} onPronto={async () => { setPesquisaAberta(false); await carregar(); }} />}
+      {!pesquisaAberta && !feedbackAberto && <JanelaInstalar />}
       {janelaConfirmar}
       <Toast toast={toast} />
     </div>

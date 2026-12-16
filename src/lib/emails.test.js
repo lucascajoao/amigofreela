@@ -110,3 +110,21 @@ describe("e-mails do beta", () => {
     expect(ex[0].assunto).toBe("[Exemplo 1/9] Seu acesso ao beta do AmigoFreela foi liberado");
   });
 });
+
+describe("e-mails para quem trabalha com agenda", () => {
+  it("não falam em prazo para saúde e aulas", () => {
+    const m = { montarResumo, emailPrazo, emailLancamento, emailResumo };
+    const agora = new Date("2026-12-16T12:00:00Z");
+    const resumo = m.montarResumo([{ status: "Em processo", prazo: "2026-12-16", hora: "14:00" }], "saude", agora);
+    const aviso = m.emailPrazo({ nome: "Ana", resumo, linkApp: "https://x", linkSair: "https://y" });
+    expect(aviso.texto).not.toMatch(/prazo/i);
+    for (const contaNova of [true, false]) {
+      const l = m.emailLancamento({ nome: "Ana", profissao: "aulas", contaNova, linkApp: "https://x", linkSair: "https://y" });
+      expect(l.texto).not.toMatch(/prazo/i);
+    }
+    const vazio = m.emailResumo({ nome: "Ana", resumo: m.montarResumo([], "saude", agora), linkApp: "https://x", linkSair: "https://y" });
+    expect(vazio.texto).not.toMatch(/prazo/i);
+    const freela = m.emailLancamento({ nome: "Ana", profissao: "freela", contaNova: true, linkApp: "https://x", linkSair: "https://y" });
+    expect(freela.texto).toMatch(/prazos/);
+  });
+});

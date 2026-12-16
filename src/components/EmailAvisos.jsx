@@ -2,15 +2,18 @@
 // Quem envia é o servidor (função emails). Todo mundo começa com tudo ligado.
 import { useEffect, useState } from "react";
 import * as api from "../lib/api.js";
+import { useTermos } from "../lib/profissoes.js";
 
 const PADRAO = { resumo: true, prazos: true, lancamentos: true, janela_inicio: 8, janela_fim: 20 };
-const OPCOES = [
+const opcoes = (T) => [
   ["resumo", "Resumo a cada 2 ou 3 dias, cada vez num horário diferente"],
-  ["prazos", "Aviso quando um prazo cai hoje ou amanhã"],
+  ["prazos", T.agenda ? `Lembrete d${T.g === "a" ? "as" : "os"} ${T.itens} de hoje e de amanhã` : "Aviso quando um prazo cai hoje ou amanhã"],
   ["lancamentos", "Lembrete quando passar uma semana sem nada lançado"],
 ];
 
 export default function CartaoEmails({ sb, userId, email, onAviso }) {
+  const T = useTermos();
+  const OPCOES = opcoes(T);
   const [prefs, setPrefs] = useState(PADRAO);
   const [existe, setExiste] = useState(false);
   const [carregado, setCarregado] = useState(false);

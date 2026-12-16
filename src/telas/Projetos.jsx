@@ -80,7 +80,7 @@ export default function Projetos({ freelas, clientes, clientesPorId, filtroInici
             {clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
           </select>
           <select className="seletor" value={ordem} onChange={(e) => setOrdem(e.target.value)} aria-label="Ordem">
-            <option value="prazo">Por prazo</option>
+            <option value="prazo">{T.agenda ? "Por data" : "Por prazo"}</option>
             <option value="valor">Por valor</option>
             <option value="recentes">Mais recentes</option>
           </select>

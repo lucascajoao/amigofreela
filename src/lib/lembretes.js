@@ -54,8 +54,9 @@ const comQuem = (T, f, clientesPorId) => {
   return c ? c.nome : "";
 };
 
-export function planejarLembretes({ freelas = [], clientes = [] }, T, prefs = PREFS_PADRAO, agora = new Date()) {
+export function planejarLembretes(dados, T, prefs = PREFS_PADRAO, agora = new Date()) {
   if (!prefs.ativo) return [];
+  const { freelas = [], clientes = [] } = dados || {};
   const hoje = hojeLocal(agora);
   const limite = maisDias(hoje, DIAS_A_FRENTE);
   const clientesPorId = Object.fromEntries(clientes.map((c) => [c.id, c]));
@@ -150,9 +151,11 @@ export function planejarLembretes({ freelas = [], clientes = [] }, T, prefs = PR
   }
 
   // ── MEI: 80% e 100% do limite do ano ──────────────────────────────────────
-  if (prefs.mei) {
+  // Só para quem é MEI (ou ainda não respondeu); conta o que entrou em todas as profissões.
+  const regime = dados?.perfil?.regime;
+  if (prefs.mei && (!regime || regime === "mei")) {
     const ano = String(hoje.getFullYear());
-    const { total } = fechamentoDoAno(freelas, ano);
+    const { total } = fechamentoDoAno(dados?.todosFreelas || freelas, ano);
     const faixa = total >= LIMITE_MEI ? 100 : total >= LIMITE_MEI * 0.8 ? 80 : 0;
     if (faixa) {
       add(`mei:${ano}:${faixa}`, em(maisDias(hoje, 1), prefs.hora),

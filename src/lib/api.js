@@ -39,6 +39,8 @@ const ERROS_AUTH = [
 
 export function traduzErro(err) {
   const msg = err?.message || String(err || "");
+  const troca = msg.match(/AMIGOFREELA_TROCA_PROFISSAO:?(\d{4})-(\d{2})-(\d{2})?/);
+  if (troca) return troca[3] ? `Você já trocou de profissão duas vezes. A próxima troca fica liberada em ${troca[3]}/${troca[2]}.` : "Você já trocou de profissão duas vezes. A próxima troca fica liberada 15 dias depois da última.";
   for (const [re, pt] of ERROS_AUTH) if (re.test(msg)) return pt;
   return msg || "Algo deu errado. Tente de novo.";
 }
@@ -192,6 +194,7 @@ export function normalizaFreela(f) {
     nota_id: f.nota_id || "",
     obs: f.obs || "",
     hora: f.hora ? String(f.hora).slice(0, 5) : "",
+    profissao: f.profissao || "",
   };
 }
 
@@ -203,6 +206,7 @@ export function normalizaNota(n) {
     emitida_em: n.emitida_em || "",
     client_id: n.client_id || "",
     obs: n.obs || "",
+    profissao: n.profissao || "",
   };
 }
 
@@ -226,14 +230,22 @@ async function paraBanco(f) {
   };
 }
 
-// Só manda os campos informados (nome, whatsapp, profissao, foto).
+// Só manda os campos informados (nome, whatsapp, profissao, regime, foto).
 export async function salvarPerfil(sb, userId, p) {
   const row = {};
   if (p.nome !== undefined) row.nome = p.nome.trim().slice(0, 120);
   if (p.whatsapp !== undefined) row.whatsapp = p.whatsapp.trim();
   if (p.profissao !== undefined) row.profissao = p.profissao;
+  if (p.regime !== undefined) row.regime = p.regime || null;
   if (p.foto !== undefined) row.foto = p.foto;
   return gravar(sb, "profiles", "update", row, eq("id", userId));
+}
+
+// Troca de profissão depois do cadastro: precisa de internet, porque o banco
+// confere o limite (duas trocas livres, depois uma a cada 15 dias).
+export async function trocarProfissao(sb, userId, profissao) {
+  precisaInternet();
+  return check(await sb.from("profiles").update({ profissao }).eq("id", userId));
 }
 
 // ── Notas fiscais / recibos ──────────────────────────────────────────────────

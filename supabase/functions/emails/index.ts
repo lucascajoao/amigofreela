@@ -102,7 +102,8 @@ async function rodada() {
         // Só colunas que o servidor consegue ler: nomes e valores vêm cifrados.
         const { data: freelas, error } = await sb.from("freelances")
           .select("status, prazo, prazo_ajuste, hora, pago, nf")
-          .eq("user_id", p.user_id);
+          .eq("user_id", p.user_id)
+          .or(`profissao.is.null,profissao.eq.${p.profissao === "psicologia" ? "saude" : p.profissao}`);
         if (error) throw error;
         const resumo = montarResumo(freelas ?? [], p.profissao);
         e = p.tipo === "prazo" ? emailPrazo({ ...base, resumo }) : emailResumo({ ...base, resumo });

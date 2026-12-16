@@ -28,12 +28,17 @@ describe("fluxo completo", () => {
     fireEvent.change(screen.getByLabelText("Senha"), { target: { value: "segredo1" } });
     fireEvent.click(screen.getByRole("button", { name: "Criar conta grátis" }));
 
-    // Primeiros passos: nome → profissão → WhatsApp → clientes
+    // Primeiros passos: nome → profissão → como declara → WhatsApp → clientes
     await screen.findByText("Como podemos te chamar?");
     fireEvent.change(screen.getByPlaceholderText("Como quer ser chamado"), { target: { value: "Lucas João" } });
     fireEvent.click(screen.getByRole("button", { name: /Continuar/ }));
     await screen.findByText("O que você faz?");
     expect(screen.getByRole("radio", { name: /Freelancer/ }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: /Continuar/ }));
+    await screen.findByText("Como você declara o que recebe?");
+    fireEvent.click(screen.getByRole("button", { name: /Continuar/ }));
+    expect(screen.getByRole("alert").textContent).toMatch(/Escolha uma opção/);
+    fireEvent.click(screen.getByRole("radio", { name: /^MEI/ }));
     fireEvent.click(screen.getByRole("button", { name: /Continuar/ }));
     await screen.findByText("Qual é o seu WhatsApp?");
     fireEvent.click(screen.getByRole("button", { name: /Continuar/ }));
@@ -148,6 +153,31 @@ describe("segurança e Google", () => {
 });
 
 describe("v7: profissões e notas", () => {
+  it("trocar de profissão guarda os clientes da anterior e eles voltam depois", async () => {
+    window.history.replaceState(null, "", "#/perfil");
+    const sb = await entrarComDados();
+    sb.db.tables.clients[0].profissao = "freela";
+    await screen.findByText("Como você declara");
+    fireEvent.click(screen.getByRole("radio", { name: /Profissional da saúde/ }));
+    expect(await screen.findByText(/ficam guardados/)).toBeTruthy();
+    expect(screen.getByText(/mais uma troca livre/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Trocar" }));
+    await screen.findByText("Agora: Profissional da saúde");
+    expect(sb.db.tables.profiles[0].profissao).toBe("saude");
+    window.history.replaceState(null, "", "#/clientes");
+    window.dispatchEvent(new Event("af-rota"));
+    await screen.findByRole("heading", { name: "Pacientes" });
+    expect(screen.queryByText("Opet")).toBeNull();
+  });
+
+  it("como você declara: só quem é MEI vê o limite do MEI", async () => {
+    window.history.replaceState(null, "", "#/dinheiro");
+    const sb = await entrarComDados([{ id: "f1", projeto: "Revisão", valor: 500, status: "Finalizado", prazo: "2026-12-01", pago: true, pago_em: "2026-12-02" }]);
+    fireEvent.click(await screen.findByRole("button", { name: "Sou MEI" }));
+    await screen.findByText(/do limite anual de/);
+    expect(sb.db.tables.profiles[0].regime).toBe("mei");
+  });
+
   it("psicologia: troca o vocabulário e as etapas", async () => {
     window.history.replaceState(null, "", "#/projeto/f1");
     const sb = criarFakeSupabase();

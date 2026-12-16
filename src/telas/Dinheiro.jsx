@@ -24,7 +24,7 @@ export function fechamentoDoAno(freelas, ano) {
   return { meses, total, anos: [...anos].sort().reverse() };
 }
 
-function FechamentoAno({ freelas }) {
+function FechamentoAno({ freelas, regime, onRegime }) {
   const [ano, setAno] = useState(String(new Date().getFullYear()));
   const { meses, total, anos } = fechamentoDoAno(freelas, ano);
   const pctMei = Math.min(100, Math.round((total / LIMITE_MEI) * 100));
@@ -40,11 +40,22 @@ function FechamentoAno({ freelas }) {
         <div><strong className="tom-feito">{brlCurto(total)}</strong><span>recebido em {ano}</span></div>
         <div><strong>{brlCurto(total / Math.max(1, meses.filter((v) => v > 0).length))}</strong><span>média por mês com entrada</span></div>
       </div>
-      <div className="meta-mei">
-        <div className="meta-mei-texto"><b>Se você é MEI:</b> {pctMei}% do limite anual de {brlCurto(LIMITE_MEI)}</div>
-        <div className={`meta-mei-barra${pctMei >= 80 ? " alerta" : ""}`} role="meter" aria-label="Uso do limite do MEI" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pctMei}><i style={{ width: `${pctMei}%` }} /></div>
-        {pctMei >= 80 && <small className="tom-cobrar">Perto do limite. Vale conversar com a contabilidade antes de passar.</small>}
-      </div>
+      {regime === "mei" && (
+        <div className="meta-mei">
+          <div className="meta-mei-texto"><b>Limite do MEI:</b> {pctMei}% do limite anual de {brlCurto(LIMITE_MEI)}</div>
+          <div className={`meta-mei-barra${pctMei >= 80 ? " alerta" : ""}`} role="meter" aria-label="Uso do limite do MEI" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pctMei}><i style={{ width: `${pctMei}%` }} /></div>
+          {pctMei >= 80 && <small className="tom-cobrar">Perto do limite. Vale conversar com a contabilidade antes de passar.</small>}
+        </div>
+      )}
+      {!regime && onRegime && (
+        <div className="meta-mei">
+          <div className="meta-mei-texto">Você é MEI? Se for, o app acompanha o limite anual de {brlCurto(LIMITE_MEI)} para você.</div>
+          <div className="botoes">
+            <button type="button" className="botao pequeno" onClick={() => onRegime("mei")}>Sou MEI</button>
+            <button type="button" className="botao pequeno linha" onClick={() => onRegime("outro")}>Não sou MEI</button>
+          </div>
+        </div>
+      )}
       <table className="tabela-meses">
         <caption>Recebido por mês em {ano}. Serve de base para o Carnê-Leão (quem recebe de pessoa física) e para a declaração anual.</caption>
         <thead><tr><th scope="col">Mês</th><th scope="col">Recebido</th></tr></thead>
@@ -56,7 +67,7 @@ function FechamentoAno({ freelas }) {
   );
 }
 
-export default function Dinheiro({ freelas, clientes, clientesPorId, onPago }) {
+export default function Dinheiro({ freelas, todosFreelas = freelas, clientes, clientesPorId, onPago, regime, onRegime }) {
   const T = useTermos();
   const meses = porMes(freelas, 6);
   const [mesSel, setMesSel] = useState(meses[meses.length - 1].mes);
@@ -77,7 +88,7 @@ export default function Dinheiro({ freelas, clientes, clientesPorId, onPago }) {
   const totalMes = soma(doMes);
   const recMes = soma(doMes.filter((f) => f.pago));
 
-  if (!freelas.length) {
+  if (!freelas.length && !todosFreelas.length) {
     return (
       <>
       <TrocaDinheiro atual="dinheiro" />
@@ -145,7 +156,7 @@ export default function Dinheiro({ freelas, clientes, clientesPorId, onPago }) {
             )}
         </section>
       </div>
-      <FechamentoAno freelas={freelas} />
+      <FechamentoAno freelas={todosFreelas} regime={regime} onRegime={onRegime} />
     </>
   );
 }

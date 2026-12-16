@@ -2,6 +2,9 @@
    Mesma família do site lucasjoao.com.br: títulos em Bebas Neue, linhas grossas,
    botões retos, aba ativa em bloco inclinado. Dois temas: "noite" e "papel". */
 
+/* Sem itálico em lugar nenhum: o texto fica reto, mais direto. */
+em, i, cite, dfn, var, address { font-style: normal; }
+
 :root,
 :root[data-tema="noite"] {
   --fundo: #15110d;
@@ -148,7 +151,7 @@ input[type="date"] { min-height: 3rem; }
 
 /* ── Tipografia de página ──────────────────────────────────────────────── */
 .cabeca { padding: 1.6rem 0 1.2rem; display: grid; gap: 0.4rem; }
-.olho { font-family: var(--serifa); font-style: italic; font-size: 1.08rem; color: var(--tinta-2); }
+.olho { font-family: var(--serifa); font-size: 1.08rem; color: var(--tinta-2); }
 .titulo { font-size: clamp(3rem, 13vw, 5.6rem); }
 .titulo em { font-style: normal; color: var(--acento); }
 .lead { font-size: 1.08rem; color: var(--tinta-2); max-width: 46ch; }
@@ -280,7 +283,7 @@ input[type="date"] { min-height: 3rem; }
 .coluna .total { font-size: 0.85rem; color: var(--tinta-2); margin: 0.15rem 0 0.6rem; }
 .coluna .cartao { background: var(--fundo); border: 1px solid var(--linha); margin-bottom: 0.5rem; padding-right: 0.8rem; }
 .coluna .cartao:hover { border-color: var(--tinta-3); }
-.coluna .vazia { color: var(--tinta-3); font-size: 0.9rem; font-family: var(--serifa); font-style: italic; padding: 0.6rem 0.2rem; }
+.coluna .vazia { color: var(--tinta-3); font-size: 0.9rem; font-family: var(--serifa); padding: 0.6rem 0.2rem; }
 @media (min-width: 700px) { .quadro { grid-auto-columns: minmax(17rem, 1fr); } }
 @media (min-width: 1200px) { .quadro { grid-auto-flow: row; grid-template-columns: repeat(4, 1fr); overflow: visible; margin: 0; padding: 0; } }
 
@@ -346,7 +349,7 @@ input[type="date"] { min-height: 3rem; }
 .cores button[aria-pressed="true"] { border-color: var(--tinta); transform: rotate(-6deg); }
 
 /* ── Vazio, avisos, carregando ─────────────────────────────────────────── */
-.vazio { padding: 1.6rem 0; color: var(--tinta-2); font-family: var(--serifa); font-style: italic; font-size: 1.1rem; }
+.vazio { padding: 1.6rem 0; color: var(--tinta-2); font-family: var(--serifa); font-size: 1.1rem; }
 .boas-vindas { background: var(--fundo-2); border-top: 6px solid var(--acento); padding: 1.4rem 1.2rem; display: grid; gap: 1rem; margin-top: 0.5rem; }
 .boas-vindas h2 { font-size: 2.3rem; }
 .boas-vindas ol { display: grid; gap: 0.6rem; counter-reset: p; }

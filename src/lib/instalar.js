@@ -34,13 +34,25 @@ export function adiado(agora = Date.now()) {
 }
 export function adiar() { try { localStorage.setItem(CHAVE, String(Date.now())); } catch { /* ok */ } }
 
-// "android" (tem convite), "iphone" (passo a passo) ou null (não mostrar).
-export function modoInstalar() {
+// Navegador de dentro de outro app (WhatsApp, Instagram, Facebook…): não instala;
+// é preciso abrir o link no Chrome ou no Safari primeiro.
+export const dentroDeApp = (ua = navigator.userAgent) => /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Line\/|Twitter|TikTok|Snapchat|; wv\)/i.test(ua);
+
+// "android" (tem convite do Chrome), "iphone" e "android-manual" (passo a passo),
+// "outro-app" (aberto dentro do WhatsApp etc.) ou null (não mostrar: computador ou já instalado).
+export function modoInstalar(ua = navigator.userAgent) {
   if (jaInstalado() || adiado()) return null;
   if (convite) return "android";
-  if (ehIphone() && ehCelular()) return "iphone";
-  return null;
+  if (!ehCelular(ua)) return null;
+  if (dentroDeApp(ua)) return "outro-app";
+  if (ehIphone(ua)) return "iphone";
+  return "android-manual";
 }
+
+// A janela "Instale o app" aparece sozinha uma vez por aparelho; depois fica só o cartão em Hoje.
+const CHAVE_JANELA = "amigofreela-instalar-janela";
+export function janelaJaMostrada() { try { return !!localStorage.getItem(CHAVE_JANELA); } catch { return true; } }
+export function marcarJanela() { try { localStorage.setItem(CHAVE_JANELA, String(Date.now())); } catch { /* ok */ } }
 
 export async function instalar() {
   if (!convite) return false;

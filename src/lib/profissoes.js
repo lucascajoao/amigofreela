@@ -95,6 +95,29 @@ export const PROFISSOES = {
 
 export const LISTA_PROFISSOES = Object.values(PROFISSOES);
 
+// Como a pessoa declara o que recebe. Só o MEI tem limite anual de faturamento.
+export const REGIMES = [
+  ["mei", "MEI", "Microempreendedor individual"],
+  ["simples", "Empresa (ME ou Simples)", "Tenho CNPJ e não sou MEI"],
+  ["autonomo", "Autônomo", "Sem CNPJ: Carnê-Leão ou RPA"],
+  ["outro", "Outro ou ainda não sei", "Dá para mudar depois no perfil"],
+];
+
+// Cada cliente, projeto e nota pertence à profissão em que foi criado.
+// Linhas sem profissão (feitas offline, antes de chegar ao banco) contam como da atual.
+export function daProfissao(atual) {
+  const a = atual === "psicologia" ? "saude" : atual || "freela";
+  return (r) => !r.profissao || (r.profissao === "psicologia" ? "saude" : r.profissao) === a;
+}
+
+// Duas trocas livres; depois, uma a cada 15 dias. Devolve a data em que libera, ou null.
+export const DIAS_ENTRE_TROCAS = 15;
+export function trocaLiberadaEm(perfil, agora = Date.now()) {
+  if (!perfil || (perfil.trocas_profissao || 0) < 2 || !perfil.profissao_trocada_em) return null;
+  const libera = new Date(perfil.profissao_trocada_em).getTime() + DIAS_ENTRE_TROCAS * 86400000;
+  return libera > agora ? new Date(libera) : null;
+}
+
 // "psicologia" era a profissão antes da v10 (agora faz parte de "saude").
 export function termos(id) {
   return PROFISSOES[id === "psicologia" ? "saude" : id] || PROFISSOES.freela;

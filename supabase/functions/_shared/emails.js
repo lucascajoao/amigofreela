@@ -134,7 +134,7 @@ export function emailResumo({ nome, resumo, linkApp, linkSair }) {
   const linhas = linhasDoResumo(resumo);
   const corpo = moldura({
     oi: saudacao(nome),
-    antes: linhas.length ? ["Como estão as coisas no AmigoFreela:"] : ["Nada com prazo para hoje nem para amanhã, e nada esperando pagamento. Bom momento para respirar."],
+    antes: linhas.length ? ["Como estão as coisas no AmigoFreela:"] : [`${resumo.T.agenda ? "Nada marcado" : "Nada com prazo"} para hoje nem para amanhã, e nada esperando pagamento. Bom momento para respirar.`],
     lista: linhas,
     botao: "Abrir o AmigoFreela", link: linkApp,
     rodape: `Este resumo chega a cada 2 ou 3 dias, cada vez num horário diferente. ${RODAPE_APP}`,
@@ -170,7 +170,9 @@ export function emailPrazo({ nome, resumo, linkApp, linkSair }) {
     antes: [T.agenda ? "Um lembrete da sua agenda:" : "Um prazo está chegando:"],
     lista,
     botao: "Ver no AmigoFreela", link: linkApp,
-    rodape: `Você recebe este aviso quando um prazo cai hoje ou amanhã, uma vez para cada prazo. ${RODAPE_APP}`,
+    rodape: T.agenda
+      ? `Você recebe este lembrete quando tem ${T.itens} hoje ou amanhã, uma vez para cada ${T.item}. ${RODAPE_APP}`
+      : `Você recebe este aviso quando um prazo cai hoje ou amanhã, uma vez para cada prazo. ${RODAPE_APP}`,
     linkSair,
   });
   return { assunto: assuntoDoPrazo(resumo), ...corpo };
@@ -185,7 +187,7 @@ export function emailLancamento({ nome, profissao, contaNova, linkApp, linkSair 
       oi: saudacao(nome),
       antes: [
         `Que bom ter você no AmigoFreela! Que tal lançar ${seu} ${T.item}? Leva um minuto.`,
-        `Com ${T.itens} no app, eu passo a avisar dos prazos e do que falta receber, sem você precisar lembrar de tudo.`,
+        `Com ${T.itens} no app, eu passo a ${T.agenda ? "lembrar da sua agenda" : "avisar dos prazos"} e do que falta receber, sem você precisar lembrar de tudo.`,
       ],
       botao: `Lançar ${seu} ${T.item}`, link: linkApp,
       rodape: `Este lembrete chega no máximo uma vez por semana. ${RODAPE_APP}`,
@@ -195,7 +197,7 @@ export function emailLancamento({ nome, profissao, contaNova, linkApp, linkSair 
       oi: saudacao(nome),
       antes: [
         `Faz uns dias que nada novo entra no AmigoFreela. Apareceu ${T.um} ${T.item} ${T.novo}? Algum já foi ${T.feito} ou ${T.pago}?`,
-        "Vale um minutinho para atualizar: assim os avisos de prazo e o que falta receber ficam certinhos.",
+        `Vale um minutinho para atualizar: assim ${T.agenda ? "os lembretes da agenda" : "os avisos de prazo"} e o que falta receber ficam certinhos.`,
       ],
       botao: "Atualizar agora", link: linkApp,
       rodape: `Este lembrete só chega quando passa uma semana sem nada novo, e no máximo uma vez por semana. ${RODAPE_APP}`,

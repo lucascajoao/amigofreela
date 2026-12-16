@@ -1,4 +1,5 @@
 /* Site público: mesma identidade do app (tipos, cores, blocos inclinados). */
+em, i, cite, dfn, var, address { font-style: normal; }
 .site { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; }
 .site main { width: min(100%, 64rem); margin: 0 auto; padding: 0 1.3rem; display: grid; gap: 4.2rem; }
 
