@@ -1,9 +1,10 @@
 // "Seu ano no AmigoFreela": quanto entrou, o melhor mês, quem mais pagou e
 // quantos trabalhos foram entregues. Uma tela por vez, como um pequeno filme,
-// e no fim um texto pronto para compartilhar.
-import { useState } from "react";
+// e no fim uma imagem de story pronta para compartilhar.
+import { useEffect, useState } from "react";
 import { brlCurto } from "../lib/prazos.js";
 import { retrospectiva } from "../lib/insights.js";
+import { gerarStory } from "../lib/story.js";
 import { useTermos } from "../lib/profissoes.js";
 import { Contador, Folha, Icone, Simbolo } from "./ui.jsx";
 
@@ -43,8 +44,37 @@ export function FolhaRetrospectiva({ ano, freelas, clientesPorId, perfil, onFech
   const ultima = i === telas.length - 1;
   const textoCompartilhar = `Meu ${r.ano} no AmigoFreela: ${r.entregues} ${r.entregues === 1 ? T.item : T.itens}${r.melhorMes ? `, melhor mês em ${r.melhorMes.nome}` : ""}. Bora pra ${Number(r.ano) + 1}!`;
 
+  // A imagem do story fica pronta assim que a última tela aparece, para o
+  // toque em Compartilhar abrir o menu do celular na hora.
+  const [imagem, setImagem] = useState(null);
+  useEffect(() => {
+    if (!ultima || imagem) return;
+    let vivo = true;
+    gerarStory(r, T).then((blob) => {
+      if (vivo && blob) setImagem({ blob, url: URL.createObjectURL(blob) });
+    });
+    return () => { vivo = false; };
+  }, [ultima]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { if (imagem) URL.revokeObjectURL(imagem.url); }, [imagem]);
+
+  const nomeArquivo = `meu-${r.ano}-amigofreela.png`;
+
+  function baixar() {
+    const a = document.createElement("a");
+    a.href = imagem.url; a.download = nomeArquivo; a.click();
+    onAviso?.("Imagem salva. É só postar no story ou mandar no WhatsApp.");
+  }
+
   async function compartilhar() {
     try {
+      if (imagem) {
+        const arquivo = new File([imagem.blob], nomeArquivo, { type: "image/png" });
+        if (navigator.canShare?.({ files: [arquivo] })) {
+          await navigator.share({ files: [arquivo], text: textoCompartilhar });
+          return;
+        }
+        return baixar();
+      }
       if (navigator.share) await navigator.share({ text: textoCompartilhar });
       else { await navigator.clipboard.writeText(textoCompartilhar); onAviso?.("Texto copiado"); }
     } catch { /* a pessoa desistiu de compartilhar */ }
@@ -54,11 +84,12 @@ export function FolhaRetrospectiva({ ano, freelas, clientesPorId, perfil, onFech
     <Folha titulo={`Seu ${r.ano}${perfil?.nome ? `, ${perfil.nome.split(" ")[0]}` : ""}`} onFechar={onFechar} className="folha-retro">
       <div className="retro-progresso" aria-hidden="true">{telas.map((_, k) => <i key={k} className={k <= i ? "on" : ""} />)}</div>
       <div className="retro-palco" aria-live="polite">{telas[i]}</div>
-      {ultima && <p className="painel-dica">O valor não entra no texto para compartilhar: ele fica só com você.</p>}
+      {ultima && imagem && <img className="retro-story" src={imagem.url} alt={`Imagem do seu ${r.ano} para o story`} />}
+      {ultima && <p className="painel-dica">Os valores em reais não aparecem na imagem: eles ficam só com você.</p>}
       <div className="botoes">
         {i > 0 && <button type="button" className="botao linha" onClick={() => setI(i - 1)}><Icone nome="voltar" /> Voltar</button>}
         {ultima
-          ? <button type="button" className="botao" onClick={compartilhar}><Icone nome="seta" /> Compartilhar</button>
+          ? <button type="button" className="botao" onClick={compartilhar}><Icone nome="seta" /> {imagem ? "Compartilhar imagem" : "Compartilhar"}</button>
           : <button type="button" className="botao" onClick={() => setI(i + 1)}>Próximo <Icone nome="seta" /></button>}
       </div>
       {ultima && <button type="button" className="ligacao" data-fechar onClick={onFechar}>Fechar</button>}

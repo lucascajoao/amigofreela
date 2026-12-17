@@ -815,3 +815,7 @@ html.com-folha body { background: var(--veu); }
 .lista-projetos > :nth-child(5), .coluna > .deslize:nth-child(5) { animation-delay: 0.28s; }
 .lista-projetos > :nth-child(n+6), .coluna > .deslize:nth-child(n+6) { animation-delay: 0.35s; }
 .secao { animation: entra-tela-2 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards 0.1s; }
+
+/* Prévia da imagem de story da retrospectiva */
+.retro-story { display: block; width: min(11rem, 46%); aspect-ratio: 9 / 16; margin: 0.2rem auto 0; border: 1px solid var(--linha); box-shadow: var(--sombra); animation: entra-retro 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.folha-retro:has(.retro-story) .retro-palco { min-height: 9rem; }
