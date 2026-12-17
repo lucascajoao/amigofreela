@@ -1,0 +1,39 @@
+// Cobrar com um toque: uma mensagem educada já escrita, que a pessoa revisa
+// e manda pelo WhatsApp, por e-mail ou copia. O app não manda nada sozinho.
+import { useState } from "react";
+import { brlCurto } from "../lib/prazos.js";
+import { comoPaga, mensagemCobranca } from "../lib/insights.js";
+import { useTermos } from "../lib/profissoes.js";
+import { Folha, Icone } from "./ui.jsx";
+
+export function FolhaCobrar({ f, cliente, perfil, freelas = [], onFechar, onAviso, onPago }) {
+  const T = useTermos();
+  const [texto, setTexto] = useState(() => mensagemCobranca(f, { cliente, perfil, T }));
+  const paga = cliente ? comoPaga(freelas, cliente.id) : null;
+  const assunto = `Pagamento: ${f.projeto}`;
+
+  async function copiar() {
+    try { await navigator.clipboard.writeText(texto); onAviso?.("Mensagem copiada"); }
+    catch { onAviso?.("Não deu para copiar. Selecione o texto e copie.", true); }
+  }
+
+  return (
+    <Folha titulo={`Cobrar ${cliente?.nome || "o pagamento"}`} onFechar={onFechar}>
+      <p>
+        <b>{f.projeto}</b>{Number(f.valor) > 0 ? <> · {brlCurto(f.valor)}</> : null}
+        {paga?.diasTipicos != null && <><br /><small>{cliente.nome} costuma pagar {paga.diasTipicos === 0 ? "no dia da entrega" : `uns ${paga.diasTipicos} dias depois da entrega`}.</small></>}
+      </p>
+      <label className="campo">
+        <span>Mensagem (dá para mudar antes de mandar)</span>
+        <textarea className="mensagem" rows={8} value={texto} onChange={(e) => setTexto(e.target.value)} />
+      </label>
+      <div className="botoes pilha">
+        <a className="botao" href={`https://wa.me/?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener noreferrer"><Icone nome="balao" /> Mandar pelo WhatsApp</a>
+        <a className="botao linha" href={`mailto:?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(texto)}`}><Icone nome="email" /> Mandar por e-mail</a>
+        <button type="button" className="botao linha" onClick={copiar}><Icone nome="copiar" /> Copiar mensagem</button>
+        {onPago && !f.pago && <button type="button" className="botao fantasma" onClick={() => { onPago(f); onFechar(); }}><Icone nome="check" /> Já recebi</button>}
+      </div>
+      <p className="painel-dica">No WhatsApp, você escolhe a conversa {T.id === "saude" ? "com a pessoa" : `com o ${T.cliente}`}. Nada é enviado sem você tocar em enviar.</p>
+    </Folha>
+  );
+}

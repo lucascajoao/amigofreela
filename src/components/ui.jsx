@@ -1,5 +1,6 @@
 // Peças de interface reaproveitadas em todas as telas.
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { brlCurto, situacao } from "../lib/prazos.js";
 import { cap, useTermos } from "../lib/profissoes.js";
 
@@ -122,6 +123,11 @@ export function CartaoProjeto({ f, cliente, onAbrir, onPago, esmaecido, semSelo 
           {!semSelo && <Selo status={f.status} />}
           {f.nf === "A emitir" && <span className="tom-cobrar">{T.nota} a emitir</span>}
           <Icone nome="seta" className="seta-cartao" />
+          {onPago && !f.pago && f.status === "Finalizado" && gestos?.onCobrar && (
+            <button type="button" className="rapido cobrar" onClick={(e) => { e.stopPropagation(); gestos.onCobrar(f); }} aria-label={`Cobrar ${f.projeto}`}>
+              Cobrar
+            </button>
+          )}
           {onPago && (
             <button type="button" className={`rapido${f.pago ? " feito" : ""}`} onClick={(e) => { e.stopPropagation(); onPago(f); }}
               aria-label={f.pago ? `Desmarcar pagamento de ${f.projeto}` : `Marcar ${f.projeto} como pago`}>
@@ -154,24 +160,50 @@ export function Chip({ ativo, cor, onClick, children, bolinha }) {
   );
 }
 
+// ── Camadas: janelas abertas umas sobre as outras ──────────────────────────
+// Quando uma janela abre por cima de outra, a de baixo recua um pouco (fica
+// menor e mais escura), e o app inteiro recua atrás da primeira.
+let pilha = [];
+const ouvintes = new Set();
+const avisarPilha = () => {
+  ouvintes.forEach((fn) => fn());
+  if (typeof document !== "undefined") document.documentElement.classList.toggle("com-folha", pilha.length > 0);
+};
+const pilhaStore = {
+  entrar(id) { pilha = [...pilha, id]; avisarPilha(); },
+  sair(id) { pilha = pilha.filter((x) => x !== id); avisarPilha(); },
+  assinar(fn) { ouvintes.add(fn); return () => ouvintes.delete(fn); },
+  ler: () => pilha,
+};
+function useCamada() {
+  const id = useId();
+  useEffect(() => { pilhaStore.entrar(id); return () => pilhaStore.sair(id); }, [id]);
+  const atual = useSyncExternalStore(pilhaStore.assinar, pilhaStore.ler, pilhaStore.ler);
+  const i = atual.indexOf(id);
+  return { id, profundidade: i < 0 ? 0 : atual.length - 1 - i }; // 0 = a de cima
+}
+
 // ── Folha: janela que sobe de baixo (no computador, fica no centro) ─────────
-export function Folha({ titulo, onFechar, children }) {
+export function Folha({ titulo, onFechar, children, className = "" }) {
   const ref = useRef(null);
+  const { id: camada, profundidade } = useCamada();
   useEffect(() => {
     const antes = document.activeElement;
     const alvo = ref.current?.querySelector("input, select, textarea, button:not([data-fechar])");
     alvo?.focus();
-    const esc = (e) => e.key === "Escape" && onFechar?.();
+    const esc = (e) => e.key === "Escape" && pilhaStore.ler().at(-1) === camada && onFechar?.();
     window.addEventListener("keydown", esc);
     return () => { window.removeEventListener("keydown", esc); antes?.focus?.(); };
-  }, [onFechar]);
-  return (
-    <div className="veu" onMouseDown={(e) => e.target === e.currentTarget && onFechar?.()}>
-      <div className="folha" role="dialog" aria-modal="true" aria-label={titulo} ref={ref}>
+  }, [onFechar, camada]);
+  // Vai direto para o body: assim o app ao fundo pode recuar sem levar a janela junto.
+  return createPortal(
+    <div className={`veu${profundidade ? " atras" : ""}`} style={{ "--profundidade": profundidade }} onMouseDown={(e) => e.target === e.currentTarget && !profundidade && onFechar?.()}>
+      <div className={`folha${className ? ` ${className}` : ""}`} role="dialog" aria-modal="true" aria-label={titulo} ref={ref} aria-hidden={profundidade ? true : undefined}>
         <h2>{titulo}</h2>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -263,3 +295,61 @@ export function Avatar({ perfil, fotoGoogle, grande, ...resto }) {
 }
 
 export { cap };
+
+// ── Movimento ───────────────────────────────────────────────────────────────
+// Respeita quem pediu menos movimento no sistema (e os testes, sem matchMedia).
+export function querMovimento() {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function" || typeof window.requestAnimationFrame !== "function") return false;
+  return !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+// Número que corre até o valor (ex.: R$ 0 → R$ 1.250) quando aparece ou muda.
+export function Contador({ valor, formatar = (v) => String(Math.round(v)), duracao = 700 }) {
+  const [mostrado, setMostrado] = useState(() => (querMovimento() ? 0 : valor));
+  const anterior = useRef(querMovimento() ? 0 : valor);
+  useEffect(() => {
+    if (!querMovimento()) { setMostrado(valor); anterior.current = valor; return undefined; }
+    const de = anterior.current;
+    const ini = performance.now();
+    let quadro;
+    const passo = (t) => {
+      const p = Math.min(1, (t - ini) / duracao);
+      const suave = 1 - (1 - p) ** 3;
+      setMostrado(de + (valor - de) * suave);
+      if (p < 1) quadro = requestAnimationFrame(passo);
+      else anterior.current = valor;
+    };
+    quadro = requestAnimationFrame(passo);
+    return () => { cancelAnimationFrame(quadro); anterior.current = valor; };
+  }, [valor, duracao]);
+  const final = mostrado === valor ? valor : Math.round(mostrado);
+  return <span className="contador">{formatar(final)}</span>;
+}
+
+// Semanas seguidas usando o app: o número e as últimas 8 semanas em quadradinhos.
+export function SemanasSeguidas({ seq, onAbrir }) {
+  if (!seq) return null;
+  const rotulo = seq.seguidas === 1 ? "1 semana seguida" : `${seq.seguidas} semanas seguidas`;
+  return (
+    <button type="button" className="semanas" onClick={onAbrir} aria-label={`${rotulo} usando o app${seq.folga ? ", com uma folga guardada" : ""}. Saiba como funciona.`}>
+      <span className="semanas-numero"><Contador valor={seq.seguidas} /></span>
+      <span className="semanas-texto">{seq.seguidas === 1 ? "semana seguida" : "semanas seguidas"}</span>
+      <span className="semanas-grade" aria-hidden="true">
+        {seq.ultimas.map((s, i) => <i key={s.semana} className={s.estado} style={{ "--i": i }} />)}
+      </span>
+      {seq.folga && <span className="semanas-folga">folga guardada</span>}
+    </button>
+  );
+}
+
+export function FolhaSemanas({ seq, onFechar }) {
+  return (
+    <Folha titulo="Semanas seguidas" onFechar={onFechar}>
+      <p>Cada semana em que você abre o app conta. Uma olhada por semana já mantém seus prazos e pagamentos em dia.</p>
+      <p>A cada 4 semanas seguidas você ganha uma folga. Se faltar uma semana (férias, semana corrida), a folga segura a sequência.</p>
+      <SemanasSeguidas seq={seq} />
+      <p className="painel-dica">Os quadradinhos são as últimas 8 semanas: cheio é semana em que você entrou, listrado é folga usada.</p>
+      <div className="botoes pilha"><button type="button" className="botao" data-fechar onClick={onFechar}>Entendi</button></div>
+    </Folha>
+  );
+}

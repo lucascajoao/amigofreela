@@ -50,7 +50,11 @@ export function Notas({ notas, freelas, clientesPorId, onExportar }) {
       )}
 
       {notas.length === 0 ? (
-        <p className="vazio">Nenhuma {T.nota.toLowerCase()} cadastrada ainda. Ao cadastrar, você escolhe quais {T.itens} pagos entram nela.</p>
+        <section className="vazio-guia">
+          <h2>Nenhum{T.nota === "Recibo" ? "" : "a"} {T.nota.toLowerCase()} ainda</h2>
+          <p>Depois de emitir {T.nota === "Recibo" ? "o recibo" : "a nota"} no site da prefeitura ou no emissor nacional, registre aqui e escolha quais {T.itens} pagos entram. Assim você sabe o que ainda falta emitir.</p>
+          <div className="botoes"><button type="button" className="botao" onClick={() => ir("/nota/nova")}><Icone nome="mais" /> Registrar {T.nota === "Recibo" ? "recibo" : "nota"}</button></div>
+        </section>
       ) : porMes.map(([mes, lista]) => (
         <section className="secao" key={mes}>
           <div className="secao-cabeca"><h2>{nomeMes(mes)}</h2><small>{brlCurto(lista.reduce((a, n) => a + totalNota(n), 0))}</small></div>

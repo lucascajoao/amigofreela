@@ -2,7 +2,7 @@ import { useState } from "react";
 import { brlCurto, compararPorPrazo, isAtrasado, isConcluido, soma } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
 import { CartaoProjeto, Chip, Icone, STATUS_COR } from "../components/ui.jsx";
-import { cap, useTermos } from "../lib/profissoes.js";
+import { cap, novo, useTermos } from "../lib/profissoes.js";
 import Semana from "./Semana.jsx";
 
 const CHAVE_VISTA = "amigofreela-vista";
@@ -98,7 +98,7 @@ export default function Projetos({ freelas, clientes, clientesPorId, filtroInici
               <section key={s} className="coluna" style={{ "--cor": STATUS_COR[s] }} aria-label={s}>
                 <h3>{T.status[s]} <small>{itens.length}</small></h3>
                 <p className="total">{brlCurto(soma(itens))}{s === "Validação" ? " · prazo suspenso" : ""}</p>
-                {itens.length === 0 && <p className="vazia">Nada aqui.</p>}
+                {itens.length === 0 && <p className="vazia">{s === "Finalizado" ? "Quando terminar, arraste ou marque aqui." : s === "Validação" ? "Nada esperando resposta." : "Nada nesta etapa."}</p>}
                 {itens.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} semSelo onPago={s === "Finalizado" ? onPago : undefined} />)}
                 {pagosEscondidos > 0 && (
                   <button type="button" className="ligacao" onClick={() => setVerConcluidos(!verConcluidos)}>
@@ -112,7 +112,15 @@ export default function Projetos({ freelas, clientes, clientesPorId, filtroInici
       ) : (
         <>
           {visiveis.length === 0
-            ? <p className="vazio">{freelas.length ? `Nada com esse filtro.` : `Você ainda não cadastrou ${T.itens}.`}</p>
+            ? (freelas.length
+              ? <p className="vazio">Nada com esse filtro. Tente outro, ou veja tod{T.g}s.</p>
+              : (
+                <section className="vazio-guia">
+                  <h2>Sua lista começa aqui</h2>
+                  <p>Cadastre {T.g === "a" ? "uma" : "um"} {T.item} com a data e o valor. O app avisa quando o prazo chegar perto e soma o que falta receber.</p>
+                  <div className="botoes"><button type="button" className="botao" onClick={() => ir("/novo")}><Icone nome="mais" /> {novo(T)}</button></div>
+                </section>
+              ))
             : <div className="lista-projetos" style={{ borderTop: "2px solid var(--linha-forte)" }}>
                 {visiveis.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} onPago={f.status === "Finalizado" ? onPago : undefined} />)}
               </div>}

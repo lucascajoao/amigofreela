@@ -3,6 +3,7 @@ import { brlCurto, isConcluido, prazoEfetivo, soma } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
 import { CartaoProjeto, Folha, Icone } from "../components/ui.jsx";
 import { cap, novo, useTermos } from "../lib/profissoes.js";
+import { comoPaga } from "../lib/insights.js";
 
 export const CORES_CLIENTE = ["#F5A03A", "#5CCDC1", "#B9A2F2", "#FF7A66", "#84CC87", "#6FA8E8", "#E987C4", "#D9B44A"];
 
@@ -14,6 +15,12 @@ export function Clientes({ clientes, freelas, onNovo }) {
         <p className="olho">{T.perguntaClientes.replace("?", "").toLowerCase()}</p>
         <h1 className="titulo">{cap(T.clientes)}</h1>
       </header>
+      {clientes.length === 0 && (
+        <section className="vazio-guia">
+          <h2>Ninguém aqui ainda</h2>
+          <p>Cadastre seus {T.clientes} para ver, de cada um, quanto já pagou, quanto falta e quanto tempo costuma levar para pagar.</p>
+        </section>
+      )}
       <div className="grade-clientes">
         {clientes.map((c) => {
           const itens = freelas.filter((f) => f.client_id === c.id);
@@ -50,12 +57,19 @@ export function Cliente({ c, freelas, clientesPorId, onEditar, onPago }) {
   const abertos = itens.filter((f) => !isConcluido(f));
   const fechados = itens.filter(isConcluido);
   const abrir = (f) => ir(`/projeto/${f.id}`);
+  const paga = comoPaga(freelas, c.id);
   return (
     <>
       <header className="cabeca" style={{ borderTop: `6px solid ${c.cor}`, marginTop: "1rem", paddingTop: "1.2rem" }}>
         <p className="olho">{T.cliente}</p>
         <h1 className="titulo">{c.nome}</h1>
         {c.obs && <p className="cliente-obs">{c.obs}</p>}
+        {(paga.diasTipicos != null || paga.devendoHa) && (
+          <p className="como-paga">
+            {paga.diasTipicos != null && <>Costuma pagar {paga.diasTipicos === 0 ? "no dia da entrega" : <>uns <b>{paga.diasTipicos} dias</b> depois da entrega</>}. </>}
+            {paga.devendoHa ? <>Tem {T.item} entregue há <b className="tom-cobrar">{paga.devendoHa} {paga.devendoHa === 1 ? "dia" : "dias"}</b> sem pagamento.</> : null}
+          </p>
+        )}
         <div className="botoes" style={{ marginTop: ".6rem" }}>
           <button type="button" className="botao pequeno" onClick={() => ir(`/novo?cliente=${c.id}`)}><Icone nome="mais" /> {novo(T)}</button>
           <button type="button" className="botao pequeno linha" onClick={() => onEditar(c)}><Icone nome="editar" /> Editar</button>

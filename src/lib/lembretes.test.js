@@ -85,3 +85,18 @@ describe("lembretes: saúde e aulas", () => {
     expect([l[0].titulo, l[0].texto, dia(l[0].quando)]).toEqual(["Aula às 16h", "Inglês · Editora Opet", "10/12 15h"]);
   });
 });
+
+describe("lembretes: no máximo 3 avisos por dia", async () => {
+  const { protegerCanal } = await import("./lembretes.js");
+  const aviso = (chave, h) => ({ id: 1, chave, quando: new Date(2025, 11, 12, h), titulo: chave.split(":")[0], texto: "", rota: "/" });
+  it("com 5 avisos no mesmo dia, ficam os 2 mais importantes e um resumo", () => {
+    const l = protegerCanal([aviso("resumo:a", 9), aviso("dia:f1", 8), aviso("cobranca:f2", 10), aviso("notas:x", 11), aviso("vespera:f3", 8)]);
+    expect(l).toHaveLength(3);
+    expect(l.map((x) => x.chave.split(":")[0])).toEqual(expect.arrayContaining(["dia", "vespera", "juntos"]));
+    expect(l.find((x) => x.chave.startsWith("juntos")).titulo).toBe("E mais 3 coisas para ver hoje");
+  });
+  it("até 3 no dia passam como estão", () => {
+    const lista = [aviso("dia:f1", 8), aviso("cobranca:f2", 10), aviso("notas:x", 11)];
+    expect(protegerCanal(lista)).toHaveLength(3);
+  });
+});

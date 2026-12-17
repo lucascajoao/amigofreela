@@ -7,7 +7,11 @@ import { ir, useRota, voltar } from "./lib/rota.js";
 import { useTema } from "./lib/tema.js";
 import { problemaSenha } from "./lib/validacao.js";
 import { TermosProvider, cap, daProfissao, novo, termos, trocaLiberadaEm } from "./lib/profissoes.js";
-import { Avatar, Carregando, Esqueleto, GestosContext, Icone, Marca, Toast, useConfirmar } from "./components/ui.jsx";
+import { Avatar, Carregando, Esqueleto, Folha, FolhaSemanas, GestosContext, Icone, Marca, SemanasSeguidas, Toast, useConfirmar } from "./components/ui.jsx";
+import { FolhaCobrar } from "./components/Cobrar.jsx";
+import { CartaoRetrospectiva, FolhaRetrospectiva } from "./components/Retrospectiva.jsx";
+import { epocaDeRetrospectiva, retrospectiva } from "./lib/insights.js";
+import { registrarSemana } from "./lib/semanas.js";
 import Auth from "./components/Auth.jsx";
 import Onboarding from "./components/Onboarding.jsx";
 import Hoje from "./telas/Hoje.jsx";
@@ -115,6 +119,12 @@ function Principal({ sb, sessao, tema, onTema }) {
   // Na mesma visita em que aparece, a janela de instalar fica para a próxima.
   const [novidades, setNovidades] = useState(null);
   const fecharNovidades = useCallback(() => setNovidades(false), []);
+  const [cobrando, setCobrando] = useState(null);
+  const [retroAno, setRetroAno] = useState(null);
+  const [retroVista, setRetroVista] = useState(0);
+  const [semanas, setSemanas] = useState(null);
+  const [verSemanas, setVerSemanas] = useState(false);
+  const [primeiroFeito, setPrimeiroFeito] = useState(false);
 
   useEffect(() => { configurarRelatoErros(sb); }, [sb]);
 
@@ -131,6 +141,13 @@ function Principal({ sb, sessao, tema, onTema }) {
     try { navigator.vibrate?.(30); } catch { /* sem vibração neste aparelho */ }
     avisar(texto, false, { festa: true });
   }, [avisar]);
+
+  // Semanas seguidas usando o app: conta uma vez por semana, ao abrir.
+  useEffect(() => {
+    const seq = registrarSemana(userId);
+    setSemanas(seq);
+    if (seq.marco) setTimeout(() => comemorar(`${seq.marco} semanas seguidas usando o AmigoFreela`), 900);
+  }, [userId, comemorar]);
 
   // Excluir com "Desfazer": o item some na hora e só é apagado de verdade depois
   // de alguns segundos. Se a pessoa sair do app antes, a exclusão vai na hora.
@@ -337,8 +354,10 @@ function Principal({ sb, sessao, tema, onTema }) {
   }
 
   async function salvarProjeto(f) {
+    const primeiro = !f.id && todosFreelas.length === 0;
     const r = await executar(() => api.salvarFreela(sb, f), f.id ? "Alterações salvas" : `${cap(T.item)} adicionad${T.g}`);
     if (!r) return false;
+    if (primeiro) setPrimeiroFeito(true);
     if (f.id) voltar(`/projeto/${f.id}`);
     else ir(r?.id ? `/projeto/${r.id}` : "/projetos", { substituir: true });
     return true;
@@ -418,7 +437,7 @@ function Principal({ sb, sessao, tema, onTema }) {
   else if (tela === "projeto" && acao === "editar") conteudo = freela
     ? <FormProjeto key={freela.id} inicial={freela} clientes={clientes} onNovoCliente={novoCliente} onSalvar={salvarProjeto} />
     : <Projeto f={null} />;
-  else if (tela === "projeto") conteudo = <Projeto f={freela} cliente={clientesPorId[freela?.client_id]} nota={notasPorId[freela?.nota_id]} onStatus={onStatus} onPago={onPago} onNF={onNF} onExcluir={onExcluirProjeto} />;
+  else if (tela === "projeto") conteudo = <Projeto f={freela} cliente={clientesPorId[freela?.client_id]} nota={notasPorId[freela?.nota_id]} onStatus={onStatus} onPago={onPago} onNF={onNF} onExcluir={onExcluirProjeto} onCobrar={setCobrando} />;
   else if (tela === "novo") conteudo = <FormProjeto key={rota.params.primeiro ? "primeiro" : "novo"} primeiro={!!rota.params.primeiro} clientes={clientes} clienteSugerido={rota.params.cliente} onNovoCliente={novoCliente} onSalvar={salvarProjeto} />;
   else if (tela === "notas") conteudo = <Notas notas={notas} freelas={freelas} clientesPorId={clientesPorId} onExportar={() => setExportando(true)} />;
   else if (tela === "nota") conteudo = id === "nova" || notasPorId[id]
@@ -426,6 +445,7 @@ function Principal({ sb, sessao, tema, onTema }) {
     : <Notas notas={notas} freelas={freelas} clientesPorId={clientesPorId} onExportar={() => setExportando(true)} />;
   else if (tela === "dinheiro") conteudo = <Dinheiro freelas={freelas} todosFreelas={todosFreelas} clientes={clientes} clientesPorId={clientesPorId} onPago={onPago}
     regime={perfil.regime} onRegime={(regime) => executar(() => api.salvarPerfil(sb, userId, { regime }), "Salvo")}
+    onRetrospectiva={setRetroAno}
     meta={perfil.meta} onMeta={(meta) => executar(() => api.salvarPerfil(sb, userId, { meta }), meta ? "Meta salva" : "Meta tirada")} />;
   else if (tela === "clientes") conteudo = <Clientes clientes={clientes} freelas={freelas} onNovo={() => setFolhaCliente({})} />;
   else if (tela === "cliente") conteudo = <Cliente c={clientesPorId[id]} freelas={freelas} clientesPorId={clientesPorId} onEditar={(c) => setFolhaCliente(c)} onPago={onPago} />;
@@ -438,11 +458,22 @@ function Principal({ sb, sessao, tema, onTema }) {
       emails={<CartaoEmails sb={sb} userId={userId} email={sessao.user.email} onAviso={avisar} />}
       lembretes={mostrarLembretes() ? <CartaoLembretes prefs={prefsLembretes} onMudar={mudarLembretes} regime={perfil.regime} /> : null} />
   );
-  else conteudo = <Hoje perfil={perfil} freelas={freelas} clientesPorId={clientesPorId} onPago={onPago} onImportar={() => arquivo.current?.click()} destaque={cartaoPesquisa || <CartaoInstalar />} />;
+  else {
+    const anoRetro = epocaDeRetrospectiva();
+    const chaveRetro = `amigofreela-retro-visto:${userId}:${anoRetro}`;
+    let cartaoRetro = null;
+    if (anoRetro && retroVista >= 0 && !localStorage.getItem(chaveRetro) && retrospectiva(freelas, clientesPorId, anoRetro).total > 0) {
+      const dispensar = () => { try { localStorage.setItem(chaveRetro, "1"); } catch { /* segue */ } setRetroVista((n) => n + 1); };
+      cartaoRetro = <CartaoRetrospectiva ano={anoRetro} onAbrir={() => { dispensar(); setRetroAno(anoRetro); }} onDispensar={dispensar} />;
+    }
+    conteudo = <Hoje perfil={perfil} freelas={freelas} clientesPorId={clientesPorId} onPago={onPago} onImportar={() => arquivo.current?.click()}
+      semanas={freelas.length > 0 && <SemanasSeguidas seq={semanas} onAbrir={() => setVerSemanas(true)} />}
+      destaque={cartaoPesquisa || cartaoRetro || <CartaoInstalar />} />;
+  }
 
   const reserva = tela === "cliente" ? "/clientes" : tela === "perfil" || tela === "painel" ? "/hoje" : tela === "nota" ? "/notas" : acao === "editar" ? `/projeto/${id}` : "/projetos";
 
-  const gestos = { onPago, onAvancar: (f, status) => onStatus(f, status) };
+  const gestos = { onPago, onAvancar: (f, status) => onStatus(f, status), onCobrar: setCobrando };
 
   return (
     <TermosProvider value={T}>
@@ -490,7 +521,7 @@ function Principal({ sb, sessao, tema, onTema }) {
           <button type="button" className="botao-icone so-celular-inline" onClick={abrirFeedback} aria-label="Dar feedback"><Icone nome="balao" /></button>
           {tela !== "perfil" && <button type="button" className="botao-avatar" onClick={() => ir("/perfil")} aria-label="Abrir perfil"><Avatar perfil={perfil} fotoGoogle={fotoGoogle} /></button>}
         </header>
-        <main className="conteudo">{conteudo}</main>
+        <main className="conteudo" key={tela} data-tela={tela}>{conteudo}</main>
       </div>
 
       <nav className="navegacao" aria-label="Seções">
@@ -522,6 +553,23 @@ function Principal({ sb, sessao, tema, onTema }) {
         <JanelaNovidades regime={perfil.regime} onFechar={fecharNovidades} onVerEmails={() => ir("/perfil")} onFeedback={abrirFeedback} />
       )}
       {novidades === "nao" && !pesquisaAberta && !feedbackAberto && <JanelaInstalar />}
+      {cobrando && (
+        <FolhaCobrar f={cobrando} cliente={clientesPorId[cobrando.client_id]} perfil={perfil} freelas={todosFreelas} onAviso={avisar}
+          onFechar={() => setCobrando(null)} onPago={(f) => { setCobrando(null); onPago(f); }} />
+      )}
+      {retroAno && <FolhaRetrospectiva ano={retroAno} freelas={freelas} clientesPorId={clientesPorId} perfil={perfil} onFechar={() => setRetroAno(null)} onAviso={avisar} />}
+      {verSemanas && semanas && <FolhaSemanas seq={semanas} onFechar={() => setVerSemanas(false)} />}
+      {primeiroFeito && (
+        <Folha titulo="Pronto, está anotado" onFechar={() => setPrimeiroFeito(false)}>
+          <p>Daqui para frente o app cuida disso com você:</p>
+          <ul className="lista-aha">
+            <li><b>Perto do prazo,</b> {T.g === "a" ? "ela" : "ele"} aparece em Hoje para você não esquecer.</li>
+            <li><b>Quando entregar,</b> arraste o cartão para o lado ou toque nele para avançar a etapa.</li>
+            <li><b>Quando o dinheiro cair,</b> toque em “Recebi” e o app soma tudo para você.</li>
+          </ul>
+          <div className="botoes pilha"><button type="button" className="botao" data-fechar onClick={() => setPrimeiroFeito(false)}>Entendi</button></div>
+        </Folha>
+      )}
       {janelaConfirmar}
       <Toast toast={toast} />
     </div>

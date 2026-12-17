@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { brlCurto, hojeISO, lerValor, mesCurto, mesKey, nomeMes, porMes, soma, valorParaTexto } from "../lib/prazos.js";
+import { brlCurto, fmtCurto, hojeISO, lerValor, mesCurto, mesKey, nomeMes, porMes, soma, valorParaTexto } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
-import { CartaoProjeto } from "../components/ui.jsx";
+import { CartaoProjeto, Contador } from "../components/ui.jsx";
+import { comoPaga, previsaoEntrada } from "../lib/insights.js";
 import { useTermos } from "../lib/profissoes.js";
 import { TrocaDinheiro } from "./Notas.jsx";
 
@@ -24,7 +25,7 @@ export function fechamentoDoAno(freelas, ano) {
   return { meses, total, anos: [...anos].sort().reverse() };
 }
 
-function FechamentoAno({ freelas, regime, onRegime }) {
+function FechamentoAno({ freelas, regime, onRegime, onRetrospectiva }) {
   const [ano, setAno] = useState(String(new Date().getFullYear()));
   const { meses, total, anos } = fechamentoDoAno(freelas, ano);
   const pctMei = Math.min(100, Math.round((total / LIMITE_MEI) * 100));
@@ -62,6 +63,9 @@ function FechamentoAno({ freelas, regime, onRegime }) {
         <tbody>{meses.map((v, i) => <tr key={i} className={v ? "" : "zero"}><th scope="row">{NOMES_MES[i]}</th><td>{brlCurto(v)}</td></tr>)}</tbody>
         <tfoot><tr><th scope="row">Total</th><td>{brlCurto(total)}</td></tr></tfoot>
       </table>
+      {onRetrospectiva && total > 0 && (
+        <button type="button" className="botao linha" style={{ justifySelf: "start" }} onClick={() => onRetrospectiva(ano)}>Ver a retrospectiva de {ano}</button>
+      )}
       <p className="painel-dica">Valores pelo que você marcou como pago no app. Confira sempre com a contabilidade: o app organiza, mas não substitui a orientação dela.</p>
     </section>
   );
@@ -125,7 +129,7 @@ function MetaMes({ freelas, meta, onMeta }) {
   );
 }
 
-export default function Dinheiro({ freelas, todosFreelas = freelas, clientes, clientesPorId, onPago, regime, onRegime, meta, onMeta }) {
+export default function Dinheiro({ freelas, todosFreelas = freelas, clientes, clientesPorId, onPago, regime, onRegime, meta, onMeta, onRetrospectiva }) {
   const T = useTermos();
   const meses = porMes(freelas, 6);
   const [mesSel, setMesSel] = useState(meses[meses.length - 1].mes);
@@ -135,6 +139,7 @@ export default function Dinheiro({ freelas, todosFreelas = freelas, clientes, cl
   const ano = String(new Date().getFullYear());
   const recebidoAno = soma(freelas.filter((f) => f.pago && (f.pago_em || f.prazo || "").startsWith(ano)));
   const maior = Math.max(1, ...meses.map((m) => m.total));
+  const previsao = previsaoEntrada(freelas);
 
   const devedores = clientes
     .map((c) => ({ c, itens: freelas.filter((f) => f.client_id === c.id && !f.pago) }))
@@ -163,9 +168,19 @@ export default function Dinheiro({ freelas, todosFreelas = freelas, clientes, cl
       <TrocaDinheiro atual="dinheiro" />
       <header className="cabeca">
         <p className="olho">quanto ainda vai entrar</p>
-        <h1 className="titulo"><em>{brlCurto(aReceber)}</em></h1>
+        <h1 className="titulo"><em><Contador valor={aReceber} formatar={brlCurto} /></em></h1>
         <p className="lead">Em {ano} você já recebeu <strong>{brlCurto(recebidoAno)}</strong>.</p>
       </header>
+
+      {previsao.total > 0 && (
+        <section className="previsao" aria-label="Previsão de entrada">
+          <p><b>Nos próximos 30 dias podem entrar {brlCurto(previsao.total)}</b>, se tudo for pago em dia.</p>
+          <small>
+            {[previsao.entregues > 0 && `${brlCurto(previsao.entregues)} do que já foi entregue e falta receber`,
+              previsao.emAndamento > 0 && `${brlCurto(previsao.emAndamento)} com prazo até ${fmtCurto(previsao.ate)}`].filter(Boolean).join(" e ")}.
+          </small>
+        </section>
+      )}
 
       {onMeta && <MetaMes freelas={todosFreelas} meta={meta} onMeta={onMeta} />}
 
@@ -210,13 +225,14 @@ export default function Dinheiro({ freelas, todosFreelas = freelas, clientes, cl
                     <strong>{c.id ? <button type="button" className="ligacao" style={{ color: "inherit", fontSize: "1rem" }} onClick={() => ir(`/cliente/${c.id}`)}>{c.nome}</button> : c.nome}</strong>
                     <span className="v">{brlCurto(soma(itens))}</span>
                     <small>{itens.length} {itens.length === 1 ? T.item : T.itens}{(() => { const e = itens.filter((f) => f.status === "Finalizado").length; return e ? ` · ${e} já ${e === 1 ? "entregue" : "entregues"}, falta pagar` : ""; })()}</small>
+                    {c.id && (() => { const p = comoPaga(todosFreelas, c.id); const partes = [p.diasTipicos != null && `costuma pagar ${p.diasTipicos === 0 ? "no dia da entrega" : `uns ${p.diasTipicos} dias depois da entrega`}`, p.devendoHa && `entregue há ${p.devendoHa} ${p.devendoHa === 1 ? "dia" : "dias"}`].filter(Boolean); return partes.length ? <small className="como-paga">{partes.join(" · ")}</small> : null; })()}
                   </li>
                 ))}
               </ul>
             )}
         </section>
       </div>
-      <FechamentoAno freelas={todosFreelas} regime={regime} onRegime={onRegime} />
+      <FechamentoAno freelas={todosFreelas} regime={regime} onRegime={onRegime} onRetrospectiva={onRetrospectiva} />
     </>
   );
 }

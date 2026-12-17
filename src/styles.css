@@ -677,3 +677,98 @@ input[type="date"] { min-height: 3rem; }
 .coluna .deslize .cartao { margin-bottom: 0; }
 .meta-mei-barra.batida i { background: var(--feito); }
 .meta-mes .meta-mei-texto { margin: 0.3rem 0 0.5rem; }
+
+/* ── Movimento ─────────────────────────────────────────────────────────── */
+/* Troca de tela: o conteúdo entra subindo de leve. */
+.conteudo { animation: entra-tela 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes entra-tela { from { opacity: 0; transform: translateY(0.6rem); } }
+/* Cartões chegam em cascata. */
+.cartao { animation: entra-cartao 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.cartao:nth-child(2) { animation-delay: 0.04s; } .cartao:nth-child(3) { animation-delay: 0.08s; }
+.cartao:nth-child(4) { animation-delay: 0.12s; } .cartao:nth-child(5) { animation-delay: 0.16s; }
+.cartao:nth-child(n+6) { animation-delay: 0.2s; }
+@keyframes entra-cartao { from { opacity: 0; transform: translateY(0.7rem); } }
+.botao, .rapido, .chip, .placar > *, .navegacao a, .navegacao .mais { transition: transform 0.14s ease, background-color 0.15s, color 0.15s, border-color 0.15s; }
+.rapido:active, .chip:active, .placar > *:active, .navegacao a:active { transform: scale(0.95); }
+.navegacao .mais:active { transform: scale(0.9) rotate(90deg); }
+.placar strong { display: inline-block; animation: sobe-numero 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards 0.1s; }
+@keyframes sobe-numero { from { opacity: 0; transform: translateY(0.5rem) scale(0.96); } }
+.contador { font-variant-numeric: tabular-nums; }
+
+/* ── Janelas em camadas ────────────────────────────────────────────────── */
+.folha { animation: desliza-mola 0.42s cubic-bezier(0.18, 1.25, 0.4, 1); transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.3s; transform-origin: 50% 100%; }
+@keyframes desliza-mola { from { transform: translateY(100%); } }
+@media (min-width: 700px) { @keyframes desliza-mola { from { transform: translateY(2.5rem) scale(0.96); opacity: 0; } } }
+/* Uma janela abriu por cima de outra: a de baixo recua e escurece. */
+.veu.atras { background: transparent; }
+.veu.atras .folha { transform: translateY(calc(-0.9rem * var(--profundidade, 1))) scale(calc(1 - 0.05 * var(--profundidade, 1))); filter: brightness(0.82); pointer-events: none; }
+/* Com qualquer janela aberta, o app ao fundo recua um pouco. */
+.app { transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.35s; transform-origin: 50% 0; }
+html.com-folha .app { transform: scale(0.975); filter: saturate(0.85); border-radius: 14px; overflow: hidden; }
+html.com-folha body { background: var(--veu); }
+
+/* ── Semanas seguidas ──────────────────────────────────────────────────── */
+.semanas { display: inline-grid; grid-template-columns: auto auto; grid-template-areas: "n t" "n g" "f f"; column-gap: 0.6rem; align-items: center; justify-content: start;
+  margin-top: 0.9rem; padding: 0.55rem 0.8rem 0.5rem; background: var(--fundo-2); border: 0; border-left: 4px solid var(--acento); color: var(--tinta); text-align: left; }
+.semanas:hover { background: var(--fundo-3); }
+.semanas-numero { grid-area: n; font-family: var(--display); font-size: 2.6rem; line-height: 0.85; color: var(--acento); }
+.semanas-texto { grid-area: t; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--tinta-2); }
+.semanas-grade { grid-area: g; display: flex; gap: 3px; margin-top: 0.25rem; }
+.semanas-grade i { width: 0.8rem; height: 0.8rem; background: var(--linha); animation: acende 0.3s ease-out backwards; animation-delay: calc(var(--i) * 0.05s + 0.2s); }
+.semanas-grade i.sim { background: var(--acento); }
+.semanas-grade i.folga { background: repeating-linear-gradient(45deg, var(--acento) 0 2px, transparent 2px 4px); }
+.semanas-folga { grid-area: f; font-size: 0.78rem; color: var(--tinta-3); margin-top: 0.2rem; }
+@keyframes acende { from { transform: scale(0.3); opacity: 0; } }
+
+/* ── Cobrar, previsão e como paga ──────────────────────────────────────── */
+.rapido.cobrar:hover { border-color: var(--acento); color: var(--acento); }
+.folha textarea.mensagem { min-height: 11rem; font-size: 0.98rem; line-height: 1.45; }
+.previsao { margin-top: 1.2rem; padding: 1rem 1.1rem; background: var(--fundo-2); border-left: 6px solid var(--feito); display: grid; gap: 0.35rem; }
+.previsao strong { font-family: var(--display); font-weight: 400; font-size: 2rem; line-height: 1; color: var(--feito); }
+.previsao p { color: var(--tinta-2); }
+.previsao small { color: var(--tinta-3); }
+.como-paga { display: block; color: var(--tinta-3); font-size: 0.85rem; margin-top: 0.15rem; }
+
+/* ── Telas vazias que dizem o próximo passo ────────────────────────────── */
+.vazio-guia { background: var(--fundo-2); border-top: 6px solid var(--acento); padding: 1.3rem 1.2rem; display: grid; gap: 0.8rem; margin-top: 0.8rem; animation: entra-cartao 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.vazio-guia h2 { font-size: 2rem; }
+.vazio-guia p { color: var(--tinta-2); max-width: 52ch; }
+
+/* ── Formulário: mais detalhes ─────────────────────────────────────────── */
+.mais-detalhes { border-top: 1px solid var(--linha); padding-top: 0.8rem; }
+.mais-detalhes summary { cursor: pointer; font-weight: 600; color: var(--tinta-2); list-style: none; display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; }
+.mais-detalhes summary::-webkit-details-marker { display: none; }
+.mais-detalhes summary::before { content: "+"; font-family: var(--display); font-size: 1.5rem; color: var(--acento); line-height: 1; transition: transform 0.2s; }
+.mais-detalhes[open] summary::before { transform: rotate(45deg); }
+.mais-detalhes summary small { color: var(--tinta-3); font-weight: 400; }
+.mais-detalhes-corpo { display: grid; gap: 1.1rem; margin-top: 1rem; animation: entra-tela 0.25s ease-out; }
+
+/* ── Primeiro lançamento ───────────────────────────────────────────────── */
+.lista-aha { display: grid; gap: 0.7rem; padding: 0; list-style: none; }
+.lista-aha li { color: var(--tinta-2); padding-left: 1rem; border-left: 3px solid var(--acento); animation: entra-cartao 0.4s ease-out backwards; }
+.lista-aha li:nth-child(2) { animation-delay: 0.12s; } .lista-aha li:nth-child(3) { animation-delay: 0.24s; }
+.lista-aha b { color: var(--tinta); }
+
+/* ── Retrospectiva ─────────────────────────────────────────────────────── */
+.cartao-retro { margin-top: 0.8rem; padding: 1.2rem; display: grid; gap: 0.7rem; background: var(--acento); color: var(--sobre-acento); position: relative; overflow: hidden; }
+.cartao-retro .olho, .cartao-retro p { color: var(--sobre-acento); opacity: 0.85; }
+.cartao-retro h2 { font-size: 2.4rem; color: var(--sobre-acento); }
+.cartao-retro .botao { background: var(--sobre-acento); border-color: var(--sobre-acento); color: var(--acento); }
+.cartao-retro .botao.fantasma { background: none; color: var(--sobre-acento); border-color: currentColor; }
+.cartao-retro::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,0.25) 50%, transparent 70%); background-size: 200% 100%; animation: brilho 2.6s linear infinite; pointer-events: none; }
+.folha-retro { min-height: min(34rem, 88dvh); align-content: start; position: relative; }
+.retro-progresso { display: flex; gap: 4px; }
+.retro-progresso i { flex: 1; height: 4px; background: var(--linha); transition: background 0.3s; }
+.retro-progresso i.on { background: var(--acento); }
+.retro-palco { min-height: 15rem; display: grid; align-content: center; }
+.retro-tela { display: grid; gap: 0.6rem; animation: entra-retro 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.retro-numero { font-family: var(--display); font-weight: 400; font-size: clamp(3.4rem, 15vw, 5.5rem); line-height: 0.9; color: var(--acento); }
+.retro-meses { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; height: 4.5rem; align-items: end; margin-top: 0.6rem; }
+.retro-meses i { height: max(3px, var(--h)); background: var(--acento); transform-origin: bottom; animation: cresce 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--k) * 0.05s + 0.3s); }
+.retro-marca { position: absolute; right: 1rem; bottom: 1rem; width: 2.4rem; opacity: 0.25; pointer-events: none; }
+@keyframes entra-retro { from { opacity: 0; transform: translateX(1.5rem); } }
+@keyframes cresce { from { transform: scaleY(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .veu.atras .folha, html.com-folha .app { transform: none; }
+}

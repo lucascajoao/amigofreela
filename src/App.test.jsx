@@ -192,17 +192,24 @@ describe("segurança e Google", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(/letras e números/);
   });
 
-  it("WhatsApp é guardado só com números; número inválido é barrado", async () => {
+  it("cobrar abre uma mensagem pronta e não envia nada sozinho", async () => {
+    window.history.replaceState(null, "", "#/projeto/f7");
+    await entrarComDados([{ id: "f7", projeto: "Revisão do livro", valor: 900, status: "Finalizado", prazo: "2025-11-20" }]);
+    fireEvent.click(await screen.findByRole("button", { name: /^Cobrar/ }));
+    const janela = await screen.findByRole("dialog");
+    expect(within(janela).getByRole("textbox").value).toMatch(/Revisão do livro/);
+    expect(within(janela).getByRole("link", { name: /WhatsApp/ }).getAttribute("href")).toMatch(/^https:\/\/wa\.me\/\?text=/);
+  });
+
+  it("perfil salva só o nome, sem pedir WhatsApp", async () => {
     window.history.replaceState(null, "", "#/perfil");
     const sb = await entrarComDados();
-    const campo = await screen.findByPlaceholderText("(11) 91234-5678");
-    fireEvent.change(campo, { target: { value: "123" } });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar perfil" }));
-    expect((await screen.findByRole("alert")).textContent).toMatch(/não parece um WhatsApp/);
-    fireEvent.change(campo, { target: { value: "(13) 99999-8888" } });
+    const campo = await screen.findByLabelText("Seu nome");
+    expect(screen.queryByPlaceholderText("(11) 91234-5678")).toBeNull();
+    fireEvent.change(campo, { target: { value: "Lucas Teste" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar perfil" }));
     await screen.findByText("Perfil salvo");
-    expect(sb.db.tables.profiles[0].whatsapp).toBe("13999998888");
+    expect(sb.db.tables.profiles[0].nome).toBe("Lucas Teste");
   });
 
   it("excluir a conta apaga tudo e volta para a tela de entrada", async () => {

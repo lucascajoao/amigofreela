@@ -21,7 +21,7 @@ export function PedirPrazoAjuste({ projeto, atual, onConfirmar, onCancelar }) {
   );
 }
 
-export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onExcluir }) {
+export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onExcluir, onCobrar }) {
   const T = useTermos();
   const [pedirAjuste, setPedirAjuste] = useState(false);
   if (!f) {
@@ -84,6 +84,9 @@ export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onEx
           <button type="button" className={`botao${f.pago ? " fantasma" : ""}`} onClick={() => onPago(f)}>
             {f.pago ? "Desfazer: ainda não recebi" : <><Icone nome="check" /> Recebi o pagamento</>}
           </button>
+          {!f.pago && f.status === "Finalizado" && onCobrar && (
+            <button type="button" className="botao linha" onClick={() => onCobrar(f)}><Icone nome="balao" /> Cobrar {cliente?.nome || "o pagamento"}</button>
+          )}
           <span className="rotulo" style={{ marginTop: ".3rem" }}>{T.nota}</span>
           {nota ? (
             <button type="button" className="ligacao" style={{ justifySelf: "start" }} onClick={() => ir(`/nota/${nota.id}`)}>

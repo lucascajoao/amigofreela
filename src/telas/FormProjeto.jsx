@@ -68,11 +68,18 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, primei
           <Campo rotulo={T.prazo}><input type="date" value={f.prazo} onChange={(e) => u("prazo", e.target.value)} /></Campo>
           <Campo rotulo="Horário"><input type="time" value={f.hora} onChange={(e) => u("hora", e.target.value)} /></Campo>
         </div>
-      ) : (
+      ) : editando ? (
         <div className="duas">
           <Campo rotulo="Início"><input type="date" value={f.inicio} onChange={(e) => u("inicio", e.target.value)} /></Campo>
           <Campo rotulo={T.prazo}><input type="date" value={f.prazo} onChange={(e) => u("prazo", e.target.value)} /></Campo>
         </div>
+      ) : (
+        <Campo rotulo={T.prazo}><input type="date" value={f.prazo} onChange={(e) => u("prazo", e.target.value)} /></Campo>
+      )}
+
+      <Detalhes aberto={editando}>
+      {!editando && !T.agenda && (
+        <Campo rotulo="Início"><input type="date" value={f.inicio} onChange={(e) => u("inicio", e.target.value)} /></Campo>
       )}
 
       <div className="campo">
@@ -107,6 +114,7 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, primei
       <Campo rotulo="Observações">
         <textarea value={f.obs} onChange={(e) => u("obs", e.target.value)} placeholder={T.exObs} />
       </Campo>
+      </Detalhes>
 
       <div className="botoes">
         <button type="submit" className="botao" disabled={!valido || salvando}>
@@ -123,5 +131,15 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, primei
           onCancelar={() => setPedirAjuste(false)} />
       )}
     </form>
+  );
+}
+
+function Detalhes({ aberto, children }) {
+  if (aberto) return children;
+  return (
+    <details className="mais-detalhes">
+      <summary>Mais detalhes <small>etapa, pagamento, nota e observações</small></summary>
+      <div className="mais-detalhes-corpo">{children}</div>
+    </details>
   );
 }

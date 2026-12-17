@@ -177,5 +177,35 @@ export function planejarLembretes(dados, T, prefs = PREFS_PADRAO, agora = new Da
     }
   }
 
-  return lista.sort((a, b) => a.quando - b.quando).slice(0, MAXIMO);
+  return protegerCanal(lista).sort((a, b) => a.quando - b.quando).slice(0, MAXIMO);
+}
+
+// Poucos avisos por dia: se um dia junta mais de MAX_DIA, ficam os mais
+// importantes e o resto vira um aviso só ("e mais N coisas para ver hoje").
+// Assim o celular não vira barulho e a pessoa não desliga tudo.
+const MAX_DIA = 3;
+const PRIORIDADE = ["antes", "dia", "vespera", "atrasados", "cobranca", "notas", "mei", "resumo"];
+const peso = (l) => { const i = PRIORIDADE.indexOf(l.chave.split(":")[0]); return i < 0 ? PRIORIDADE.length : i; };
+
+export function protegerCanal(lista) {
+  const porDia = {};
+  for (const l of lista) {
+    const d = l.quando;
+    (porDia[`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`] ||= []).push(l);
+  }
+  const saida = [];
+  for (const [dia, itens] of Object.entries(porDia)) {
+    if (itens.length <= MAX_DIA) { saida.push(...itens); continue; }
+    const ordem = [...itens].sort((a, b) => peso(a) - peso(b) || a.quando - b.quando);
+    const ficam = ordem.slice(0, MAX_DIA - 1);
+    const juntos = ordem.slice(MAX_DIA - 1);
+    const quando = new Date(Math.min(...juntos.map((l) => l.quando.getTime())));
+    saida.push(...ficam, {
+      id: idDe(`juntos:${dia}`), chave: `juntos:${dia}`, quando,
+      titulo: `E mais ${juntos.length} ${juntos.length === 1 ? "coisa" : "coisas"} para ver hoje`,
+      texto: juntos.map((l) => l.titulo).join(" · ").slice(0, 180),
+      rota: "/hoje",
+    });
+  }
+  return saida;
 }

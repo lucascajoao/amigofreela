@@ -5,7 +5,7 @@ import { novo, useTermos } from "../lib/profissoes.js";
 
 const n = (q, um, varios) => `${q} ${q === 1 ? um : varios}`;
 
-export default function Hoje({ perfil, freelas, clientesPorId, onPago, onImportar, destaque }) {
+export default function Hoje({ perfil, freelas, clientesPorId, onPago, onImportar, destaque, semanas }) {
   const T = useTermos();
   const comValidacao = T.etapas.includes("Validação");
   const nome = primeiroNome(perfil.nome);
@@ -36,6 +36,7 @@ export default function Hoje({ perfil, freelas, clientesPorId, onPago, onImporta
         <p className="olho">{dataLonga()}</p>
         <h1 className="titulo">{saudacao().texto},<br /><em>{nome}</em></h1>
         {freelas.length > 0 && <p className="lead">{frase}</p>}
+        {semanas || null}
       </header>
       {destaque}
 

@@ -4,7 +4,6 @@ import { ir } from "../lib/rota.js";
 import { reduzirFoto } from "../lib/foto.js";
 import { LISTA_PROFISSOES, REGIMES, trocaLiberadaEm, useTermos } from "../lib/profissoes.js";
 import { Avatar, Campo, Icone } from "../components/ui.jsx";
-import { formatarWhatsapp, soDigitos, whatsappValido } from "../lib/validacao.js";
 
 const TEMAS = [
   ["papel", "Claro", "#f4ecdf", "#2b1d12", "#c95a12"],
@@ -13,7 +12,6 @@ const TEMAS = [
 
 export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAviso, onExportarPeriodo, onSalvar, onTrocarProfissao, onExportar, onImportar, onApagarDados, onExcluirConta, onSair, onFeedback, admin, cofre, lembretes, emails }) {
   const [nome, setNome] = useState(perfil?.nome || "");
-  const [wpp, setWpp] = useState(formatarWhatsapp(perfil?.whatsapp || ""));
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   const dias = diasDeTeste(perfil?.trial_ends_at);
@@ -32,9 +30,8 @@ export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAvis
   async function salvar(e) {
     e.preventDefault();
     setErro("");
-    if (!whatsappValido(wpp)) return setErro("Esse número não parece um WhatsApp. Use o DDD, por exemplo (13) 99999-8888.");
     setSalvando(true);
-    await onSalvar({ nome: nome.trim().slice(0, 120), whatsapp: soDigitos(wpp) });
+    await onSalvar({ nome: nome.trim().slice(0, 120) });
     setSalvando(false);
   }
 
@@ -57,9 +54,6 @@ export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAvis
 
       <form className="form" onSubmit={salvar}>
         <Campo rotulo="Seu nome"><input value={nome} autoComplete="name" onChange={(e) => setNome(e.target.value)} /></Campo>
-        <Campo rotulo="WhatsApp" dica="Para avisos pelo WhatsApp, quando esse recurso chegar.">
-          <input type="tel" inputMode="tel" autoComplete="tel" value={wpp} onChange={(e) => setWpp(e.target.value)} placeholder="(11) 91234-5678" />
-        </Campo>
         {erro && <div role="alert" className="aviso">{erro}</div>}
         <div><button type="submit" className="botao" disabled={!nome.trim() || salvando}>{salvando ? "Salvando…" : "Salvar perfil"}</button></div>
       </form>
