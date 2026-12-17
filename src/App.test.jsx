@@ -198,7 +198,20 @@ describe("segurança e Google", () => {
     fireEvent.click(await screen.findByRole("button", { name: /^Cobrar/ }));
     const janela = await screen.findByRole("dialog");
     expect(within(janela).getByRole("textbox").value).toMatch(/Revisão do livro/);
-    expect(within(janela).getByRole("link", { name: /WhatsApp/ }).getAttribute("href")).toMatch(/^https:\/\/wa\.me\/\?text=/);
+    const link = within(janela).getByRole("link", { name: /WhatsApp/ });
+    expect(link.getAttribute("href")).toMatch(/^https:\/\/wa\.me\/\?text=/);
+    link.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(link);
+    await screen.findByText(/Mensagem pronta no WhatsApp/);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("toda janela tem um botão de fechar", async () => {
+    window.history.replaceState(null, "", "#/projeto/f7");
+    await entrarComDados([{ id: "f7", projeto: "Revisão do livro", valor: 900, status: "Finalizado", prazo: "2025-11-20" }]);
+    fireEvent.click(await screen.findByRole("button", { name: /^Cobrar/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Fechar janela" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("perfil salva só o nome, sem pedir WhatsApp", async () => {

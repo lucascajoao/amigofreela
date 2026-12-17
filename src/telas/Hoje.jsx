@@ -1,6 +1,6 @@
 import { brlCurto, dataLonga, diasRestantes, isAtrasado, primeiroNome, saudacao, soma } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
-import { CartaoProjeto, Icone } from "../components/ui.jsx";
+import { CartaoProjeto, Contador, Icone } from "../components/ui.jsx";
 import { novo, useTermos } from "../lib/profissoes.js";
 
 const n = (q, um, varios) => `${q} ${q === 1 ? um : varios}`;
@@ -58,7 +58,7 @@ export default function Hoje({ perfil, freelas, clientesPorId, onPago, onImporta
       ) : (
         <>
           <div className="placar">
-            <button type="button" onClick={() => ir("/dinheiro")}><strong className="tom-cobrar">{brlCurto(aReceber)}</strong><span>A receber</span></button>
+            <button type="button" onClick={() => ir("/dinheiro")}><strong className="tom-cobrar"><Contador valor={aReceber} formatar={brlCurto} /></strong><span>A receber</span></button>
             <button type="button" onClick={() => ir("/projetos?f=atrasados")}><strong className={atrasados.length ? "tom-atraso" : ""}>{atrasados.length}</strong><span>Atrasados</span></button>
             {comValidacao
               ? <button type="button" onClick={() => ir("/projetos?f=Validação")}><strong className="tom-suspenso">{comCliente.length}</strong><span>Com o cliente</span></button>

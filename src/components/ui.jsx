@@ -187,18 +187,28 @@ function useCamada() {
 export function Folha({ titulo, onFechar, children, className = "" }) {
   const ref = useRef(null);
   const { id: camada, profundidade } = useCamada();
+  const [saindo, setSaindo] = useState(false);
+  const fechar = useRef(null);
+  fechar.current = () => {
+    if (!onFechar) return;
+    if (!querMovimento()) return onFechar();
+    setSaindo(true);
+    setTimeout(onFechar, 180);
+  };
   useEffect(() => {
     const antes = document.activeElement;
     const alvo = ref.current?.querySelector("input, select, textarea, button:not([data-fechar])");
     alvo?.focus();
-    const esc = (e) => e.key === "Escape" && pilhaStore.ler().at(-1) === camada && onFechar?.();
+    const esc = (e) => e.key === "Escape" && pilhaStore.ler().at(-1) === camada && fechar.current();
     window.addEventListener("keydown", esc);
     return () => { window.removeEventListener("keydown", esc); antes?.focus?.(); };
   }, [onFechar, camada]);
   // Vai direto para o body: assim o app ao fundo pode recuar sem levar a janela junto.
   return createPortal(
-    <div className={`veu${profundidade ? " atras" : ""}`} style={{ "--profundidade": profundidade }} onMouseDown={(e) => e.target === e.currentTarget && !profundidade && onFechar?.()}>
+    <div className={`veu${profundidade ? " atras" : ""}${saindo ? " saindo" : ""}`} style={{ "--profundidade": profundidade }} onMouseDown={(e) => e.target === e.currentTarget && !profundidade && fechar.current()}>
       <div className={`folha${className ? ` ${className}` : ""}`} role="dialog" aria-modal="true" aria-label={titulo} ref={ref} aria-hidden={profundidade ? true : undefined}>
+        <span className="folha-alca" aria-hidden="true" />
+        {onFechar && <button type="button" className="folha-x" data-fechar aria-label="Fechar janela" onClick={() => fechar.current()}><Icone nome="x" /></button>}
         <h2>{titulo}</h2>
         {children}
       </div>

@@ -13,9 +13,16 @@ export function FolhaCobrar({ f, cliente, perfil, freelas = [], onFechar, onAvis
   const assunto = `Pagamento: ${f.projeto}`;
 
   async function copiar() {
-    try { await navigator.clipboard.writeText(texto); onAviso?.("Mensagem copiada"); }
-    catch { onAviso?.("Não deu para copiar. Selecione o texto e copie.", true); }
+    try { await navigator.clipboard.writeText(texto); }
+    catch { return onAviso?.("Não deu para copiar. Selecione o texto e copie.", true); }
+    onAviso?.("Mensagem copiada. Agora é só colar na conversa.");
+    onFechar();
   }
+  // O link abre o WhatsApp ou o e-mail; a janela fecha logo depois, com um aviso.
+  const depoisDeAbrir = (onde) => () => {
+    onAviso?.(`Mensagem pronta no ${onde}. Quando o pagamento cair, toque em Recebi.`);
+    setTimeout(onFechar, 150);
+  };
 
   return (
     <Folha titulo={`Cobrar ${cliente?.nome || "o pagamento"}`} onFechar={onFechar}>
@@ -28,8 +35,8 @@ export function FolhaCobrar({ f, cliente, perfil, freelas = [], onFechar, onAvis
         <textarea className="mensagem" rows={8} value={texto} onChange={(e) => setTexto(e.target.value)} />
       </label>
       <div className="botoes pilha">
-        <a className="botao" href={`https://wa.me/?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener noreferrer"><Icone nome="balao" /> Mandar pelo WhatsApp</a>
-        <a className="botao linha" href={`mailto:?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(texto)}`}><Icone nome="email" /> Mandar por e-mail</a>
+        <a className="botao" href={`https://wa.me/?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener noreferrer" onClick={depoisDeAbrir("WhatsApp")}><Icone nome="balao" /> Mandar pelo WhatsApp</a>
+        <a className="botao linha" href={`mailto:?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(texto)}`} onClick={depoisDeAbrir("e-mail")}><Icone nome="email" /> Mandar por e-mail</a>
         <button type="button" className="botao linha" onClick={copiar}><Icone nome="copiar" /> Copiar mensagem</button>
         {onPago && !f.pago && <button type="button" className="botao fantasma" onClick={() => { onPago(f); onFechar(); }}><Icone nome="check" /> Já recebi</button>}
       </div>

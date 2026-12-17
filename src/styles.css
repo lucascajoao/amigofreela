@@ -772,3 +772,46 @@ html.com-folha body { background: var(--veu); }
 @media (prefers-reduced-motion: reduce) {
   .veu.atras .folha, html.com-folha .app { transform: none; }
 }
+
+/* ── v2 do movimento: mais visível e com saída ─────────────────────────── */
+.folha { position: relative; }
+.folha > h2 { padding-right: 2.8rem; }
+.folha-x { position: absolute; top: 0.9rem; right: 0.9rem; width: 2.6rem; height: 2.6rem; display: grid; place-items: center; background: var(--fundo-2); border: 0; color: var(--tinta-2); border-radius: 50%; transition: transform 0.15s, background-color 0.15s; z-index: 1; }
+.folha-x:hover { background: var(--fundo-3); color: var(--tinta); }
+.folha-x:active { transform: scale(0.88) rotate(90deg); }
+.folha-x svg { width: 1.2rem; height: 1.2rem; }
+.folha-alca { display: block; justify-self: center; width: 2.6rem; height: 4px; border-radius: 4px; background: var(--linha-forte); opacity: 0.35; margin: -0.6rem 0 -0.4rem; }
+@media (min-width: 700px) { .folha-alca { display: none; } }
+/* Saída: a janela desce e o véu some. */
+.veu.saindo { animation: some 0.18s ease-in forwards; }
+.veu.saindo .folha { animation: desce 0.18s ease-in forwards; }
+@keyframes some { to { opacity: 0; } }
+@keyframes desce { to { transform: translateY(40%); opacity: 0; } }
+/* Troca de tela e cartões: deslocamento maior, para notar. */
+.conteudo { animation-name: entra-tela-2; animation-duration: 0.42s; }
+@keyframes entra-tela-2 { from { opacity: 0; transform: translateY(1.4rem); } }
+.cartao { animation-name: entra-cartao-2; animation-duration: 0.5s; }
+.cartao:nth-child(2) { animation-delay: 0.06s; } .cartao:nth-child(3) { animation-delay: 0.12s; }
+.cartao:nth-child(4) { animation-delay: 0.18s; } .cartao:nth-child(5) { animation-delay: 0.24s; }
+.cartao:nth-child(n+6) { animation-delay: 0.3s; }
+@keyframes entra-cartao-2 { from { opacity: 0; transform: translateY(1.6rem) scale(0.97); } }
+/* Aviso de baixo entra com mola. */
+.toast { animation: sobe-mola 0.45s cubic-bezier(0.18, 1.4, 0.4, 1); }
+@keyframes sobe-mola { from { transform: translate(-50%, 2.5rem) scale(0.9); opacity: 0; } }
+/* Aba escolhida no celular dá um pulinho. */
+.navegacao a[aria-current="page"] svg { animation: pulinho 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes pulinho { 40% { transform: translateY(-5px) scale(1.15); } }
+/* Saudação de Hoje entra em duas partes. */
+.cabeca .titulo { animation: entra-tela-2 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards 0.05s; }
+.cabeca .lead { animation: entra-tela-2 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards 0.15s; }
+.botao:active:not(:disabled) { transform: scale(0.96); }
+/* Cada cartão fica dentro de um invólucro de gesto: a cascata vai no invólucro,
+   senão todos os cartões entram juntos (eram sempre o 1º filho). */
+.cartao { animation: none; }
+.lista-projetos > *, .coluna > .deslize { animation: entra-cartao-2 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.lista-projetos > :nth-child(2), .coluna > .deslize:nth-child(2) { animation-delay: 0.07s; }
+.lista-projetos > :nth-child(3), .coluna > .deslize:nth-child(3) { animation-delay: 0.14s; }
+.lista-projetos > :nth-child(4), .coluna > .deslize:nth-child(4) { animation-delay: 0.21s; }
+.lista-projetos > :nth-child(5), .coluna > .deslize:nth-child(5) { animation-delay: 0.28s; }
+.lista-projetos > :nth-child(n+6), .coluna > .deslize:nth-child(n+6) { animation-delay: 0.35s; }
+.secao { animation: entra-tela-2 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards 0.1s; }
