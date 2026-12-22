@@ -10,7 +10,7 @@ const TEMAS = [
   ["noite", "Escuro", "#15110d", "#f6eee3", "#f5a03a"],
 ];
 
-export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAviso, onExportarPeriodo, onSalvar, onTrocarProfissao, onExportar, onImportar, onApagarDados, onExcluirConta, onSair, onFeedback, admin, cofre, lembretes, emails }) {
+export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAviso, onExportarPeriodo, onSalvar, onTrocarProfissao, onExportar, onImportar, onApagarDados, onExcluirConta, onSair, onFeedback, admin, cofre, lembretes, emails, nomes }) {
   const [nome, setNome] = useState(perfil?.nome || "");
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -73,6 +73,8 @@ export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAvis
           {liberaEm ? ` Próxima troca liberada em ${liberaEm.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}.` : ""}
         </p>
       </section>
+
+      {nomes}
 
       <section className="secao">
         <div className="secao-cabeca"><h2>Como você declara</h2></div>

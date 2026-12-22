@@ -136,10 +136,11 @@ export function situacao(f, agora = new Date(), T = {}) {
   }
   if (f.status === "Validação") {
     const n = diasDesde(f.status_desde, agora);
-    return { texto: n > 0 ? `Com o cliente há ${plural(n, "dia", "dias")}` : "Com o cliente", tom: "suspenso" };
+    const rot = T?.status?.["Validação"] || "Com o cliente";
+    return { texto: n > 0 ? `${rot} há ${plural(n, "dia", "dias")}` : rot, tom: "suspenso" };
   }
   const d = diasRestantes(f, agora);
-  const pre = f.status === "Ajustes" ? "Ajustes: " : "";
+  const pre = f.status === "Ajustes" ? `${T?.status?.Ajustes || "Ajustes"}: ` : "";
   if (d === null) return { texto: `${pre}sem data`, tom: "neutro" };
   if (d < 0) return { texto: `${pre}${plural(-d, "dia", "dias")} ${T.atraso || "de atraso"}`, tom: "atraso" };
   if (d === 0) return { texto: `${pre}${entrega} hoje`, tom: "atraso" };

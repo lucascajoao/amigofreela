@@ -30,7 +30,7 @@ class FakeAuth {
     if (this.db.users[email]) return { data: {}, error: { message: "User already registered" } };
     const user = { id: uid(), email };
     this.db.users[email] = { user, password };
-    this.db.tables.profiles.push({ id: user.id, nome: "", whatsapp: "", profissao: "freela", foto: "", plano: "trial", trial_ends_at: new Date(Date.now() + 15 * 86400000).toISOString() });
+    this.db.tables.profiles.push({ id: user.id, nome: "", whatsapp: "", profissao: "freela", foto: "", termos: {}, plano: "trial", trial_ends_at: new Date(Date.now() + 15 * 86400000).toISOString() });
     // Por padrão a conta de teste já nasce com a chave criada e a política aceita.
     if (this.db.cofreAutomatico) {
       const b64 = await novaChaveB64();

@@ -246,6 +246,7 @@ export async function salvarPerfil(sb, userId, p) {
   if (p.profissao !== undefined) row.profissao = p.profissao;
   if (p.regime !== undefined) row.regime = p.regime || null;
   if (p.foto !== undefined) row.foto = p.foto;
+  if (p.termos !== undefined) row.termos = p.termos && typeof p.termos === "object" ? p.termos : {};
   if (p.meta !== undefined) row.meta_c = p.meta > 0 ? await cifrar(String(Math.round(p.meta * 100) / 100)) : "";
   return gravar(sb, "profiles", "update", row, eq("id", userId));
 }

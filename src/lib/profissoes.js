@@ -131,3 +131,153 @@ export const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const Ctx = createContext(PROFISSOES.freela);
 export const TermosProvider = Ctx.Provider;
 export const useTermos = () => useContext(Ctx);
+
+// ── Personalização dos nomes ─────────────────────────────────────────────────
+// Guardada em profiles.termos, separada por profissão:
+// { freela: { funcao: "revisor", nomes: { cliente: "editora", "status.Em processo": "Lendo" }, dispensou: true } }
+
+// Funções na produção editorial: mudam como as etapas se chamam. As etapas por
+// dentro continuam as mesmas, então trocar de função não mexe em nenhum projeto.
+export const FUNCOES = {
+  autor: {
+    nome: "Autor", desc: "Escreve o material",
+    status: { "Em processo": "Escrevendo", "Validação": "Com o editor", "Ajustes": "Reescrita", "Finalizado": "Entregue" },
+    passos: {
+      "Em processo": [["Validação", "Enviei para o editor"], ["Finalizado", "Entreguei a versão final"]],
+      "Validação": [["Finalizado", "Editor aprovou"], ["Ajustes", "Voltou com pedidos de reescrita"]],
+      "Ajustes": [["Validação", "Reenviei para o editor"], ["Finalizado", "Entreguei a versão final"]],
+      "Finalizado": [["Em processo", "Reabrir"]],
+    },
+    explica: {
+      "Em processo": "Você está escrevendo. O prazo está correndo.",
+      "Validação": "Está com o editor. O prazo fica suspenso até ele devolver, então não conta como atraso.",
+      "Ajustes": "O editor pediu mudanças. Vale o prazo da reescrita, não o original.",
+      "Finalizado": "Entregue. Agora só falta o dinheiro cair, se ainda não caiu.",
+    },
+  },
+  editor: {
+    nome: "Editor", desc: "Edita e acompanha o material",
+    status: { "Em processo": "Editando", "Validação": "Em aprovação", "Ajustes": "Ajustes", "Finalizado": "Fechado" },
+    passos: {
+      "Em processo": [["Validação", "Enviei para aprovação"], ["Finalizado", "Fechei o material"]],
+      "Validação": [["Finalizado", "Aprovado"], ["Ajustes", "Voltou com ajustes"]],
+      "Ajustes": [["Validação", "Reenviei para aprovação"], ["Finalizado", "Fechei o material"]],
+      "Finalizado": [["Em processo", "Reabrir"]],
+    },
+    explica: {
+      "Em processo": "Você está editando. O prazo está correndo.",
+      "Validação": "Está com o autor, a coordenação ou o cliente para aprovar. O prazo fica suspenso até a resposta.",
+      "Ajustes": "Voltou com ajustes. Vale o prazo do ajuste, não o original.",
+      "Finalizado": "Material fechado. Agora só falta o dinheiro cair, se ainda não caiu.",
+    },
+  },
+  revisor: {
+    nome: "Revisor", desc: "Revisa o que já passou por autoria e edição",
+    etapas: ["Em processo", "Ajustes", "Finalizado"],
+    status: { "Em processo": "Revisando", "Validação": "Com a editora", "Ajustes": "Nova rodada", "Finalizado": "Entregue" },
+    passos: {
+      "Em processo": [["Finalizado", "Entreguei a revisão"]],
+      "Validação": [["Finalizado", "Entreguei a revisão"]],
+      "Ajustes": [["Finalizado", "Entreguei esta rodada"]],
+      "Finalizado": [["Ajustes", "Chegou nova rodada"], ["Em processo", "Reabrir"]],
+    },
+    explica: {
+      "Em processo": "Você está revisando um material que já passou por autoria e edição. O prazo está correndo.",
+      "Validação": "Está com a editora. O prazo fica suspenso.",
+      "Ajustes": "Chegou uma nova prova para revisar. Vale o prazo desta rodada.",
+      "Finalizado": "Revisão entregue. Agora só falta o dinheiro cair, se ainda não caiu.",
+    },
+  },
+  cotejo: {
+    nome: "Cotejo", desc: "Compara a prova com o original",
+    etapas: ["Em processo", "Ajustes", "Finalizado"],
+    status: { "Em processo": "Cotejando", "Validação": "Com a editora", "Ajustes": "Nova prova", "Finalizado": "Entregue" },
+    passos: {
+      "Em processo": [["Finalizado", "Entreguei o cotejo"]],
+      "Validação": [["Finalizado", "Entreguei o cotejo"]],
+      "Ajustes": [["Finalizado", "Entreguei esta prova"]],
+      "Finalizado": [["Ajustes", "Chegou nova prova"], ["Em processo", "Reabrir"]],
+    },
+    explica: {
+      "Em processo": "Você está comparando a prova com o original. O prazo está correndo.",
+      "Validação": "Está com a editora. O prazo fica suspenso.",
+      "Ajustes": "Chegou uma nova prova para cotejar. Vale o prazo desta prova.",
+      "Finalizado": "Cotejo entregue. Agora só falta o dinheiro cair, se ainda não caiu.",
+    },
+  },
+};
+export const LISTA_FUNCOES = Object.entries(FUNCOES).map(([id, f]) => ({ id, ...f }));
+// Só faz sentido para quem trabalha numa esteira de produção (freelas).
+export const temFuncoes = (profissao) => (profissao || "freela") === "freela";
+
+// Nomes que a pessoa pode trocar livremente em "Personalizar tudo".
+export function camposEditaveis(T) {
+  return [
+    ["cliente", `Como chamar ${T.cliente === BASE.cliente ? "um cliente" : "quem contrata"}`],
+    ["clientes", "No plural"],
+    ["item", `Como chamar ${T.g === "a" ? "uma" : "um"} ${T.item}`],
+    ["itens", "No plural"],
+    ...T.etapas.map((s) => [`status.${s}`, `Etapa: ${T.status[s]}`]),
+  ];
+}
+
+export const MAX_NOME = 30;
+export const limparNome = (s) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_NOME);
+
+function trocarPalavra(texto, de, para) {
+  if (!de || !para || de === para) return texto;
+  const re = new RegExp(`(^|[^\\p{L}])(${de.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})(?![\\p{L}])`, "giu");
+  return texto.replace(re, (_, antes, achado) => antes + (achado[0] === achado[0].toUpperCase() ? cap(para) : para));
+}
+
+function trocarEmTudo(v, trocas) {
+  if (typeof v === "string") return trocas.reduce((t, [de, para]) => trocarPalavra(t, de, para), v);
+  if (Array.isArray(v)) return v.map((x) => trocarEmTudo(x, trocas));
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, trocarEmTudo(x, trocas)]));
+  return v;
+}
+
+// Vocabulário final: o da profissão, depois o da função, depois os nomes escolhidos pela pessoa.
+export function personalizar(base, pref) {
+  if (!pref || typeof pref !== "object") return base;
+  const f = temFuncoes(base.id) && FUNCOES[pref.funcao];
+  let T = f
+    ? { ...base, etapas: f.etapas || base.etapas, status: { ...base.status, ...f.status }, passos: f.passos, explica: { ...base.explica, ...f.explica }, funcao: pref.funcao }
+    : { ...base };
+  const nomes = pref.nomes && typeof pref.nomes === "object" ? pref.nomes : {};
+  const n = (k) => limparNome(nomes[k]).toLowerCase();
+  // Troca "cliente"/"projeto" também nos textos e botões (plural antes do singular).
+  const trocas = [];
+  if (n("clientes")) trocas.push([base.clientes, n("clientes")]);
+  if (n("cliente")) trocas.push([base.cliente, n("cliente")]);
+  if (n("itens")) trocas.push([base.itens, n("itens")]);
+  if (n("item")) trocas.push([base.item, n("item")]);
+  if (trocas.length) {
+    const { id, nome, desc, etapas, ...resto } = T;
+    T = { id, nome, desc, etapas, ...trocarEmTudo(resto, trocas) };
+    if (n("item")) { T.item = n("item"); T.g = /a$/.test(T.item) ? "a" : "o"; }
+    if (n("itens")) T.itens = n("itens");
+    if (n("cliente")) T.cliente = n("cliente");
+    if (n("clientes")) T.clientes = n("clientes");
+  }
+  // Por último, os nomes de etapa escolhidos um a um.
+  const status = { ...T.status };
+  for (const s of Object.keys(status)) { const v = limparNome(nomes[`status.${s}`]); if (v) status[s] = cap(v); }
+  T.status = status;
+  T.personalizado = !!(f || Object.values(nomes).some((v) => limparNome(v)));
+  return T;
+}
+
+// Preferência da profissão atual, guardada em profiles.termos.
+export const prefDe = (perfil) => perfil?.termos?.[termos(perfil?.profissao).id] || null;
+export const termosDoPerfil = (perfil) => personalizar(termos(perfil?.profissao), prefDe(perfil));
+// Devolve o objeto inteiro de profiles.termos com a profissão atual mudada.
+export function comPref(perfil, mudar) {
+  const id = termos(perfil?.profissao).id;
+  const todos = perfil?.termos && typeof perfil.termos === "object" ? perfil.termos : {};
+  const atual = todos[id] || {};
+  const nova = mudar(atual);
+  const resto = { ...todos };
+  if (nova && Object.keys(nova).length) resto[id] = nova; else delete resto[id];
+  return resto;
+}

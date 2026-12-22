@@ -819,3 +819,8 @@ html.com-folha body { background: var(--veu); }
 /* Prévia da imagem de story da retrospectiva */
 .retro-story { display: block; width: min(11rem, 46%); aspect-ratio: 9 / 16; margin: 0.2rem auto 0; border: 1px solid var(--linha); box-shadow: var(--sombra); animation: entra-retro 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .folha-retro:has(.retro-story) .retro-palco { min-height: 9rem; }
+
+/* Perfil → Nomes no app: balão que pergunta a função na produção */
+.balao-funcao { margin-top: 0.9rem; padding: 0.9rem 1rem; border: 2px solid var(--acento); background: var(--fundo-3); position: relative; }
+.balao-funcao::before { content: ""; position: absolute; top: -9px; left: 1.4rem; width: 14px; height: 14px; background: var(--fundo-3); border-left: 2px solid var(--acento); border-top: 2px solid var(--acento); transform: rotate(45deg); }
+.balao-funcao p { margin: 0; }

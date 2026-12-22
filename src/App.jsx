@@ -6,7 +6,8 @@ import { diasDeTeste, hojeISO } from "./lib/prazos.js";
 import { ir, useRota, voltar } from "./lib/rota.js";
 import { useTema } from "./lib/tema.js";
 import { problemaSenha } from "./lib/validacao.js";
-import { TermosProvider, cap, daProfissao, novo, termos, trocaLiberadaEm } from "./lib/profissoes.js";
+import { TermosProvider, cap, daProfissao, novo, termos, termosDoPerfil, trocaLiberadaEm } from "./lib/profissoes.js";
+import CartaoNomes from "./components/Nomes.jsx";
 import { Avatar, Carregando, Esqueleto, Folha, FolhaSemanas, GestosContext, Icone, Marca, SemanasSeguidas, Toast, useConfirmar } from "./components/ui.jsx";
 import { FolhaCobrar } from "./components/Cobrar.jsx";
 import { CartaoRetrospectiva, FolhaRetrospectiva } from "./components/Retrospectiva.jsx";
@@ -207,7 +208,7 @@ function Principal({ sb, sessao, tema, onTema }) {
       if (prefsLembretes.ativo) await permissaoLembretes(true);
       const doAtual = daProfissao(dados.perfil.profissao);
       const daAtual = { ...dados, clientes: dados.clientes.filter(doAtual), freelas: dados.freelas.filter(doAtual), notas: dados.notas.filter(doAtual), todosFreelas: dados.freelas };
-      await agendarLembretes(planejarLembretes(daAtual, termos(dados.perfil.profissao), prefsLembretes));
+      await agendarLembretes(planejarLembretes(daAtual, termosDoPerfil(dados.perfil), prefsLembretes));
     })().catch((err) => relatar(err, "lembretes"));
   }, [dados, prefsLembretes]);
   function mudarLembretes(p) { salvarPrefs(p); setPrefsLembretes(p); }
@@ -255,7 +256,7 @@ function Principal({ sb, sessao, tema, onTema }) {
   if (!dados) return <Esqueleto />;
 
   const { perfil, clientes: todosClientes, freelas: todosFreelas, notas: todasNotas, pesquisasFeitas = [], admin = false } = dados;
-  const T = termos(perfil?.profissao);
+  const T = termosDoPerfil(perfil);
   // O que foi criado em outra profissão fica guardado e reaparece quando a pessoa volta para ela.
   const doAtual = daProfissao(perfil?.profissao);
   const visivel = (r) => doAtual(r) && !ocultos.has(r.id);
@@ -456,6 +457,7 @@ function Principal({ sb, sessao, tema, onTema }) {
       onExportar={exportar} onImportar={() => arquivo.current?.click()} onApagarDados={apagarDados} onExcluirConta={excluirConta} onSair={sairDaConta} onFeedback={abrirFeedback} admin={admin}
       cofre={<CartaoSeguranca />}
       emails={<CartaoEmails sb={sb} userId={userId} email={sessao.user.email} onAviso={avisar} />}
+      nomes={<CartaoNomes perfil={perfil} onSalvar={(t, aviso) => executar(() => api.salvarPerfil(sb, userId, { termos: t }), aviso)} />}
       lembretes={mostrarLembretes() ? <CartaoLembretes prefs={prefsLembretes} onMudar={mudarLembretes} regime={perfil.regime} /> : null} />
   );
   else {
