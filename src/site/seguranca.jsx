@@ -6,6 +6,7 @@ import "@fontsource-variable/archivo";
 import "../styles.css";
 import "./site.css";
 import { Simbolo } from "../components/ui.jsx";
+import { ligarContagemDeVisitas } from "../lib/visitas.js";
 
 export function Seguranca() {
   return (
@@ -31,7 +32,7 @@ export function Seguranca() {
             <li>Cada conta tem a sua própria chave de 256 bits. Ela fica guardada separada dos dados, num cofre de chaves (Supabase Vault), e só é entregue à própria conta, depois do login.</li>
             <li>Toda comunicação usa HTTPS. O banco de dados e as cópias de segurança são criptografados em disco.</li>
             <li>Cada conta só consegue acessar as próprias informações: essa regra é aplicada pelo próprio banco de dados.</li>
-            <li>Não vendemos, não alugamos e não compartilhamos seus dados. Não usamos para anúncios. Não usamos cookies de rastreamento.</li>
+            <li>Não vendemos, não alugamos e não compartilhamos seus dados. Não usamos para anúncios. Não usamos cookies de rastreamento nem nada que identifique você para contar visitas.</li>
           </ul>
         </section>
 
@@ -61,7 +62,7 @@ export function Seguranca() {
             <li><b>Site e app:</b> servidos pela Vercel, sempre por HTTPS. O navegador é instruído a nunca usar conexão sem criptografia (HSTS).</li>
             <li><b>Isolamento entre contas:</b> regras de segurança por linha (Row Level Security) em todas as tabelas. Mesmo que alguém tente pedir dados de outra conta direto ao banco, a resposta é vazia ou negada.</li>
             <li><b>Senhas de login:</b> guardadas pelo sistema de autenticação do Supabase em forma de hash (bcrypt), nunca em texto. Quem entra com o Google não tem senha guardada conosco.</li>
-            <li><b>Proteções do navegador:</b> política de segurança de conteúdo rígida (só código do próprio AmigoFreela roda na página), proibição de abrir o app dentro de outros sites e nenhum script de terceiros, de anúncio ou de rastreamento.</li>
+            <li><b>Proteções do navegador:</b> política de segurança de conteúdo rígida (só roda código servido pelo próprio endereço do AmigoFreela: o app e a contagem de visitas da Vercel, descrita abaixo), proibição de abrir o app dentro de outros sites e nenhum script de anúncio ou de rastreamento entre sites.</li>
             <li><b>Limites contra abuso:</b> tetos de cadastros por conta e validação de todos os campos também no banco.</li>
           </ul>
         </section>
@@ -80,12 +81,12 @@ export function Seguranca() {
             <li>cores escolhidas para clientes e tipo das notas (NFS-e, recibo…);</li>
             <li>o que você nos envia de propósito: feedbacks, respostas de pesquisas e relatórios automáticos de erro;</li>
             <li>do formulário do beta: nome, email, WhatsApp e respostas, usados para liberar seu acesso e falar com você;</li>
-            <li>no site, contagens de visitas e cliques por dia, sem cookies e sem identificar ninguém.</li>
+            <li>no site e no app, contagens de visitas e cliques por dia, sem cookies e sem identificar ninguém. Parte dessa contagem é feita pela Vercel Web Analytics, que registra a página visitada (sem nomes, valores ou números de projetos), o país, o navegador e o tipo de aparelho. Para separar visitantes, ela usa um código que muda todo dia e não permite saber quem é a pessoa.</li>
           </ul>
         </section>
 
         <section id="uso"><h2>Para que usamos os dados</h2>
-          <p>Para o app funcionar, liberar convites, falar com você sobre o beta e melhorar o produto. Não vendemos, não alugamos, não compartilhamos e não usamos para publicidade. Os fornecedores de infraestrutura (Supabase e Vercel) processam os dados apenas para hospedar o serviço.</p>
+          <p>Para o app funcionar, liberar convites, falar com você sobre o beta e melhorar o produto. Não vendemos, não alugamos, não compartilhamos e não usamos para publicidade. Os fornecedores de infraestrutura (Supabase e Vercel) processam os dados apenas para hospedar o serviço e, no caso da Vercel, contar visitas sem identificar ninguém.</p>
         </section>
 
         <section id="saude"><h2>Profissionais da saúde</h2>
@@ -122,5 +123,6 @@ export function Seguranca() {
 }
 
 if (document.getElementById("root")) {
+  ligarContagemDeVisitas();
   ReactDOM.createRoot(document.getElementById("root")).render(<React.StrictMode><Seguranca /></React.StrictMode>);
 }
