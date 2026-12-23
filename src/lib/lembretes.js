@@ -2,7 +2,7 @@
 // Lógica pura (sem Capacitor): quem agenda no aparelho é lembretesCelular.js.
 // Os lembretes são agendados no próprio celular: o conteúdo não passa por servidor.
 import { brl, diasRestantes, hojeLocal, parseISODate, prazoEfetivo } from "./prazos.js";
-import { LIMITE_MEI, fechamentoDoAno } from "../telas/Dinheiro.jsx";
+import { limiteMei, fechamentoDoAno } from "../telas/Dinheiro.jsx";
 
 export const PREFS_PADRAO = {
   ativo: true,
@@ -156,11 +156,12 @@ export function planejarLembretes(dados, T, prefs = PREFS_PADRAO, agora = new Da
   if (prefs.mei && (!regime || regime === "mei")) {
     const ano = String(hoje.getFullYear());
     const { total } = fechamentoDoAno(dados?.todosFreelas || freelas, ano);
-    const faixa = total >= LIMITE_MEI ? 100 : total >= LIMITE_MEI * 0.8 ? 80 : 0;
+    const LIMITE = limiteMei(ano);
+    const faixa = total >= LIMITE ? 100 : total >= LIMITE * 0.8 ? 80 : 0;
     if (faixa) {
       add(`mei:${ano}:${faixa}`, em(maisDias(hoje, 1), prefs.hora),
         faixa === 100 ? "Você passou do limite do MEI" : "Perto do limite do MEI",
-        `Em ${ano} já entraram ${brl(total)}, ${Math.round((total / LIMITE_MEI) * 100)}% do limite de ${brl(LIMITE_MEI)}. Vale falar com a contabilidade.`,
+        `Em ${ano} já entraram ${brl(total)}, ${Math.round((total / LIMITE) * 100)}% do limite de ${brl(LIMITE)}. Vale falar com a contabilidade.`,
         "/dinheiro", { umaVez: true });
     }
   }

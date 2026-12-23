@@ -6,8 +6,15 @@ import { comoPaga, previsaoEntrada } from "../lib/insights.js";
 import { useTermos } from "../lib/profissoes.js";
 import { TrocaDinheiro } from "./Notas.jsx";
 
-// Limite anual de faturamento do MEI em vigor quando esta versão foi feita.
-export const LIMITE_MEI = 81000;
+// Limite anual do MEI por ano (Lei Complementar 238/2026): R$ 81 mil até 2026,
+// R$ 110 mil em 2027 e R$ 140 mil a partir de 2028.
+export function limiteMei(ano) {
+  const a = Number(ano) || new Date().getFullYear();
+  if (a >= 2028) return 140000;
+  if (a === 2027) return 110000;
+  return 81000;
+}
+export const LIMITE_MEI = 81000; // limite até 2026; use limiteMei(ano) para o ano certo
 const NOMES_MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
 // Quanto entrou em cada mês de um ano (pela data em que o pagamento caiu).
@@ -28,7 +35,8 @@ export function fechamentoDoAno(freelas, ano) {
 function FechamentoAno({ freelas, regime, onRegime, onRetrospectiva }) {
   const [ano, setAno] = useState(String(new Date().getFullYear()));
   const { meses, total, anos } = fechamentoDoAno(freelas, ano);
-  const pctMei = Math.min(100, Math.round((total / LIMITE_MEI) * 100));
+  const limite = limiteMei(ano);
+  const pctMei = Math.min(100, Math.round((total / limite) * 100));
   return (
     <section className="secao fechamento" aria-labelledby="fechamento-titulo">
       <div className="secao-cabeca">
@@ -43,14 +51,14 @@ function FechamentoAno({ freelas, regime, onRegime, onRetrospectiva }) {
       </div>
       {regime === "mei" && (
         <div className="meta-mei">
-          <div className="meta-mei-texto"><b>Limite do MEI:</b> {pctMei}% do limite anual de {brlCurto(LIMITE_MEI)}</div>
+          <div className="meta-mei-texto"><b>Limite do MEI:</b> {pctMei}% do limite anual de {brlCurto(limite)}</div>
           <div className={`meta-mei-barra${pctMei >= 80 ? " alerta" : ""}`} role="meter" aria-label="Uso do limite do MEI" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pctMei}><i style={{ width: `${pctMei}%` }} /></div>
           {pctMei >= 80 && <small className="tom-cobrar">Perto do limite. Vale conversar com a contabilidade antes de passar.</small>}
         </div>
       )}
       {!regime && onRegime && (
         <div className="meta-mei">
-          <div className="meta-mei-texto">Você é MEI? Se for, o app acompanha o limite anual de {brlCurto(LIMITE_MEI)} para você.</div>
+          <div className="meta-mei-texto">Você é MEI? Se for, o app acompanha o limite anual ({brlCurto(limite)} em {ano}) para você.</div>
           <div className="botoes">
             <button type="button" className="botao pequeno" onClick={() => onRegime("mei")}>Sou MEI</button>
             <button type="button" className="botao pequeno linha" onClick={() => onRegime("outro")}>Não sou MEI</button>

@@ -1,3 +1,4 @@
+import { limiteMei } from "../telas/Dinheiro.jsx";
 import { describe, expect, it } from "vitest";
 import { planejarLembretes, PREFS_PADRAO } from "./lembretes.js";
 import { termos } from "./profissoes.js";
@@ -53,6 +54,16 @@ describe("lembretes: freelancer e serviços", () => {
     const l = achar(planejarLembretes({ freelas, clientes }, T, PREFS_PADRAO, AGORA), "mei");
     expect(l[0].titulo).toBe("Perto do limite do MEI");
     expect(l[0].texto).toMatch(/86%/);
+  });
+  it("MEI: o limite muda com o ano (R$ 81 mil até 2026, R$ 110 mil em 2027, R$ 140 mil depois)", () => {
+    expect([2025, 2026, 2027, 2028, 2030].map(limiteMei)).toEqual([81000, 81000, 110000, 140000, 140000]);
+    const freelas = [{ id: "f1", status: "Finalizado", pago: true, pago_em: "2027-06-01", valor: 70000 }];
+    const agora2027 = new Date(2027, 6, 10, 10, 0);
+    expect(achar(planejarLembretes({ freelas, clientes }, T, PREFS_PADRAO, agora2027), "mei")).toEqual([]);
+    const mais = [{ ...freelas[0], valor: 90000 }];
+    const l = achar(planejarLembretes({ freelas: mais, clientes }, T, PREFS_PADRAO, agora2027), "mei");
+    expect(l[0].titulo).toBe("Perto do limite do MEI");
+    expect(l[0].texto).toMatch(/82% do limite de R\$\s?110\.000/);
   });
   it("desligado não agenda nada; cada tipo pode ser desligado", () => {
     const freelas = [{ id: "f1", status: "Em processo", prazo: "2025-12-12" }];
