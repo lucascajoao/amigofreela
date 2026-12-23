@@ -430,7 +430,27 @@ export async function salvarLeva(sb, nome, vagas, nova) {
   return situacaoLeva(check(await sb.rpc("salvar_leva", { p_nome: nome, p_vagas: vagas, p_nova: nova })));
 }
 
+// Uso do app: o servidor guarda o dia e devolve as semanas usadas. Se a
+// migração v15 ainda não rodou ou estiver sem internet, devolve null e o app
+// segue com a contagem do aparelho.
+export async function registrarUso(sb, anteriores = []) {
+  try {
+    const { data, error } = await sb.rpc("registrar_uso", { p_anteriores: anteriores });
+    if (error) return null;
+    return Array.isArray(data) ? data : null;
+  } catch { return null; }
+}
+
 // ── Painel do beta (só administradores; o banco confere) ─────────────────────
+export async function carregarContasBeta(sb) {
+  const { data, error } = await sb.rpc("contas_beta");
+  if (error) {
+    if (/42883|PGRST202|does not exist|schema cache|não existe/i.test(`${error.code} ${error.message}`)) return null;
+    throw error;
+  }
+  return data || [];
+}
+
 export async function carregarPainel(sb) {
   const desde = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
   const [pedidos, feedbacks, pesquisas, erros, resumo, leva, site] = await Promise.all([
@@ -442,9 +462,10 @@ export async function carregarPainel(sb) {
     levaAtual(sb),
     sb.from("site_eventos").select("*").gte("dia", desde),
   ]);
+  const contas = await carregarContasBeta(sb).catch(() => null);
   return {
     pedidos: check(pedidos) || [], feedbacks: check(feedbacks) || [], pesquisas: check(pesquisas) || [],
-    erros: check(erros) || [], resumo: check(resumo) || {}, leva, site: opcional(site),
+    erros: check(erros) || [], resumo: check(resumo) || {}, leva, site: opcional(site), contas,
   };
 }
 

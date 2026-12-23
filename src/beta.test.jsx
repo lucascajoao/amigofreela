@@ -266,3 +266,34 @@ describe("aviso do desconto do beta", () => {
     cleanup();
   });
 });
+
+describe("contas do beta no servidor", () => {
+  it("o app registra o dia de uso no servidor ao abrir", async () => {
+    const sb = await entrar();
+    await waitFor(() => expect(sb.db.tables.uso_dias.length).toBe(1));
+  });
+
+  it("o Painel mostra as contas do beta, com situação e descontos", async () => {
+    const sb = await entrar({ admin: true });
+    await waitFor(() => expect(sb.db.tables.uso_dias.length).toBe(1));
+    fireEvent.click(await screen.findByRole("link", { name: /Painel beta/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Contas do beta/ }));
+    expect(await screen.findByText(/no beta desde/)).toBeTruthy();
+    expect(screen.getByText(/dias por semana nas últimas 4/)).toBeTruthy();
+  });
+
+  it("resumoConta separa quem usa, quem esfria e quem parou, e calcula os descontos", async () => {
+    const { resumoConta } = await import("./telas/Painel.jsx");
+    const agora = new Date(2027, 0, 20, 12);
+    const seisSemanas = ["2026-12-14", "2026-12-21", "2026-12-28", "2027-01-04", "2027-01-11", "2027-01-18"];
+    const r = resumoConta({ dias: seisSemanas, feedbacks: 1, pesquisas: 0 }, agora);
+    expect(r.situacao).toBe("usando");
+    expect(r.ganha70).toBe(true);
+    expect(r.ganha50).toBe(true);
+    expect(resumoConta({ dias: ["2027-01-10"] }, agora).situacao).toBe("esfriando");
+    const parado = resumoConta({ dias: ["2026-12-21"] }, agora);
+    expect(parado.situacao).toBe("parado");
+    expect(parado.ganha70).toBe(false);
+    expect(resumoConta({ dias: [] }, agora).situacao).toBe("parado");
+  });
+});

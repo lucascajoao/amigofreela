@@ -6,6 +6,7 @@ import { primeiroNome } from "../lib/prazos.js";
 import { baixarCSV } from "../lib/relatorios.js";
 import { Chip, Icone } from "../components/ui.jsx";
 import { TIPOS_FEEDBACK } from "./Feedback.jsx";
+import { SEMANAS_DESCONTO, semanaDe, sequenciaNoBeta } from "../lib/semanas.js";
 
 const PROFISSAO = { freela: "Freelancer", servicos: "Serviços", saude: "Saúde", psicologia: "Psicologia", aulas: "Aulas", outra: "Outra" };
 const TIPO = Object.fromEntries(TIPOS_FEEDBACK.map(([k, r]) => [k, r]));
@@ -53,6 +54,7 @@ export default function Painel({ sb, perfil, onAviso }) {
   const pendentes = dados.pedidos.filter((p) => p.status === "pendente").length;
   const novos = dados.feedbacks.filter((f) => f.status === "novo").length;
   const ABAS = [
+    ["contas", "Contas do beta", dados.contas ? dados.contas.filter((c) => resumoConta(c).situacao === "parado").length : null],
     ["espera", "Lista de espera", pendentes],
     ["feedbacks", "Feedbacks", novos],
     ["pesquisas", "Pesquisas", dados.pesquisas.length],
@@ -69,6 +71,7 @@ export default function Painel({ sb, perfil, onAviso }) {
       <div className="chips rolar painel-abas" role="group" aria-label="Seções do painel">
         {ABAS.map(([k, r, n]) => <Chip key={k} ativo={aba === k} onClick={() => setAba(k)}>{r}{n ? <b> {n}</b> : null}</Chip>)}
       </div>
+      {aba === "contas" && <ContasBeta contas={dados.contas} />}
       {aba === "espera" && <ListaEspera sb={sb} leva={dados.leva} pedidos={dados.pedidos} comConta={dados.resumo.emails_com_conta || []} remetente={primeiroNome(perfil.nome)} agir={agir} />}
       {aba === "feedbacks" && <Feedbacks feedbacks={dados.feedbacks} agir={agir} sb={sb} />}
       {aba === "pesquisas" && <Pesquisas pesquisas={dados.pesquisas} />}
@@ -167,6 +170,81 @@ function ListaEspera({ sb, leva, pedidos, comConta, remetente, agir }) {
             </li>
           );
         })}
+      </ul>
+    </section>
+  );
+}
+
+// ── Contas do beta: quem está usando, quem parou e quem ganha desconto ─────────
+const DIA_MS = 86400000;
+const dataCurta = (iso) => (iso ? new Date(String(iso).length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" }) : "");
+export const SITUACOES = [["usando", "Usando"], ["esfriando", "Esfriando"], ["parado", "Parado"]];
+
+// Resume uma conta para o Painel. "Usando": abriu o app nos últimos 7 dias;
+// "Esfriando": de 8 a 14 dias; "Parado": mais de 14 dias ou nunca.
+export function resumoConta(c, agora = new Date()) {
+  const dias = (c.dias || []).map((d) => String(d).slice(0, 10)).sort();
+  const datas = [dias[dias.length - 1] && `${dias[dias.length - 1]}T12:00:00`, c.ultimo_trabalho, c.ultimo_login].filter(Boolean);
+  const ultimo = datas.length ? new Date(Math.max(...datas.map((d) => new Date(d).getTime()))) : null;
+  const semUso = ultimo ? Math.floor((agora - ultimo) / DIA_MS) : null;
+  const situacao = semUso === null || semUso > 14 ? "parado" : semUso > 7 ? "esfriando" : "usando";
+  const limite = new Date(agora.getTime() - 28 * DIA_MS).toISOString().slice(0, 10);
+  const ultimas4 = dias.filter((d) => d > limite).length;
+  const semanas = [...new Set(dias.map((d) => semanaDe(new Date(`${d}T12:00:00`))))];
+  const seq = sequenciaNoBeta(semanas, agora);
+  const feedbacks = Number(c.feedbacks || 0) + Number(c.pesquisas || 0);
+  return {
+    ultimo, semUso, situacao,
+    diasPorSemana: Math.round((ultimas4 / 4) * 10) / 10,
+    diasDeUso: dias.length,
+    seguidas: seq.seguidas, maior: seq.maior,
+    feedbacks, ganha50: feedbacks > 0, ganha70: seq.maior >= SEMANAS_DESCONTO,
+  };
+}
+
+function ContasBeta({ contas }) {
+  const [filtro, setFiltro] = useState("todos");
+  const lista = useMemo(() => (contas || []).map((c) => ({ c, r: resumoConta(c) })), [contas]);
+  if (!contas) return <p className="vazio">Rode a migração v15 no Supabase para ver as contas do beta.</p>;
+  const visiveis = lista.filter(({ r }) => filtro === "todos" || (filtro === "desconto70" ? r.ganha70 : filtro === "desconto50" ? r.ganha50 : r.situacao === filtro));
+
+  function exportar() {
+    const esc = (v) => { const s = String(v ?? ""); return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const cab = ["Nome", "Email", "Plano", "Profissão", "No beta desde", "Último uso", "Dias sem usar", "Situação", "Dias de uso (total)", "Dias por semana (últimas 4)", "Semanas seguidas agora", "Maior sequência no beta", "Feedbacks e pesquisas", "50%", "70%", "Trabalhos", "Clientes", "Notas"];
+    const linhas = lista.map(({ c, r }) => [c.nome, c.email, c.plano, PROFISSAO[c.profissao] || c.profissao, dataCurta(c.beta_desde), r.ultimo ? dataCurta(r.ultimo.toISOString()) : "", r.semUso ?? "", r.situacao, r.diasDeUso, String(r.diasPorSemana).replace(".", ","), r.seguidas, r.maior, r.feedbacks, r.ganha50 ? "sim" : "não", r.ganha70 ? "sim" : "não", c.trabalhos, c.clientes, c.notas].map(esc).join(";"));
+    baixarCSV(`amigofreela-contas-beta-${new Date().toISOString().slice(0, 10)}.csv`, [cab.join(";"), ...linhas].join("\n"));
+  }
+
+  const conta = (f) => lista.filter(({ r }) => f(r)).length;
+  return (
+    <section className="painel-secao">
+      <p className="painel-dica">O uso conta a partir desta versão. Antes dela, o último uso vem do último login ou do último trabalho mexido.</p>
+      <div className="painel-filtros">
+        <div className="chips" role="group" aria-label="Filtrar contas">
+          <Chip ativo={filtro === "todos"} onClick={() => setFiltro("todos")}>Todas <b>{lista.length}</b></Chip>
+          {SITUACOES.map(([k, r]) => <Chip key={k} ativo={filtro === k} onClick={() => setFiltro(k)}>{r} <b>{conta((x) => x.situacao === k)}</b></Chip>)}
+          <Chip ativo={filtro === "desconto50"} onClick={() => setFiltro("desconto50")}>50% <b>{conta((x) => x.ganha50)}</b></Chip>
+          <Chip ativo={filtro === "desconto70"} onClick={() => setFiltro("desconto70")}>70% <b>{conta((x) => x.ganha70)}</b></Chip>
+        </div>
+        <button type="button" className="ligacao" onClick={exportar}><Icone nome="baixar" width="16" height="16" /> Planilha</button>
+      </div>
+      {!visiveis.length && <p className="vazio">Nenhuma conta aqui.</p>}
+      <ul className="painel-lista">
+        {visiveis.map(({ c, r }) => (
+          <li key={c.id} className="painel-item">
+            <div className="painel-topo">
+              <strong>{c.nome || c.email}</strong>
+              <span className={`selo-simples ${r.situacao === "usando" ? "ok" : ""}`}>{SITUACOES.find(([k]) => k === r.situacao)[1]}</span>
+              {r.ganha50 && <span className="selo-simples">50%</span>}
+              {r.ganha70 && <span className="selo-simples ok">70%</span>}
+              <small>no beta desde {dataCurta(c.beta_desde)}</small>
+            </div>
+            <p className="painel-contato">{c.email}{c.plano !== "beta" ? ` · plano ${c.plano}` : ""}</p>
+            <p><b>Último uso:</b> {r.ultimo ? `${dataCurta(r.ultimo.toISOString())} (${r.semUso === 0 ? "hoje" : r.semUso === 1 ? "ontem" : `há ${r.semUso} dias`})` : "nunca"} · <b>{String(r.diasPorSemana).replace(".", ",")}</b> dias por semana nas últimas 4</p>
+            <p><b>Semanas seguidas:</b> {r.seguidas} agora, {r.maior} no máximo · <b>Feedbacks e pesquisas:</b> {r.feedbacks}</p>
+            <p><b>No app:</b> {c.trabalhos} trabalhos, {c.clientes} clientes, {c.notas} notas</p>
+          </li>
+        ))}
       </ul>
     </section>
   );

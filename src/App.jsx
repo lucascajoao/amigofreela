@@ -12,7 +12,7 @@ import { Avatar, Carregando, Esqueleto, Folha, FolhaSemanas, GestosContext, Icon
 import { FolhaCobrar } from "./components/Cobrar.jsx";
 import { CartaoRetrospectiva, FolhaRetrospectiva } from "./components/Retrospectiva.jsx";
 import { epocaDeRetrospectiva, retrospectiva } from "./lib/insights.js";
-import { registrarSemana } from "./lib/semanas.js";
+import { juntarSemanas, lerSemanas, registrarSemana } from "./lib/semanas.js";
 import Auth from "./components/Auth.jsx";
 import Onboarding from "./components/Onboarding.jsx";
 import Hoje from "./telas/Hoje.jsx";
@@ -148,7 +148,14 @@ function Principal({ sb, sessao, tema, onTema }) {
     const seq = registrarSemana(userId);
     setSemanas(seq);
     if (seq.marco) setTimeout(() => comemorar(`${seq.marco} semanas seguidas usando o AmigoFreela`), 900);
-  }, [userId, comemorar]);
+    // O servidor guarda o dia de uso (para o Painel e o desconto do beta) e
+    // devolve as semanas, que valem também se a pessoa trocar de aparelho.
+    let ativo = true;
+    api.registrarUso(sb, lerSemanas(userId)).then((doServidor) => {
+      if (ativo && doServidor) setSemanas((s) => ({ ...juntarSemanas(userId, doServidor), marco: s?.marco || null }));
+    });
+    return () => { ativo = false; };
+  }, [userId, comemorar, sb]);
 
   // Excluir com "Desfazer": o item some na hora e só é apagado de verdade depois
   // de alguns segundos. Se a pessoa sair do app antes, a exclusão vai na hora.

@@ -122,7 +122,7 @@ class Query {
 }
 
 export function criarFakeSupabase({ cofreAutomatico = true } = {}) {
-  const db = { cofreAutomatico, chaves: {}, users: {}, tables: { cofres: [], profiles: [], clients: [], freelances: [], notas: [], feedbacks: [], pesquisas: [], erros: [], admins: [], beta_pedidos: [], levas: [], site_eventos: [], email_avisos: [] } };
+  const db = { cofreAutomatico, chaves: {}, users: {}, tables: { cofres: [], profiles: [], clients: [], freelances: [], notas: [], feedbacks: [], pesquisas: [], erros: [], admins: [], beta_pedidos: [], levas: [], site_eventos: [], email_avisos: [], uso_dias: [] } };
   db.auth = new FakeAuth(db);
   const levaAtual = () => {
     const l = db.tables.levas[db.tables.levas.length - 1];
@@ -145,6 +145,29 @@ export function criarFakeSupabase({ cofreAutomatico = true } = {}) {
       if (args.p_nova || !db.tables.levas.length) db.tables.levas.push({ nome: args.p_nome.trim(), vagas: args.p_vagas, aberta_em: new Date(Date.now() + 1).toISOString() });
       else Object.assign(db.tables.levas[db.tables.levas.length - 1], { nome: args.p_nome.trim(), vagas: args.p_vagas });
       return { data: levaAtual(), error: null };
+    }
+    if (nome === "registrar_uso") {
+      const uid = db.auth.session?.user.id;
+      if (!uid) return { data: null, error: { message: "Entre na sua conta." } };
+      const d = new Date(); const hoje = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+      if (!db.tables.uso_dias.some((u) => u.user_id === uid && u.dia === hoje)) db.tables.uso_dias.push({ user_id: uid, dia: hoje });
+      const segunda = (iso) => { const x = new Date(`${iso}T12:00:00`); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
+      return { data: [...new Set(db.tables.uso_dias.filter((u) => u.user_id === uid).map((u) => segunda(u.dia)))].sort(), error: null };
+    }
+    if (nome === "contas_beta") {
+      const uid = db.auth.session?.user.id;
+      if (!db.tables.admins.some((a) => a.user_id === uid)) return { data: null, error: { message: "Só para administradores." } };
+      const emailDe = (id) => Object.entries(db.users).find(([, u]) => u.user.id === id)?.[0] || "";
+      return {
+        data: db.tables.profiles.filter((p) => p.plano === "beta" || p.beta_desde).map((p) => ({
+          id: p.id, nome: p.nome, email: emailDe(p.id), plano: p.plano, profissao: p.profissao, created_at: p.created_at, beta_desde: p.beta_desde || p.created_at,
+          feedbacks: db.tables.feedbacks.filter((f) => f.user_id === p.id).length, pesquisas: db.tables.pesquisas.filter((f) => f.user_id === p.id).length,
+          dias: db.tables.uso_dias.filter((u) => u.user_id === p.id).map((u) => u.dia).sort(),
+          trabalhos: db.tables.freelances.filter((f) => f.user_id === p.id).length, clientes: db.tables.clients.filter((f) => f.user_id === p.id).length,
+          notas: db.tables.notas.filter((f) => f.user_id === p.id).length, ultimo_trabalho: null, ultimo_login: null,
+        })),
+        error: null,
+      };
     }
     if (nome === "resumo_beta") {
       return { data: { contas: db.tables.profiles.length, com_projeto: new Set(db.tables.freelances.map((f) => f.user_id)).size, ativos_7d: 0, por_profissao: {}, emails_com_conta: Object.keys(db.users) }, error: null };
