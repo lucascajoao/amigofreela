@@ -297,3 +297,24 @@ describe("contas do beta no servidor", () => {
     expect(resumoConta({ dias: [] }, agora).situacao).toBe("parado");
   });
 });
+
+describe("e-mails do Painel", () => {
+  it("cria, desliga e apaga um e-mail", async () => {
+    const sb = await entrar({ admin: true });
+    fireEvent.click(await screen.findByRole("link", { name: /Painel beta/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^E-mails/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Novo e-mail/ }));
+    fireEvent.change(screen.getByLabelText(/Nome \(só você vê\)/), { target: { value: "Teste" } });
+    fireEvent.change(screen.getByLabelText(/Assunto/), { target: { value: "Oi {nome}" } });
+    fireEvent.change(screen.getByLabelText(/Texto \(deixe/), { target: { value: "Faz uns dias." } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(sb.db.tables.emails_auto.length).toBe(1));
+    expect(sb.db.tables.emails_auto[0]).toMatchObject({ nome: "Teste", gatilho: "parado", dias: 3, ativo: true });
+    fireEvent.click(await screen.findByRole("button", { name: "Desligar" }));
+    await waitFor(() => expect(sb.db.tables.emails_auto[0].ativo).toBe(false));
+    const confirmar = window.confirm; window.confirm = () => true;
+    fireEvent.click(await screen.findByRole("button", { name: "Apagar" }));
+    await waitFor(() => expect(sb.db.tables.emails_auto.length).toBe(0));
+    window.confirm = confirmar;
+  });
+});

@@ -136,3 +136,14 @@ describe("logo", () => {
     }
   });
 });
+
+describe("e-mails editáveis no Painel", () => {
+  it("troca {nome}, separa parágrafos e mantém o link de sair", async () => {
+    const { emailAuto } = await import("../../supabase/functions/_shared/emails.js");
+    const e = emailAuto({ nome: "Ana Souza", assunto: "Oi {nome}, tudo bem?", corpo: "Faz uns dias.\n\nUm abraço,\nLucas", botao: "Abrir", linkApp: "https://app", linkSair: "https://sair" });
+    expect(e.assunto).toBe("Oi Ana, tudo bem?");
+    expect(e.html).toContain("Faz uns dias.");
+    expect(e.html).toContain("Um abraço,<br>Lucas");
+    expect(e.texto).toContain("Parar de receber: https://sair");
+  });
+});

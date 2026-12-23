@@ -55,6 +55,7 @@ export default function Painel({ sb, perfil, onAviso }) {
   const novos = dados.feedbacks.filter((f) => f.status === "novo").length;
   const ABAS = [
     ["contas", "Contas do beta", dados.contas ? dados.contas.filter((c) => resumoConta(c).situacao === "parado").length : null],
+    ["emails", "E-mails", null],
     ["espera", "Lista de espera", pendentes],
     ["feedbacks", "Feedbacks", novos],
     ["pesquisas", "Pesquisas", dados.pesquisas.length],
@@ -72,6 +73,7 @@ export default function Painel({ sb, perfil, onAviso }) {
         {ABAS.map(([k, r, n]) => <Chip key={k} ativo={aba === k} onClick={() => setAba(k)}>{r}{n ? <b> {n}</b> : null}</Chip>)}
       </div>
       {aba === "contas" && <ContasBeta contas={dados.contas} />}
+      {aba === "emails" && <EmailsAuto sb={sb} dados={dados.emailsAuto} agir={agir} />}
       {aba === "espera" && <ListaEspera sb={sb} leva={dados.leva} pedidos={dados.pedidos} comConta={dados.resumo.emails_com_conta || []} remetente={primeiroNome(perfil.nome)} agir={agir} />}
       {aba === "feedbacks" && <Feedbacks feedbacks={dados.feedbacks} agir={agir} sb={sb} />}
       {aba === "pesquisas" && <Pesquisas pesquisas={dados.pesquisas} />}
@@ -243,6 +245,84 @@ function ContasBeta({ contas }) {
             <p><b>Último uso:</b> {r.ultimo ? `${dataCurta(r.ultimo.toISOString())} (${r.semUso === 0 ? "hoje" : r.semUso === 1 ? "ontem" : `há ${r.semUso} dias`})` : "nunca"} · <b>{String(r.diasPorSemana).replace(".", ",")}</b> dias por semana nas últimas 4</p>
             <p><b>Semanas seguidas:</b> {r.seguidas} agora, {r.maior} no máximo · <b>Feedbacks e pesquisas:</b> {r.feedbacks}</p>
             <p><b>No app:</b> {c.trabalhos} trabalhos, {c.clientes} clientes, {c.notas} notas</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// ── E-mails para quem parou e pedido de feedback (o servidor manda sozinho) ───
+const GATILHOS = { parado: "Parou de usar", feedback: "Pedido de feedback" };
+const VAZIO_EMAIL = { nome: "", gatilho: "parado", dias: 3, assunto: "", corpo: "", botao: "Abrir o AmigoFreela", ativo: true };
+
+function EmailsAuto({ sb, dados, agir }) {
+  const [editando, setEditando] = useState(null);
+  const [erro, setErro] = useState("");
+  if (!dados) return <p className="vazio">Rode a migração v15 no Supabase para editar os e-mails.</p>;
+  const enviados = (id) => dados.envios.filter((e) => e.email_id === id).length;
+  const lista = [...dados.emails].sort((a, b) => a.gatilho.localeCompare(b.gatilho) || a.dias - b.dias);
+
+  async function salvar(ev) {
+    ev.preventDefault();
+    const e = editando;
+    const dias = Number(e.dias);
+    if (!e.nome.trim() || !e.assunto.trim() || !e.corpo.trim()) { setErro("Preencha nome, assunto e texto."); return; }
+    if (!Number.isInteger(dias) || dias < 1 || dias > 120) { setErro("Os dias vão de 1 a 120."); return; }
+    setErro("");
+    await agir(() => api.salvarEmailAuto(sb, { ...e, dias, nome: e.nome.trim(), assunto: e.assunto.trim(), corpo: e.corpo.trim(), botao: (e.botao || "").trim() || "Abrir o AmigoFreela" }), e.id ? "E-mail atualizado" : "E-mail criado");
+    setEditando(null);
+  }
+
+  if (editando) {
+    const set = (k) => (ev) => setEditando({ ...editando, [k]: ev.target.type === "checkbox" ? ev.target.checked : ev.target.value });
+    return (
+      <form className="painel-secao form-email-auto" onSubmit={salvar}>
+        <label>Nome (só você vê)<input value={editando.nome} onChange={set("nome")} maxLength={80} /></label>
+        <label>Quando vai
+          <select value={editando.gatilho} onChange={set("gatilho")}>
+            <option value="parado">Quem parou de usar</option>
+            <option value="feedback">Pedido de feedback</option>
+          </select>
+        </label>
+        <label>{editando.gatilho === "parado" ? "Dias sem abrir o app" : "Dias de uso no total"}<input type="number" min="1" max="120" value={editando.dias} onChange={set("dias")} /></label>
+        <label>Assunto<input value={editando.assunto} onChange={set("assunto")} maxLength={150} /></label>
+        <label>Texto (deixe uma linha em branco entre os parágrafos; {"{nome}"} vira o primeiro nome)
+          <textarea rows={10} value={editando.corpo} onChange={set("corpo")} maxLength={4000} />
+        </label>
+        <label>Texto do botão<input value={editando.botao} onChange={set("botao")} maxLength={40} /></label>
+        <label className="linha-check"><input type="checkbox" checked={editando.ativo} onChange={set("ativo")} /> Ligado</label>
+        <p className="painel-dica">O e-mail abre com &quot;Oi, nome!&quot; e leva o botão para o app e o link de parar de receber.</p>
+        {erro && <p className="aviso" role="alert">{erro}</p>}
+        <div className="botoes">
+          <button type="submit" className="botao">Salvar</button>
+          <button type="button" className="botao linha" onClick={() => { setEditando(null); setErro(""); }}>Cancelar</button>
+        </div>
+      </form>
+    );
+  }
+
+  return (
+    <section className="painel-secao">
+      <p className="painel-dica">Saem sozinhos para contas do beta, das 9h às 20h: no máximo um e-mail do AmigoFreela por dia, nunca dois destes em menos de 3 dias e no máximo 3 por pausa. Quem volta a usar zera a contagem. Quem desligou os lembretes em Perfil → E-mails ou clicou em parar de receber não recebe.</p>
+      <div className="botoes"><button type="button" className="botao" onClick={() => setEditando({ ...VAZIO_EMAIL })}><Icone nome="mais" /> Novo e-mail</button></div>
+      {!lista.length && <p className="vazio">Nenhum e-mail criado.</p>}
+      <ul className="painel-lista">
+        {lista.map((e) => (
+          <li key={e.id} className="painel-item">
+            <div className="painel-topo">
+              <strong>{e.nome}</strong>
+              <span className="selo-simples">{GATILHOS[e.gatilho]} · {e.dias} {e.dias === 1 ? "dia" : "dias"}</span>
+              <span className={`selo-simples ${e.ativo ? "ok" : ""}`}>{e.ativo ? "Ligado" : "Desligado"}</span>
+              <small>{enviados(e.id)} enviados</small>
+            </div>
+            <p><b>Assunto:</b> {e.assunto}</p>
+            <p className="painel-corpo-email">{e.corpo}</p>
+            <div className="botoes">
+              <button type="button" className="botao pequeno linha" onClick={() => setEditando({ ...e })}>Editar</button>
+              <button type="button" className="botao pequeno linha" onClick={() => agir(() => api.salvarEmailAuto(sb, { id: e.id, ativo: !e.ativo }), e.ativo ? "E-mail desligado" : "E-mail ligado")}>{e.ativo ? "Desligar" : "Ligar"}</button>
+              <button type="button" className="ligacao" onClick={() => { if (window.confirm(`Apagar o e-mail "${e.nome}"?`)) agir(() => api.excluirEmailAuto(sb, e.id), "E-mail apagado"); }}>Apagar</button>
+            </div>
           </li>
         ))}
       </ul>

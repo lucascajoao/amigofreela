@@ -826,3 +826,12 @@ html.com-folha body { background: var(--veu); }
 .balao-funcao { margin-top: 0.9rem; padding: 0.9rem 1rem; border: 2px solid var(--acento); background: var(--fundo-3); position: relative; }
 .balao-funcao::before { content: ""; position: absolute; top: -9px; left: 1.4rem; width: 14px; height: 14px; background: var(--fundo-3); border-left: 2px solid var(--acento); border-top: 2px solid var(--acento); transform: rotate(45deg); }
 .balao-funcao p { margin: 0; }
+
+/* Painel: e-mails automáticos */
+.form-email-auto { display: grid; gap: 0.9rem; max-width: 40rem; }
+.form-email-auto label { display: grid; gap: 0.35rem; font-size: 0.92rem; color: var(--tinta-2); }
+.form-email-auto input, .form-email-auto select, .form-email-auto textarea { font: inherit; color: var(--tinta); background: var(--fundo-2); border: 1px solid var(--linha, rgba(127,127,127,.35)); border-radius: 10px; padding: 0.6rem 0.75rem; }
+.form-email-auto textarea { resize: vertical; line-height: 1.5; }
+.form-email-auto .linha-check { display: flex; align-items: center; gap: 0.5rem; color: var(--tinta); }
+.form-email-auto .linha-check input { width: auto; }
+.painel-corpo-email { white-space: pre-line; color: var(--tinta-2); font-size: 0.92rem; }

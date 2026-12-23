@@ -451,6 +451,25 @@ export async function carregarContasBeta(sb) {
   return data || [];
 }
 
+// E-mails do Painel (quem parou de usar, pedido de feedback). null = migração v15 ainda não rodou.
+export async function carregarEmailsAuto(sb) {
+  const [emails, envios] = await Promise.all([
+    sb.from("emails_auto").select("*").order("criado_em", { ascending: true }),
+    sb.from("emails_auto_envios").select("email_id, enviado_em"),
+  ]);
+  if (emails.error && /42P01|PGRST20|does not exist|schema cache/i.test(`${emails.error.code} ${emails.error.message}`)) return null;
+  return { emails: check(emails) || [], envios: opcional(envios) };
+}
+const CAMPOS_EMAIL_AUTO = ["nome", "gatilho", "dias", "assunto", "corpo", "botao", "ativo"];
+export async function salvarEmailAuto(sb, e) {
+  const campos = Object.fromEntries(CAMPOS_EMAIL_AUTO.filter((k) => k in e).map((k) => [k, e[k]]));
+  if (e.id) return check(await sb.from("emails_auto").update({ ...campos, atualizado_em: new Date().toISOString() }).eq("id", e.id));
+  return check(await sb.from("emails_auto").insert(campos));
+}
+export async function excluirEmailAuto(sb, id) {
+  return check(await sb.from("emails_auto").delete().eq("id", id));
+}
+
 export async function carregarPainel(sb) {
   const desde = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
   const [pedidos, feedbacks, pesquisas, erros, resumo, leva, site] = await Promise.all([
@@ -462,10 +481,10 @@ export async function carregarPainel(sb) {
     levaAtual(sb),
     sb.from("site_eventos").select("*").gte("dia", desde),
   ]);
-  const contas = await carregarContasBeta(sb).catch(() => null);
+  const [contas, emailsAuto] = await Promise.all([carregarContasBeta(sb).catch(() => null), carregarEmailsAuto(sb).catch(() => null)]);
   return {
     pedidos: check(pedidos) || [], feedbacks: check(feedbacks) || [], pesquisas: check(pesquisas) || [],
-    erros: check(erros) || [], resumo: check(resumo) || {}, leva, site: opcional(site), contas,
+    erros: check(erros) || [], resumo: check(resumo) || {}, leva, site: opcional(site), contas, emailsAuto,
   };
 }
 

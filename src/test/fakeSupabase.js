@@ -7,7 +7,7 @@ import { chaveDeB64, config as configCofre, guardarNoAparelho, novaChaveB64 } fr
 configCofre.iteracoes = 1000; // nos testes, rápido; no app, 600 mil
 export const SENHA_COFRE_TESTE = "cofre-teste-1";
 let seq = 0;
-const ADMIN_VE = ["feedbacks", "pesquisas", "erros", "beta_pedidos", "site_eventos"];
+const ADMIN_VE = ["feedbacks", "pesquisas", "erros", "beta_pedidos", "site_eventos", "emails_auto", "emails_auto_envios"];
 const uid = () => `id-${++seq}`;
 
 class FakeAuth {
@@ -122,7 +122,7 @@ class Query {
 }
 
 export function criarFakeSupabase({ cofreAutomatico = true } = {}) {
-  const db = { cofreAutomatico, chaves: {}, users: {}, tables: { cofres: [], profiles: [], clients: [], freelances: [], notas: [], feedbacks: [], pesquisas: [], erros: [], admins: [], beta_pedidos: [], levas: [], site_eventos: [], email_avisos: [], uso_dias: [] } };
+  const db = { cofreAutomatico, chaves: {}, users: {}, tables: { cofres: [], profiles: [], clients: [], freelances: [], notas: [], feedbacks: [], pesquisas: [], erros: [], admins: [], beta_pedidos: [], levas: [], site_eventos: [], email_avisos: [], uso_dias: [], emails_auto: [], emails_auto_envios: [] } };
   db.auth = new FakeAuth(db);
   const levaAtual = () => {
     const l = db.tables.levas[db.tables.levas.length - 1];
