@@ -304,7 +304,7 @@ function EmailsAuto({ sb, dados, agir }) {
 
   return (
     <section className="painel-secao">
-      <p className="painel-dica">Saem sozinhos para contas do beta, das 9h às 20h: no máximo um e-mail do AmigoFreela por dia, nunca dois destes em menos de 3 dias e no máximo 3 por pausa. Quem volta a usar zera a contagem. Quem desligou os lembretes em Perfil → E-mails ou clicou em parar de receber não recebe.</p>
+      <p className="painel-dica">Saem sozinhos para contas do beta, das 9h às 20h: no máximo um e-mail do AmigoFreela por dia e nunca dois destes em menos de 3 dias. Cada e-mail ligado vai uma vez por pausa, e quem volta a usar zera a contagem. Quem desligou os lembretes em Perfil → E-mails ou clicou em parar de receber não recebe.</p>
       <div className="botoes"><button type="button" className="botao" onClick={() => setEditando({ ...VAZIO_EMAIL })}><Icone nome="mais" /> Novo e-mail</button></div>
       {!lista.length && <p className="vazio">Nenhum e-mail criado.</p>}
       <ul className="painel-lista">
