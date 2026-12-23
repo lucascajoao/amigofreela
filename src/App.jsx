@@ -560,7 +560,7 @@ function Principal({ sb, sessao, tema, onTema }) {
           onFechar={() => setCobrando(null)} onPago={(f) => { setCobrando(null); onPago(f); }} />
       )}
       {retroAno && <FolhaRetrospectiva ano={retroAno} freelas={freelas} clientesPorId={clientesPorId} perfil={perfil} onFechar={() => setRetroAno(null)} onAviso={avisar} />}
-      {verSemanas && semanas && <FolhaSemanas seq={semanas} onFechar={() => setVerSemanas(false)} />}
+      {verSemanas && semanas && <FolhaSemanas seq={semanas} beta={perfil?.plano === "beta"} onFechar={() => setVerSemanas(false)} />}
       {primeiroFeito && (
         <Folha titulo="Pronto, está anotado" onFechar={() => setPrimeiroFeito(false)}>
           <p>Daqui para frente o app cuida disso com você:</p>

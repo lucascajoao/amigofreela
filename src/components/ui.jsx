@@ -352,13 +352,23 @@ export function SemanasSeguidas({ seq, onAbrir }) {
   );
 }
 
-export function FolhaSemanas({ seq, onFechar }) {
+// Desconto do beta: 6 semanas seguidas durante o beta valem 70% no lançamento.
+export const SEMANAS_DESCONTO = 6;
+
+export function FolhaSemanas({ seq, onFechar, beta = false }) {
+  const faltam = Math.max(0, SEMANAS_DESCONTO - (seq?.seguidas || 0));
   return (
     <Folha titulo="Semanas seguidas" onFechar={onFechar}>
       <p>Cada semana em que você abre o app conta. Uma olhada por semana já mantém seus prazos e pagamentos em dia.</p>
       <p>A cada 4 semanas seguidas você ganha uma folga. Se faltar uma semana (férias, semana corrida), a folga segura a sequência.</p>
       <SemanasSeguidas seq={seq} />
       <p className="painel-dica">Os quadradinhos são as últimas 8 semanas: cheio é semana em que você entrou, listrado é folga usada.</p>
+      {beta && (
+        <p className="semanas-presente">
+          Durante o beta, que é grátis, 6 semanas seguidas valem 70% de desconto quando o app for lançado.{" "}
+          {faltam === 0 ? "Você já chegou às 6 semanas." : `Faltam ${faltam === 1 ? "1 semana" : `${faltam} semanas`}.`}
+        </p>
+      )}
       <div className="botoes pilha"><button type="button" className="botao" data-fechar onClick={onFechar}>Entendi</button></div>
     </Folha>
   );

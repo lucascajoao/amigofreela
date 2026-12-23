@@ -422,6 +422,8 @@ input[type="date"] { min-height: 3rem; }
 .plano-box { background: var(--fundo-2); border-left: 6px solid var(--acento); padding: 1rem 1.1rem; display: grid; gap: 0.3rem; }
 .plano-box strong { font-family: var(--display); font-weight: 400; font-size: 1.9rem; line-height: 1; color: var(--acento); }
 .plano-box p { color: var(--tinta-2); font-size: 0.92rem; }
+.plano-box .plano-presente { color: var(--tinta); }
+.semanas-presente { border-left: 4px solid var(--acento); padding: 0.2rem 0 0.2rem 0.8rem; margin: 0 0 1rem; }
 .temas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
 .temas button { background: var(--f); color: var(--t); border: 2px solid var(--linha); padding: 0.8rem 0.5rem 0.6rem; font-family: var(--display); font-size: 1.3rem; letter-spacing: 0.04em; display: grid; gap: 0.3rem; justify-items: center; }
 .temas button i { width: 1.6rem; height: 0.45rem; background: var(--a); }

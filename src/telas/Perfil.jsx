@@ -104,7 +104,8 @@ export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAvis
         <div className="secao-cabeca"><h2>Plano</h2></div>
         <div className="plano-box" style={{ marginTop: ".8rem" }}>
           <strong>{perfil?.plano === "beta" ? "Beta: uso gratuito" : perfil?.plano === "ativo" ? "Assinatura ativa" : dias > 0 ? `Teste grátis: ${dias} ${dias === 1 ? "dia" : "dias"}` : "Teste grátis encerrado"}</strong>
-          <p>{perfil?.plano === "beta" ? "Obrigado por testar! Antes de começar a cobrar, avisamos com antecedência." : "Depois do teste: R$ 16,90 por mês ou R$ 169 por ano. Durante o beta, o uso é gratuito."}</p>
+          <p>{perfil?.plano === "beta" ? "Obrigado por testar! O beta é grátis até 31/01, e antes de começar a cobrar avisamos com antecedência." : "Depois do teste: R$ 16,90 por mês ou R$ 169 por ano. Durante o beta, o uso é gratuito."}</p>
+          {perfil?.plano === "beta" && <p className="plano-presente">E tem um presente: quem usar o app 6 semanas seguidas durante o beta ganha 70% de desconto quando o AmigoFreela for lançado.</p>}
         </div>
         <div className="botoes" style={{ marginTop: ".8rem" }}>
           {onFeedback && <button type="button" className="botao linha" onClick={onFeedback}><Icone nome="balao" /> Dar feedback</button>}

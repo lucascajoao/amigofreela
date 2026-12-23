@@ -248,3 +248,21 @@ describe("v10: saúde, semana e fechamento do ano", () => {
     expect(r.anos).toContain("2024");
   });
 });
+
+describe("aviso do desconto do beta", () => {
+  const seq = (seguidas) => ({ seguidas, folga: false, ultimas: [] });
+  it("mostra quanto falta para as 6 semanas só no beta", async () => {
+    const { FolhaSemanas } = await import("./components/ui.jsx");
+    const { render, screen, cleanup } = await import("@testing-library/react");
+    render(<FolhaSemanas seq={seq(2)} beta onFechar={() => {}} />);
+    expect(screen.getByText(/70% de desconto/)).toBeTruthy();
+    expect(screen.getByText(/Faltam 4 semanas/)).toBeTruthy();
+    cleanup();
+    render(<FolhaSemanas seq={seq(7)} beta onFechar={() => {}} />);
+    expect(screen.getByText(/Você já chegou às 6 semanas/)).toBeTruthy();
+    cleanup();
+    render(<FolhaSemanas seq={seq(2)} onFechar={() => {}} />);
+    expect(screen.queryByText(/70% de desconto/)).toBeNull();
+    cleanup();
+  });
+});
