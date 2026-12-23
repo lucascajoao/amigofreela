@@ -4,7 +4,7 @@ import { useState } from "react";
 import { brlCurto } from "../lib/prazos.js";
 import { comoPaga, mensagemCobranca } from "../lib/insights.js";
 import { useTermos } from "../lib/profissoes.js";
-import { Folha, Icone } from "./ui.jsx";
+import { Folha, Icone, querMovimento } from "./ui.jsx";
 
 export function FolhaCobrar({ f, cliente, perfil, freelas = [], onFechar, onAviso, onPago }) {
   const T = useTermos();
@@ -12,11 +12,14 @@ export function FolhaCobrar({ f, cliente, perfil, freelas = [], onFechar, onAvis
   const paga = cliente ? comoPaga(freelas, cliente.id) : null;
   const assunto = `Pagamento: ${f.projeto}`;
 
+  const [copiada, setCopiada] = useState(false);
   async function copiar() {
+    if (copiada) return;
     try { await navigator.clipboard.writeText(texto); }
     catch { return onAviso?.("Não deu para copiar. Selecione o texto e copie.", true); }
-    onAviso?.("Mensagem copiada. Agora é só colar na conversa.");
-    onFechar();
+    // O botão vira "Copiada" com um ✓ e só então a janela fecha.
+    setCopiada(true);
+    setTimeout(() => { onAviso?.("Mensagem copiada. Agora é só colar na conversa."); onFechar(); }, querMovimento() ? 750 : 0);
   }
   // O link abre o WhatsApp ou o e-mail; a janela fecha logo depois, com um aviso.
   const depoisDeAbrir = (onde) => () => {
@@ -37,7 +40,9 @@ export function FolhaCobrar({ f, cliente, perfil, freelas = [], onFechar, onAvis
       <div className="botoes pilha">
         <a className="botao" href={`https://wa.me/?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener noreferrer" onClick={depoisDeAbrir("WhatsApp")}><Icone nome="balao" /> Mandar pelo WhatsApp</a>
         <a className="botao linha" href={`mailto:?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(texto)}`} onClick={depoisDeAbrir("e-mail")}><Icone nome="email" /> Mandar por e-mail</a>
-        <button type="button" className="botao linha" onClick={copiar}><Icone nome="copiar" /> Copiar mensagem</button>
+        <button type="button" className={`botao linha botao-copiar${copiada ? " copiada" : ""}`} onClick={copiar} aria-label={copiada ? "Mensagem copiada" : "Copiar mensagem"}>
+          <span className="copiar-troca" key={copiada ? "sim" : "nao"}>{copiada ? <><Icone nome="check" /> Copiada</> : <><Icone nome="copiar" /> Copiar mensagem</>}</span>
+        </button>
         {onPago && !f.pago && <button type="button" className="botao fantasma" onClick={() => { onPago(f); onFechar(); }}><Icone nome="check" /> Já recebi</button>}
       </div>
       <p className="painel-dica">No WhatsApp, você escolhe a conversa {T.id === "saude" ? "com a pessoa" : `com o ${T.cliente}`}. Nada é enviado sem você tocar em enviar.</p>

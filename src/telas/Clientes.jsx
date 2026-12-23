@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { brlCurto, isConcluido, prazoEfetivo, soma } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
-import { CartaoProjeto, Folha, Icone } from "../components/ui.jsx";
+import { BotaoQueExplica, CartaoProjeto, Folha, Girando, Icone } from "../components/ui.jsx";
 import { cap, novo, useTermos } from "../lib/profissoes.js";
 import { comoPaga } from "../lib/insights.js";
 
@@ -111,7 +111,7 @@ export function FolhaCliente({ inicial, onSalvar, onExcluir, onFechar }) {
     <Folha titulo={c.id ? `Editar ${T.cliente}` : `Novo ${T.cliente}`} onFechar={onFechar}>
       <form className="form" onSubmit={salvar}>
         <label className="campo"><span>Nome</span>
-          <input value={c.nome} onChange={(e) => setC({ ...c, nome: e.target.value })} placeholder={T.exCliente} />
+          <input id="nome-cliente" value={c.nome} onChange={(e) => setC({ ...c, nome: e.target.value })} placeholder={T.exCliente} />
         </label>
         <div className="campo">
           <span>Cor</span>
@@ -125,7 +125,8 @@ export function FolhaCliente({ inicial, onSalvar, onExcluir, onFechar }) {
           <textarea rows={3} maxLength={1000} value={c.obs || ""} onChange={(e) => setC({ ...c, obs: e.target.value })} placeholder={T.exObsCliente} />
         </label>
         <div className="botoes pilha">
-          <button type="submit" className="botao" disabled={!c.nome.trim() || salvando}>{salvando ? "Salvando…" : "Salvar"}</button>
+          <BotaoQueExplica type="submit" pronto={!!c.nome.trim()} ocupado={salvando} motivo="Escreva o nome primeiro."
+            onExplicar={() => document.getElementById("nome-cliente")?.focus()}>{salvando ? <><Girando /> Salvando…</> : "Salvar"}</BotaoQueExplica>
           {c.id && <button type="button" className="botao perigo" onClick={() => onExcluir(c)}>Excluir</button>}
           <button type="button" className="botao fantasma" data-fechar onClick={onFechar}>Cancelar</button>
         </div>

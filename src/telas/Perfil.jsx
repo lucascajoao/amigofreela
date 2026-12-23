@@ -3,7 +3,7 @@ import { diasDeTeste } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
 import { reduzirFoto } from "../lib/foto.js";
 import { LISTA_PROFISSOES, REGIMES, trocaLiberadaEm, useTermos } from "../lib/profissoes.js";
-import { Avatar, Campo, Icone } from "../components/ui.jsx";
+import { Avatar, Campo, Girando, Icone } from "../components/ui.jsx";
 
 const TEMAS = [
   ["papel", "Claro", "#f4ecdf", "#2b1d12", "#c95a12"],
@@ -54,8 +54,8 @@ export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAvis
 
       <form className="form" onSubmit={salvar}>
         <Campo rotulo="Seu nome"><input value={nome} autoComplete="name" onChange={(e) => setNome(e.target.value)} /></Campo>
-        {erro && <div role="alert" className="aviso">{erro}</div>}
-        <div><button type="submit" className="botao" disabled={!nome.trim() || salvando}>{salvando ? "Salvando…" : "Salvar perfil"}</button></div>
+        {erro && <div key={erro} role="alert" className="aviso">{erro}</div>}
+        <div><button type="submit" className="botao" disabled={!nome.trim() || salvando}>{salvando ? <><Girando /> Salvando…</> : "Salvar perfil"}</button></div>
       </form>
 
       <section className="secao">

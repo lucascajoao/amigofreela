@@ -1,7 +1,7 @@
 // Beta: botão "Dar feedback" e a pesquisa curta de 7 e 21 dias.
 import { useEffect, useState } from "react";
 import * as api from "../lib/api.js";
-import { Campo, Chip, Folha, Icone } from "../components/ui.jsx";
+import { Campo, Chip, Folha, Girando, Icone } from "../components/ui.jsx";
 
 export const TIPOS_FEEDBACK = [
   ["problema", "Algo deu errado", "O que aconteceu? O que você esperava que acontecesse?"],
@@ -50,9 +50,9 @@ export function FolhaFeedback({ sb, userId, tela, onFechar, onAviso }) {
           <textarea rows={5} maxLength={4000} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={dica} />
         </Campo>
         <p className="dica-pequena">Vai junto: a tela em que você está, a versão do app e o modelo do aparelho. Nada dos seus projetos.</p>
-        {erro && <div role="alert" className="aviso">{erro}</div>}
+        {erro && <div key={erro} role="alert" className="aviso">{erro}</div>}
         <div className="botoes">
-          <button type="submit" className="botao" disabled={enviando}><Icone nome="balao" /> {enviando ? "Enviando…" : "Enviar"}</button>
+          <button type="submit" className="botao" disabled={enviando}>{enviando ? <><Girando /> Enviando…</> : <><Icone nome="balao" /> Enviar</>}</button>
           <button type="button" className="ligacao" data-fechar onClick={onFechar}>Cancelar</button>
         </div>
       </form>
@@ -164,9 +164,9 @@ export function FolhaPesquisa({ sb, rodada, onFechar, onPronto, onAviso }) {
             </div>
           </div>
         )}
-        {erro && <div role="alert" className="aviso">{erro}</div>}
+        {erro && <div key={erro} role="alert" className="aviso">{erro}</div>}
         <div className="botoes">
-          <button type="submit" className="botao" disabled={enviando}>{enviando ? "Enviando…" : "Enviar respostas"}</button>
+          <button type="submit" className="botao" disabled={enviando}>{enviando ? <><Girando /> Enviando…</> : "Enviar respostas"}</button>
           <button type="button" className="ligacao" data-fechar onClick={onFechar}>Depois</button>
         </div>
       </form>

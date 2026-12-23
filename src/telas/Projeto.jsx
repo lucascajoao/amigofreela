@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { brl, fmtDate, proximosPassos, situacao } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
 import { cap, useTermos } from "../lib/profissoes.js";
@@ -24,6 +24,10 @@ export function PedirPrazoAjuste({ projeto, atual, onConfirmar, onCancelar }) {
 export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onExcluir, onCobrar }) {
   const T = useTermos();
   const [pedirAjuste, setPedirAjuste] = useState(false);
+  // "Pago" comemora só quando o pagamento acabou de entrar, não ao abrir a tela.
+  const pagoAntes = useRef(f?.pago);
+  const [pagouAgora, setPagouAgora] = useState(false);
+  useEffect(() => { if (f?.pago && !pagoAntes.current) setPagouAgora(true); pagoAntes.current = f?.pago; }, [f?.pago]);
   if (!f) {
     return (
       <div className="cabeca">
@@ -79,7 +83,7 @@ export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onEx
         </section>
 
         <section className="passo-box" style={{ "--cor": f.pago ? "var(--feito)" : "var(--acento)" }}>
-          <h2>{f.pago ? "Pago" : "Pagamento"}</h2>
+          <h2 key={f.pago ? "pago" : "aberto"} className={f.pago && pagouAgora ? "pago-pop" : undefined}>{f.pago ? "Pago" : "Pagamento"}</h2>
           <p>{f.pago ? `Recebido${f.pago_em ? ` em ${fmtDate(f.pago_em)}` : ""}.` : "Quando o dinheiro cair, marque aqui."}</p>
           <button type="button" className={`botao${f.pago ? " fantasma" : ""}`} onClick={() => onPago(f)}>
             {f.pago ? "Desfazer: ainda não recebi" : <><Icone nome="check" /> Recebi o pagamento</>}

@@ -230,8 +230,14 @@ describe("segurança e Google", () => {
     const sb = await entrarComDados([{ id: "f9", projeto: "X", valor: 1, status: "Em processo" }]);
     fireEvent.click(await screen.findByRole("button", { name: /Excluir minha conta/ }));
     const janela = await screen.findByRole("dialog", { name: "Excluir sua conta?" });
-    fireEvent.click(within(janela).getByRole("button", { name: "Excluir minha conta" }));
-    await screen.findByRole("button", { name: /Entrar com Google/ });
+    // Não tem volta: um toque só não basta, é preciso segurar o botão até encher.
+    const segurar = within(janela).getByRole("button", { name: /Excluir minha conta: segure/ });
+    fireEvent.pointerDown(segurar);
+    fireEvent.pointerUp(segurar);
+    expect(await within(janela).findByText("Segure o botão até encher para confirmar.")).toBeTruthy();
+    expect(sb.db.tables.profiles).toHaveLength(1);
+    fireEvent.pointerDown(segurar);
+    await screen.findByRole("button", { name: /Entrar com Google/ }, { timeout: 3000 });
     expect(sb.db.tables.freelances).toHaveLength(0);
     expect(sb.db.tables.profiles).toHaveLength(0);
   });

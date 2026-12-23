@@ -271,7 +271,7 @@ export function FormBeta({ enviar = enviarDeVerdade, leva = null, registrar = ()
           <span>Li e aceito a <a href="/seguranca/" target="_blank" rel="noreferrer">política de privacidade e segurança</a> e concordo em receber contato sobre o beta.</span>
         </label>
 
-        {erro && <div role="alert" className="aviso">{erro}</div>}
+        {erro && <div key={erro} role="alert" className="aviso">{erro}</div>}
         <button type="submit" className="botao cheio" disabled={enviando}>{enviando ? "Enviando…" : cheia ? "Entrar na lista da próxima leva" : "Quero meu convite"}</button>
       </form>
     </section>

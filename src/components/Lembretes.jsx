@@ -33,7 +33,7 @@ export default function CartaoLembretes({ prefs, onMudar, regime }) {
     <section className="secao lembretes" aria-labelledby="lembretes-titulo">
       <div className="secao-cabeca"><h2 id="lembretes-titulo">Lembretes</h2></div>
       <label className="lembrete-linha principal-linha">
-        <input type="checkbox" checked={prefs.ativo} onChange={(e) => ligar(e.target.checked)} />
+        <input type="checkbox" role="switch" className="interruptor" checked={prefs.ativo} onChange={(e) => ligar(e.target.checked)} />
         <span>Receber lembretes neste celular</span>
       </label>
       {prefs.ativo && permissao === "denied" && (
@@ -48,7 +48,7 @@ export default function CartaoLembretes({ prefs, onMudar, regime }) {
         </label>
         {tipos.map(([campo, rotulo]) => (
           <label key={campo} className="lembrete-linha">
-            <input type="checkbox" checked={!!prefs[campo]} onChange={(e) => u(campo, e.target.checked)} />
+            <input type="checkbox" role="switch" className="interruptor" checked={!!prefs[campo]} onChange={(e) => u(campo, e.target.checked)} />
             <span>{rotulo}</span>
           </label>
         ))}

@@ -66,7 +66,7 @@ export default function CartaoEmails({ sb, userId, email, onAviso }) {
       {email && <p className="letras-pequenas">Enviados para {email}. No máximo um por dia.</p>}
       {OPCOES.map(([campo, rotulo]) => (
         <label key={campo} className="lembrete-linha">
-          <input type="checkbox" checked={prefs[campo]} disabled={salvando} onChange={(e) => mudar(campo, e.target.checked)} />
+          <input type="checkbox" role="switch" className="interruptor" checked={prefs[campo]} disabled={salvando} onChange={(e) => mudar(campo, e.target.checked)} />
           <span>{rotulo}</span>
         </label>
       ))}

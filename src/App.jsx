@@ -8,7 +8,7 @@ import { useTema } from "./lib/tema.js";
 import { problemaSenha } from "./lib/validacao.js";
 import { TermosProvider, cap, daProfissao, novo, termos, termosDoPerfil, trocaLiberadaEm } from "./lib/profissoes.js";
 import CartaoNomes from "./components/Nomes.jsx";
-import { Avatar, Carregando, Esqueleto, Folha, FolhaSemanas, GestosContext, Icone, Marca, SemanasSeguidas, Toast, useConfirmar } from "./components/ui.jsx";
+import { Avatar, Carregando, Esqueleto, Folha, FolhaSemanas, GestosContext, Icone, Marca, SemanasSeguidas, Toast, querMovimento, useConfirmar } from "./components/ui.jsx";
 import { FolhaCobrar } from "./components/Cobrar.jsx";
 import { CartaoRetrospectiva, FolhaRetrospectiva } from "./components/Retrospectiva.jsx";
 import { epocaDeRetrospectiva, retrospectiva } from "./lib/insights.js";
@@ -92,7 +92,7 @@ function NovaSenha({ sb, onPronto }) {
       <label className="campo"><span>Nova senha</span>
         <input type="password" autoComplete="new-password" value={senha} onChange={(e) => setSenha(e.target.value)} placeholder="8 ou mais, com letras e números" />
       </label>
-      {erro && <div role="alert" className="aviso">{erro}</div>}
+      {erro && <div key={erro} role="alert" className="aviso">{erro}</div>}
       {ok && <div role="status" className="aviso ok">Senha atualizada.</div>}
       <button type="submit" className="botao cheio">Salvar senha</button>
     </form>
@@ -109,6 +109,15 @@ function Principal({ sb, sessao, tema, onTema }) {
   const resolverNovoCliente = useRef(null);
   const arquivo = useRef(null);
   const [toast, setToast] = useState(null);
+  // O "+" cresce até virar a tela de novo projeto: guarda de onde ele saiu.
+  const [crescer, setCrescer] = useState(null);
+  const crescerDoBotao = (el) => {
+    if (!querMovimento() || !el?.getBoundingClientRect) return;
+    const r = el.getBoundingClientRect();
+    const px = (n) => `${Math.max(0, Math.round(n))}px`;
+    setCrescer({ "--t": px(r.top), "--l": px(r.left), "--r": px(window.innerWidth - r.right), "--b": px(window.innerHeight - r.bottom) });
+    setTimeout(() => setCrescer(null), 650);
+  };
   const [confirmar, janelaConfirmar] = useConfirmar();
   const [feedbackAberto, setFeedbackAberto] = useState(false);
   const [pesquisaAberta, setPesquisaAberta] = useState(false);
@@ -413,12 +422,12 @@ function Principal({ sb, sessao, tema, onTema }) {
   }
 
   async function apagarDados() {
-    const sim = await confirmar({ titulo: "Apagar tudo?", texto: `Todos os seus ${T.itens}, ${T.clientes} e ${T.notas.toLowerCase()} serão apagados. Não dá para desfazer. Se quiser, exporte a planilha antes.`, sim: "Apagar tudo", perigo: true });
+    const sim = await confirmar({ titulo: "Apagar tudo?", texto: `Todos os seus ${T.itens}, ${T.clientes} e ${T.notas.toLowerCase()} serão apagados. Não dá para desfazer. Se quiser, exporte a planilha antes.`, sim: "Apagar tudo", perigo: true, segurar: true });
     if (sim && (await executar(() => api.apagarMeusDados(sb), "Dados apagados"))) ir("/hoje", { substituir: true });
   }
 
   async function excluirConta() {
-    const sim = await confirmar({ titulo: "Excluir sua conta?", texto: "Seu login, seus projetos e seus clientes serão apagados para sempre. Se quiser guardar uma cópia, exporte a planilha antes.", sim: "Excluir minha conta", perigo: true });
+    const sim = await confirmar({ titulo: "Excluir sua conta?", texto: "Seu login, seus projetos e seus clientes serão apagados para sempre. Se quiser guardar uma cópia, exporte a planilha antes.", sim: "Excluir minha conta", perigo: true, segurar: true });
     if (!sim) return;
     try { await api.excluirMinhaConta(sb); await cancelarLembretes().catch(() => {}); }
     catch (err) { avisar(api.traduzErro(err), true); }
@@ -539,7 +548,7 @@ function Principal({ sb, sessao, tema, onTema }) {
             <Icone nome={icone} /><span>{rotulo}</span>
           </a>
         ))}
-        <button type="button" className="mais" aria-label={novo(T)} onClick={() => ir("/novo")}><Icone nome="mais" /></button>
+        <button type="button" className="mais" aria-label={novo(T)} onClick={(e) => { crescerDoBotao(e.currentTarget); ir("/novo"); }}><Icone nome="mais" /></button>
         {ABAS_CELULAR.slice(2).map(([k, rotulo, icone]) => (
           <a key={k} href={`#/${k}`} aria-current={abaCelular === k ? "page" : undefined} onClick={(e) => { e.preventDefault(); ir(`/${k}`); }}>
             <Icone nome={icone} /><span>{rotulo}</span>
@@ -580,6 +589,7 @@ function Principal({ sb, sessao, tema, onTema }) {
         </Folha>
       )}
       {janelaConfirmar}
+      {crescer && <div className="cresce-veu" style={crescer} aria-hidden="true" />}
       <Toast toast={toast} />
     </div>
     </GestosContext.Provider>

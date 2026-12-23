@@ -100,6 +100,10 @@ export function CartaoProjeto({ f, cliente, onAbrir, onPago, esmaecido, semSelo 
   const gestos = useContext(GestosContext);
   const sit = situacao(f, new Date(), T);
   const proxima = gestos?.onAvancar ? proximaEtapa(f, T) : null;
+  // Quando o pagamento entra (de não pago para pago), o botão comemora.
+  const pagoAntes = useRef(f.pago);
+  const [festa, setFesta] = useState(0);
+  useEffect(() => { if (f.pago && !pagoAntes.current) setFesta((n) => n + 1); pagoAntes.current = f.pago; }, [f.pago]);
   const { dx, handlers } = useDeslize(
     gestos?.onPago ? () => gestos.onPago(f) : null,
     proxima ? () => gestos.onAvancar(f, proxima) : null,
@@ -129,8 +133,9 @@ export function CartaoProjeto({ f, cliente, onAbrir, onPago, esmaecido, semSelo 
             </button>
           )}
           {onPago && (
-            <button type="button" className={`rapido${f.pago ? " feito" : ""}`} onClick={(e) => { e.stopPropagation(); onPago(f); }}
+            <button type="button" key={festa} className={`rapido${f.pago ? " feito" : ""}${festa && f.pago ? " estoura" : ""}`} onClick={(e) => { e.stopPropagation(); onPago(f); }}
               aria-label={f.pago ? `Desmarcar pagamento de ${f.projeto}` : `Marcar ${f.projeto} como pago`}>
+              {festa > 0 && f.pago && <span className="raios" aria-hidden="true">{[0, 1, 2, 3, 4, 5, 6, 7].map((n) => <i key={n} style={{ "--n": n }} />)}</span>}
               {f.pago ? <><Icone nome="check" /> Pago</> : "Recebi"}
             </button>
           )}
@@ -231,12 +236,108 @@ export function useConfirmar() {
     <Folha titulo={pedido.titulo} onFechar={() => responder(false)}>
       {pedido.texto && <p>{pedido.texto}</p>}
       <div className="botoes pilha">
-        <button type="button" className={`botao${pedido.perigo ? " perigo" : ""}`} onClick={() => responder(true)}>{pedido.sim || "Confirmar"}</button>
+        {pedido.segurar
+          ? <BotaoSegurar rotulo={pedido.sim || "Confirmar"} onConfirmar={() => responder(true)} />
+          : <button type="button" className={`botao${pedido.perigo ? " perigo" : ""}`} onClick={() => responder(true)}>{pedido.sim || "Confirmar"}</button>}
         <button type="button" className="botao fantasma" data-fechar onClick={() => responder(false)}>{pedido.nao || "Cancelar"}</button>
       </div>
     </Folha>
   );
   return [confirmar, janela];
+}
+
+// ── Botões com resposta ─────────────────────────────────────────────────────
+// Rodinha que gira dentro do botão enquanto algo é salvo ou enviado.
+export function Girando() {
+  return <i className="girando" aria-hidden="true" />;
+}
+
+// Treme um elemento (erro, botão que ainda não pode ser usado). Devolve a
+// classe para pôr no elemento e a função que dispara o tremor de novo.
+export function useTremer() {
+  const [vez, setVez] = useState(0);
+  const tremer = () => setVez((v) => v + 1);
+  return [vez ? `treme treme-${vez % 2}` : "", tremer];
+}
+
+// Botão que só confirma depois de segurado por um tempo: o fundo vai enchendo
+// e, cheio, confirma. Para ações que não têm volta (apagar tudo, excluir conta).
+// Funciona com dedo, mouse e teclado (segurar Enter ou Espaço).
+export const TEMPO_SEGURAR = 1200;
+export function BotaoSegurar({ rotulo, onConfirmar, tempo = TEMPO_SEGURAR }) {
+  const [progresso, setProgresso] = useState(0);
+  const [feito, setFeito] = useState(false);
+  const [dica, setDica] = useState(false);
+  const [classeTremor, tremer] = useTremer();
+  const corrida = useRef(null);
+  const jaFoi = useRef(false); // confirma uma vez só, mesmo antes de a tela atualizar
+  const confirmar = useRef(onConfirmar);
+  confirmar.current = onConfirmar;
+
+  function parar() {
+    const c = corrida.current; if (!c) return;
+    clearTimeout(c.fim); if (c.quadro && typeof cancelAnimationFrame === "function") cancelAnimationFrame(c.quadro);
+    corrida.current = null;
+    setProgresso(0);
+    // Soltou cedo (um toque comum): explica que é para segurar.
+    if (Date.now() - c.ini < tempo) { setDica(true); tremer(); }
+  }
+  function comecar() {
+    if (corrida.current || jaFoi.current) return;
+    const ini = Date.now();
+    const c = { ini, fim: setTimeout(() => { corrida.current = null; jaFoi.current = true; setProgresso(1); setFeito(true); vibrar(18); confirmar.current(); }, tempo) };
+    corrida.current = c;
+    if (typeof requestAnimationFrame === "function") {
+      const passo = () => { if (corrida.current !== c) return; setProgresso(Math.min(1, (Date.now() - ini) / tempo)); c.quadro = requestAnimationFrame(passo); };
+      c.quadro = requestAnimationFrame(passo);
+    }
+  }
+  useEffect(() => parar, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const segurando = progresso > 0 && !feito;
+  return (
+    <>
+    <button type="button" className={`botao perigo segurar${segurando ? " segurando" : ""}${feito ? " cheio-ok" : ""}${classeTremor && !segurando ? ` ${classeTremor}` : ""}`}
+      style={{ "--p": progresso }}
+      onPointerDown={(e) => { if (e.button === 0 || e.pointerType !== "mouse") comecar(); }}
+      onPointerUp={parar} onPointerLeave={parar} onPointerCancel={parar}
+      onContextMenu={(e) => e.preventDefault()}
+      onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); comecar(); } }}
+      onKeyUp={(e) => { if (e.key === "Enter" || e.key === " ") parar(); }}
+      onClick={(e) => e.preventDefault()}
+      aria-label={`${rotulo}: segure o botão para confirmar`}>
+      <span className="segurar-texto">{segurando ? "Continue segurando…" : rotulo}</span>
+      <span className="segurar-enche" aria-hidden="true"><span>{segurando || feito ? "Continue segurando…" : rotulo}</span></span>
+    </button>
+    <span className="explica" role="status" aria-live="polite">{dica && !segurando && !feito ? "Segure o botão até encher para confirmar." : ""}</span>
+    </>
+  );
+}
+
+// Botão que ainda não pode ser usado, mas não fica mudo: ao tocar, treme e diz
+// o que falta (em vez do botão apagado que não responde nada).
+export function BotaoQueExplica({ pronto, motivo, onExplicar, className = "botao", ocupado = false, children, ...resto }) {
+  const [classeTremor, tremer] = useTremer();
+  const [explicando, setExplicando] = useState(false);
+  useEffect(() => { if (pronto) setExplicando(false); }, [pronto]);
+  return (
+    <>
+      <button {...resto} className={`${className}${pronto ? "" : " apagado"}${classeTremor ? ` ${classeTremor}` : ""}`}
+        disabled={ocupado} aria-disabled={pronto ? undefined : true}
+        onClick={(e) => {
+          if (!pronto) { e.preventDefault(); tremer(); vibrar(10); setExplicando(true); onExplicar?.(); return; }
+          resto.onClick?.(e);
+        }}>
+        {children}
+      </button>
+      <span className="explica" role="status" aria-live="polite">{explicando && !pronto ? motivo : ""}</span>
+    </>
+  );
+}
+
+// Vibração curta no celular, quando existe (no iPhone o navegador ignora).
+export function vibrar(ms = 12) {
+  try { if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(ms); } catch { /* sem vibração */ }
 }
 
 // Aviso rápido no rodapé. Pode trazer um botão (ex.: "Desfazer") e, quando algo

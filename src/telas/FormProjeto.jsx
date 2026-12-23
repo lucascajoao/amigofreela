@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { hojeISO, lerValor, valorParaTexto } from "../lib/prazos.js";
 import { ir, voltar } from "../lib/rota.js";
 import { cap, novo, useTermos } from "../lib/profissoes.js";
-import { Campo, Chip, Icone, STATUS_COR } from "../components/ui.jsx";
+import { BotaoQueExplica, Campo, Chip, Girando, Icone, STATUS_COR } from "../components/ui.jsx";
 import { PedirPrazoAjuste } from "./Projeto.jsx";
 
 const NF = ["A emitir", "Emitida", "Não se aplica"];
@@ -18,6 +18,7 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, primei
   const [valorTexto, setValorTexto] = useState(() => valorParaTexto(inicial?.valor));
   const [pedirAjuste, setPedirAjuste] = useState(false);
   const [salvando, setSalvando] = useState(false);
+  const campoNome = useRef(null);
   const u = (k, v) => setF((p) => ({ ...p, [k]: v }));
   const valido = f.projeto.trim().length > 0;
 
@@ -45,7 +46,7 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, primei
       </header>
 
       <Campo rotulo={cap(T.item)}>
-        <input value={f.projeto} onChange={(e) => u("projeto", e.target.value)} placeholder={T.exItem} autoFocus={!editando} />
+        <input ref={campoNome} value={f.projeto} onChange={(e) => u("projeto", e.target.value)} placeholder={T.exItem} autoFocus={!editando} />
       </Campo>
 
       <div className="campo">
@@ -117,9 +118,10 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, primei
       </Detalhes>
 
       <div className="botoes">
-        <button type="submit" className="botao" disabled={!valido || salvando}>
-          {salvando ? "Salvando…" : editando ? "Salvar alterações" : `Adicionar ${T.item}`}
-        </button>
+        <BotaoQueExplica type="submit" pronto={valido} ocupado={salvando}
+          motivo={`Falta dar um nome ${T.g === "a" ? "à" : "ao"} ${T.item}.`} onExplicar={() => campoNome.current?.focus()}>
+          {salvando ? <><Girando /> Salvando…</> : editando ? "Salvar alterações" : `Adicionar ${T.item}`}
+        </BotaoQueExplica>
         {primeiro
           ? <button type="button" className="botao fantasma" onClick={() => ir("/hoje", { substituir: true })}>Fazer isso depois</button>
           : <button type="button" className="botao fantasma" onClick={() => voltar("/projetos")}>Cancelar</button>}

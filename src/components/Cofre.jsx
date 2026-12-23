@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { doSite } from "../lib/plataforma.js";
 import * as api from "../lib/api.js";
 import * as cofre from "../lib/cofre.js";
-import { Carregando, Icone } from "./ui.jsx";
+import { Carregando, Girando, Icone } from "./ui.jsx";
 
 export const SAIBA_MAIS = doSite("/seguranca/");
 
@@ -50,7 +50,7 @@ function Aceite({ sb, userId, onPronto }) {
         <input type="checkbox" checked={aceite} onChange={(e) => setAceite(e.target.checked)} />
         <span>Li e aceito a <a href={SAIBA_MAIS} target="_blank" rel="noreferrer">política de privacidade e segurança</a>.</span>
       </label>
-      {erro && <div role="alert" className="aviso">{erro}</div>}
+      {erro && <div key={erro} role="alert" className="aviso">{erro}</div>}
       <button type="submit" className="botao cheio">Continuar</button>
     </form>
   );
@@ -84,8 +84,8 @@ function SenhaAntiga({ sb, userId, onAberto }) {
       <label className="campo"><span>{modo === "senha" ? "Senha do cofre" : "Código de recuperação"}</span>
         <input type={modo === "senha" ? "password" : "text"} value={valor} onChange={(e) => setValor(e.target.value)} autoFocus />
       </label>
-      {erro && <div role="alert" className="aviso">{erro}</div>}
-      <button type="submit" className="botao cheio" disabled={abrindo}>{abrindo ? "Abrindo…" : "Abrir"}</button>
+      {erro && <div key={erro} role="alert" className="aviso">{erro}</div>}
+      <button type="submit" className="botao cheio" disabled={abrindo}>{abrindo ? <><Girando /> Abrindo…</> : "Abrir"}</button>
       <button type="button" className="ligacao" onClick={() => { setModo(modo === "senha" ? "codigo" : "senha"); setValor(""); setErro(""); }}>
         {modo === "senha" ? "Usar o código de recuperação" : "Usar a senha do cofre"}
       </button>

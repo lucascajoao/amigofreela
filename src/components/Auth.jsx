@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { doSite, noCelular } from "../lib/plataforma.js";
 import { cadastrar, entrar, entrarComGoogle, enviarRedefinicao, traduzErro } from "../lib/api.js";
 import { problemaSenha } from "../lib/validacao.js";
-import { Simbolo } from "./ui.jsx";
+import { Girando, Simbolo } from "./ui.jsx";
 
 function LogoGoogle() {
   return (
@@ -113,10 +113,10 @@ export default function Auth({ sb }) {
           </label>
         )}
 
-        {erro && <div role="alert" className="aviso">{erro}</div>}
+        {erro && <div key={erro} role="alert" className="aviso">{erro}</div>}
         {aviso && <div role="status" className="aviso ok">{aviso}</div>}
 
-        <button type="submit" className="botao cheio" disabled={carregando}>{carregando ? "Aguarde…" : botao}</button>
+        <button type="submit" className="botao cheio" disabled={carregando}>{carregando ? <><Girando /> Aguarde…</> : botao}</button>
 
         {modo === "entrar" && <button type="button" className="ligacao" onClick={() => trocar("esqueci")}>Esqueci minha senha</button>}
         {modo === "esqueci" && <button type="button" className="ligacao" onClick={() => trocar("entrar")}>Voltar para entrar</button>}

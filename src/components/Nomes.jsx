@@ -2,7 +2,7 @@
 // e "Personalizar tudo", onde a pessoa renomeia etapas e termos como quiser.
 import { useState } from "react";
 import { FUNCOES, LISTA_FUNCOES, MAX_NOME, comPref, limparNome, personalizar, prefDe, temFuncoes, termos, useTermos } from "../lib/profissoes.js";
-import { Campo, Chip, Folha } from "./ui.jsx";
+import { Campo, Chip, Folha, Girando } from "./ui.jsx";
 
 export default function CartaoNomes({ perfil, onSalvar }) {
   const T = useTermos();
@@ -88,7 +88,7 @@ function FolhaNomes({ perfil, pref, onFechar, onSalvar, onVoltarAoPadrao }) {
           </Campo>
         ))}
         <div className="botoes">
-          <button type="submit" className="botao" disabled={salvando}>{salvando ? "Salvando…" : "Salvar nomes"}</button>
+          <button type="submit" className="botao" disabled={salvando}>{salvando ? <><Girando /> Salvando…</> : "Salvar nomes"}</button>
           <button type="button" className="botao linha" onClick={onVoltarAoPadrao}>Voltar ao padrão</button>
         </div>
       </form>

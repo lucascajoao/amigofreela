@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { brlCurto, fmtCurto, hojeISO, lerValor, mesCurto, mesKey, nomeMes, porMes, soma, valorParaTexto } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
-import { CartaoProjeto, Contador } from "../components/ui.jsx";
+import { BotaoQueExplica, CartaoProjeto, Contador } from "../components/ui.jsx";
 import { comoPaga, previsaoEntrada } from "../lib/insights.js";
 import { useTermos } from "../lib/profissoes.js";
 import { TrocaDinheiro } from "./Notas.jsx";
@@ -101,10 +101,11 @@ function MetaMes({ freelas, meta, onMeta }) {
         <form className="meta-mes-form" onSubmit={salvar}>
           <label className="campo">
             <span>Meta do mês (R$)</span>
-            <input inputMode="decimal" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ex.: 3.000" />
+            <input id="meta-valor" inputMode="decimal" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ex.: 3.000" />
           </label>
           <div className="botoes">
-            <button type="submit" className="botao pequeno" disabled={lerValor(texto) <= 0}>Salvar meta</button>
+            <BotaoQueExplica type="submit" className="botao pequeno" pronto={lerValor(texto) > 0} motivo="Escreva quanto você quer receber no mês."
+              onExplicar={() => document.getElementById("meta-valor")?.focus()}>Salvar meta</BotaoQueExplica>
             {editando && meta ? <button type="button" className="botao pequeno linha" onClick={() => setEditando(false)}>Cancelar</button> : null}
             {editando && meta ? <button type="button" className="ligacao" onClick={async () => { await onMeta(null); setEditando(false); }}>Tirar meta</button> : null}
           </div>

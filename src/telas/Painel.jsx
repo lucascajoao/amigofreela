@@ -110,7 +110,7 @@ function CartaoLeva({ sb, leva, agir }) {
             <label className="campo"><span>Nome da leva</span><input value={nome} maxLength={40} onChange={(e) => setNome(e.target.value)} /></label>
             <label className="campo"><span>Vagas</span><input type="number" inputMode="numeric" min={1} max={1000} value={vagas} onChange={(e) => setVagas(e.target.value)} /></label>
           </div>
-          {erro && <div role="alert" className="aviso">{erro}</div>}
+          {erro && <div key={erro} role="alert" className="aviso">{erro}</div>}
           <div className="botoes">
             {leva && <button type="button" className="botao pequeno" onClick={() => salvar(false)}>Salvar nesta leva</button>}
             <button type="button" className={`botao pequeno ${leva ? "linha" : ""}`} onClick={() => salvar(true)}>Abrir nova leva</button>

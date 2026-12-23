@@ -835,3 +835,91 @@ html.com-folha body { background: var(--veu); }
 .form-email-auto .linha-check { display: flex; align-items: center; gap: 0.5rem; color: var(--tinta); }
 .form-email-auto .linha-check input { width: auto; }
 .painel-corpo-email { white-space: pre-line; color: var(--tinta-2); font-size: 0.92rem; }
+
+/* ── Botões com resposta (dez/2026) ────────────────────────────────────────
+   Cada botão mostra o que está acontecendo: girando ao salvar, enchendo ao
+   segurar, tremendo no erro, comemorando o pagamento. Sem brilho nem vidro:
+   o mesmo traço reto do resto do app. Quem pediu menos movimento no sistema
+   não vê o balanço (a regra geral lá em cima desliga as animações). */
+
+/* Rodinha dentro do botão enquanto salva */
+.girando {
+  display: inline-block; width: 0.9em; height: 0.9em; flex: none; margin-top: -0.12em;
+  border: 0.16em solid currentColor; border-right-color: transparent; border-radius: 50%;
+  animation: gira 0.7s linear infinite;
+}
+@keyframes gira { to { transform: rotate(360deg); } }
+.botao:disabled:has(.girando) { opacity: 0.8; cursor: progress; }
+
+/* Tremor: erro de formulário e botão que ainda não pode ser usado */
+.aviso[role="alert"] { animation: treme-a 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+.treme-0 { animation: treme-a 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+.treme-1 { animation: treme-b 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+@keyframes treme-a { 15%, 85% { transform: translateX(-2px); } 30%, 70% { transform: translateX(5px); } 45%, 55% { transform: translateX(-7px); } 50% { transform: translateX(7px); } }
+@keyframes treme-b { 15%, 85% { transform: translateX(-2px); } 30%, 70% { transform: translateX(5px); } 45%, 55% { transform: translateX(-7px); } 50% { transform: translateX(7px); } }
+
+/* Botão apagado que explica o que falta */
+.botao.apagado { opacity: 0.45; cursor: not-allowed; }
+.botao.apagado:hover { background: var(--acento); border-color: var(--acento); color: var(--sobre-acento); }
+.botao.apagado:active { transform: none; }
+.explica { flex-basis: 100%; font-size: 0.9rem; font-weight: 600; color: var(--atraso); animation: entra-tela 0.2s ease-out; }
+.explica:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.botoes.pilha .explica { text-align: center; }
+
+/* Segurar para confirmar: o fundo enche da esquerda para a direita */
+.botao.segurar { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.botao.segurar:hover:not(:disabled) { background: none; color: var(--atraso); border-color: var(--atraso); }
+.botao.segurar.segurando { transform: scale(0.98); }
+.segurar-enche {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: inherit;
+  background: var(--atraso); color: var(--fundo); pointer-events: none;
+  clip-path: inset(0 calc((1 - var(--p, 0)) * 100%) 0 0);
+}
+.botao.segurar:not(.segurando) .segurar-enche { transition: clip-path 0.28s cubic-bezier(0.3, 0.9, 0.3, 1); }
+.botao.segurar.cheio-ok { animation: confirma 0.3s ease-out; }
+@keyframes confirma { 50% { transform: scale(1.03); } }
+
+/* "Copiada": o botão troca de texto, com o ✓ entrando */
+.botao-copiar.copiada { border-color: var(--feito); color: var(--feito); }
+.copiar-troca { display: inline-flex; align-items: center; gap: 0.5rem; animation: entra-copiar 0.32s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.botao-copiar.copiada svg { animation: comemora 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes entra-copiar { from { opacity: 0; transform: translateY(0.5rem); } }
+
+/* Recebi → Pago: o botão estoura com riscos curtos, como um carimbo */
+.rapido { position: relative; }
+.rapido.estoura { animation: estoura 0.5s cubic-bezier(0.3, 1.7, 0.5, 1); }
+@keyframes estoura { 0% { transform: scale(0.8); } 45% { transform: scale(1.22) rotate(-3deg); } 100% { transform: none; } }
+.raios { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+.raios i { position: absolute; left: -1px; top: -3px; width: 2px; height: 6px; background: var(--feito); opacity: 0;
+  transform: rotate(calc(var(--n) * 45deg)) translateY(-0.9rem); animation: raio 0.55s ease-out; }
+@keyframes raio { 0% { opacity: 1; transform: rotate(calc(var(--n) * 45deg)) translateY(-0.7rem) scaleY(0.4); } 100% { opacity: 0; transform: rotate(calc(var(--n) * 45deg)) translateY(-1.9rem) scaleY(1.4); } }
+.pago-pop { display: inline-block; animation: estoura 0.5s cubic-bezier(0.3, 1.7, 0.5, 1); transform-origin: left center; }
+
+/* O "+" cresce até virar a tela de novo projeto */
+.cresce-veu {
+  position: fixed; inset: 0; z-index: 40; pointer-events: none; background: var(--acento);
+  animation: cresce-mais 0.6s cubic-bezier(0.7, 0, 0.2, 1) forwards;
+}
+@keyframes cresce-mais {
+  0% { clip-path: inset(var(--t) var(--r) var(--b) var(--l)); opacity: 1; }
+  50% { clip-path: inset(0 0 0 0); opacity: 1; }
+  100% { clip-path: inset(0 0 0 0); opacity: 0; }
+}
+
+/* Interruptor com mola (Lembretes e E-mails) */
+.interruptor {
+  appearance: none; -webkit-appearance: none; flex: none; position: relative; cursor: pointer;
+  width: 2.9rem; height: 1.65rem; margin: 0; border: 2px solid var(--linha-forte); background: var(--fundo-2);
+  transition: background-color 0.2s, border-color 0.2s;
+}
+.interruptor::before {
+  content: ""; position: absolute; top: 0.18rem; left: 0.18rem; width: 1.05rem; height: 1.05rem; background: var(--tinta-2);
+  transition: transform 0.42s cubic-bezier(0.3, 1.75, 0.5, 1), width 0.15s ease, background-color 0.2s;
+}
+.interruptor:active::before { width: 1.4rem; }
+.interruptor:checked { background: var(--acento); border-color: var(--acento); }
+.interruptor:checked::before { background: var(--sobre-acento); transform: translateX(1.24rem); }
+.interruptor:checked:active::before { transform: translateX(0.89rem); }
+.interruptor:disabled { opacity: 0.5; cursor: progress; }
+.lembrete-linha .interruptor { margin-top: 0; }
+.lembrete-linha:has(.interruptor) { align-items: center; }

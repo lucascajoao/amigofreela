@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { CORES_CLIENTE } from "../telas/Clientes.jsx";
-import { Icone } from "./ui.jsx";
+import { Girando, Icone } from "./ui.jsx";
 import { LISTA_PROFISSOES, REGIMES, termos } from "../lib/profissoes.js";
 
 // Primeira entrada, em quatro passos curtos: nome, o que faz, como declara (MEI ou outro)
@@ -103,10 +103,10 @@ export default function Onboarding({ nomeSugerido = "", onConcluir }) {
         )}
       </>}
 
-      {erro && <div role="alert" className="aviso">{erro}</div>}
+      {erro && <div key={erro} role="alert" className="aviso">{erro}</div>}
       <div className="botoes">
         <button type="submit" className="botao" disabled={salvando}>
-          {salvando ? "Salvando…" : passo < ULTIMO ? <>Continuar <Icone nome="seta" /></> : <>Começar <Icone nome="seta" /></>}
+          {salvando ? <><Girando /> Salvando…</> : passo < ULTIMO ? <>Continuar <Icone nome="seta" /></> : <>Começar <Icone nome="seta" /></>}
         </button>
         {passo > 0 && <button type="button" className="botao fantasma" onClick={() => setPasso(passo - 1)}>Voltar</button>}
       </div>
