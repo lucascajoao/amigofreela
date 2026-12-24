@@ -493,7 +493,7 @@ function Principal({ sb, sessao, tema, onTema }) {
   const notasPorId = Object.fromEntries(notas.map((n) => [n.id, n]));
 
   let conteudo;
-  if (tela === "projetos") conteudo = <Projetos key={rota.params.f || "p"} freelas={freelas} clientes={clientes} clientesPorId={clientesPorId} filtroInicial={rota.params.f} onPago={onPago} />;
+  if (tela === "projetos") conteudo = <Projetos key={rota.params.f || "p"} freelas={freelas} clientes={clientes} clientesPorId={clientesPorId} filtroInicial={rota.params.f} onPago={onPago} onDuplicar={setDuplicando} />;
   else if (tela === "projeto" && acao === "editar") conteudo = freela
     ? <FormProjeto key={freela.id} inicial={freela} comHoras={!!minimoHora} clientes={clientes} onNovoCliente={novoCliente} onSalvar={salvarProjeto} />
     : <Projeto f={null} />;

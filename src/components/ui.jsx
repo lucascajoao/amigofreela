@@ -95,7 +95,7 @@ function useDeslize(onEsquerda, onDireita) {
   };
 }
 
-export function CartaoProjeto({ f, cliente, onAbrir, onPago, esmaecido, semSelo }) {
+export function CartaoProjeto({ f, cliente, onAbrir, onPago, onDuplicar, esmaecido, semSelo }) {
   const T = useTermos();
   const gestos = useContext(GestosContext);
   const sit = situacao(f, new Date(), T);
@@ -116,7 +116,7 @@ export function CartaoProjeto({ f, cliente, onAbrir, onPago, esmaecido, semSelo 
         </div>
       )}
       <div className={`cartao${esmaecido ? " esmaecido" : ""}`} style={{ "--cor": cliente?.cor, transform: dx ? `translateX(${dx}px)` : undefined }} role="button" tabIndex={0}
-        onClick={() => onAbrir(f)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onAbrir(f))}>
+        onClick={() => onAbrir(f)} onKeyDown={(e) => e.target === e.currentTarget && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onAbrir(f))}>
         <div>
           <div className="cliente">{cliente?.nome || `Sem ${T.cliente}`}</div>
           <div className="nome">{f.projeto}</div>
@@ -126,19 +126,26 @@ export function CartaoProjeto({ f, cliente, onAbrir, onPago, esmaecido, semSelo 
           <span className={`sit tom-${sit.tom}`}>{sit.texto}{f.hora && f.status !== "Finalizado" ? ` · ${f.hora}` : ""}</span>
           {!semSelo && <Selo status={f.status} />}
           {f.nf === "A emitir" && <span className="tom-cobrar">{T.nota} a emitir</span>}
-          <Icone nome="seta" className="seta-cartao" />
-          {onPago && !f.pago && f.status === "Finalizado" && gestos?.onCobrar && (
-            <button type="button" className="rapido cobrar" onClick={(e) => { e.stopPropagation(); gestos.onCobrar(f); }} aria-label={`Cobrar ${f.projeto}`}>
-              Cobrar
-            </button>
-          )}
-          {onPago && (
-            <button type="button" key={festa} className={`rapido${f.pago ? " feito" : ""}${festa && f.pago ? " estoura" : ""}`} onClick={(e) => { e.stopPropagation(); onPago(f); }}
-              aria-label={f.pago ? `Desmarcar pagamento de ${f.projeto}` : `Marcar ${f.projeto} como pago`}>
-              {festa > 0 && f.pago && <span className="raios" aria-hidden="true">{[0, 1, 2, 3, 4, 5, 6, 7].map((n) => <i key={n} style={{ "--n": n }} />)}</span>}
-              {f.pago ? <><Icone nome="check" /> Pago</> : "Recebi"}
-            </button>
-          )}
+          <span className="acoes">
+            {onPago && !f.pago && f.status === "Finalizado" && gestos?.onCobrar && (
+              <button type="button" className="rapido cobrar" onClick={(e) => { e.stopPropagation(); gestos.onCobrar(f); }} aria-label={`Cobrar ${f.projeto}`}>
+                Cobrar
+              </button>
+            )}
+            {onPago && (
+              <button type="button" key={festa} className={`rapido${f.pago ? " feito" : ""}${festa && f.pago ? " estoura" : ""}`} onClick={(e) => { e.stopPropagation(); onPago(f); }}
+                aria-label={f.pago ? `Desmarcar pagamento de ${f.projeto}` : `Marcar ${f.projeto} como pago`}>
+                {festa > 0 && f.pago && <span className="raios" aria-hidden="true">{[0, 1, 2, 3, 4, 5, 6, 7].map((n) => <i key={n} style={{ "--n": n }} />)}</span>}
+                {f.pago ? <><Icone nome="check" /> Pago</> : "Recebi"}
+              </button>
+            )}
+            {onDuplicar && (
+              <button type="button" className="rapido duplicar" title="Duplicar" onClick={(e) => { e.stopPropagation(); onDuplicar(f); }} aria-label={`Duplicar ${f.projeto}`}>
+                <Icone nome="copiar" /> <span>Duplicar</span>
+              </button>
+            )}
+            <Icone nome="seta" className="seta-cartao" />
+          </span>
         </div>
       </div>
     </div>

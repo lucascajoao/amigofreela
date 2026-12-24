@@ -216,6 +216,9 @@ input[type="date"] { min-height: 3rem; }
 .cartao .valor { font-family: var(--display); font-size: 1.55rem; line-height: 1; text-align: right; letter-spacing: 0.02em; }
 .cartao .valor.pago { color: var(--feito); }
 .cartao .rodape { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.8rem; font-size: 0.88rem; margin-top: 0.2rem; }
+/* Botões e seta andam juntos, sempre no canto direito. */
+.cartao .acoes { margin-left: auto; display: inline-flex; align-items: center; gap: 0.6rem; }
+.cartao .acoes .rapido { margin-left: 0; }
 .cartao .rodape .sit { font-weight: 600; }
 .cartao.esmaecido { opacity: 0.55; }
 .selo {
@@ -233,6 +236,10 @@ input[type="date"] { min-height: 3rem; }
 .rapido:hover { border-color: var(--feito); color: var(--feito); }
 .rapido.feito { border-color: var(--feito); color: var(--feito); }
 .rapido svg { width: 0.95rem; height: 0.95rem; }
+.rapido.duplicar:hover { border-color: var(--acento); color: var(--acento); }
+/* No celular e no quadro, só o ícone: sobra espaço para os outros botões. */
+.coluna .duplicar span { display: none; }
+@media (max-width: 699px) { .duplicar span { display: none; } .rapido.duplicar { padding: 0.5rem 0.7rem; } }
 
 /* ── Campos e filtros ──────────────────────────────────────────────────── */
 .campo { display: grid; gap: 0.4rem; }
@@ -459,8 +466,7 @@ input[type="date"] { min-height: 3rem; }
 /* ── v7: peças novas, no mesmo estilo da v6 ──────────────────────────── */
 /* Cartão: setinha indica que abre */
 .cartao { cursor: pointer; }
-.cartao .seta-cartao { order: 9; width: 1rem; height: 1rem; color: var(--tinta-3); margin-left: auto; }
-.cartao .rapido + .seta-cartao, .cartao .rapido ~ .seta-cartao { margin-left: 0; }
+.cartao .seta-cartao { flex: none; width: 1rem; height: 1rem; color: var(--tinta-3); }
 .cartao:hover .seta-cartao { color: var(--acento); }
 
 /* Avatar com foto */
