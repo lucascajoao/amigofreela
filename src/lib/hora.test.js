@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { analiseDasHoras, contaDaHora, fmtHoras, fmtPorHora, horaAtiva, horasDaUltimaVez, horasParaTexto, lerConfigHora, lerHoras, mediaRecebida, mostrarConviteHora, perguntaDaHora, porHora, textoConfigHora } from "./hora.js";
 import { gerarCSV, lerCSV, linhasParaFreelas } from "./csv.js";
 
-const nb = (s) => s.replace(/ /g, " ");
+const nb = (s) => s.replace(/\u00a0/g, " ");
 const f = (id, valor, horas, extra = {}) => ({ id, client_id: "a", projeto: "P", valor, horas, status: "Finalizado", pago: false, pago_em: "", prazo: "2026-10-10", ...extra });
 
 describe("valor mínimo da hora", () => {
