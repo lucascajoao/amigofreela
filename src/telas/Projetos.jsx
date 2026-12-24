@@ -7,7 +7,7 @@ import Semana from "./Semana.jsx";
 
 const CHAVE_VISTA = "amigofreela-vista";
 
-export default function Projetos({ freelas, clientes, clientesPorId, filtroInicial, onPago }) {
+export default function Projetos({ freelas, clientes, clientesPorId, filtroInicial, onPago, onDuplicar }) {
   const T = useTermos();
   const STATUSES = T.etapas;
   const [busca, setBusca] = useState("");
@@ -99,7 +99,7 @@ export default function Projetos({ freelas, clientes, clientesPorId, filtroInici
                 <h3>{T.status[s]} <small>{itens.length}</small></h3>
                 <p className="total">{brlCurto(soma(itens))}{s === "Validação" ? " · prazo suspenso" : ""}</p>
                 {itens.length === 0 && <p className="vazia">{s === "Finalizado" ? "Quando terminar, arraste ou marque aqui." : s === "Validação" ? "Nada esperando resposta." : "Nada nesta etapa."}</p>}
-                {itens.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} semSelo onPago={s === "Finalizado" ? onPago : undefined} />)}
+                {itens.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} onDuplicar={onDuplicar} semSelo onPago={s === "Finalizado" ? onPago : undefined} />)}
                 {pagosEscondidos > 0 && (
                   <button type="button" className="ligacao" onClick={() => setVerConcluidos(!verConcluidos)}>
                     {verConcluidos ? "Esconder os pagos" : `Mostrar ${pagosEscondidos} já pagos`}
@@ -122,14 +122,14 @@ export default function Projetos({ freelas, clientes, clientesPorId, filtroInici
                 </section>
               ))
             : <div className="lista-projetos" style={{ borderTop: "2px solid var(--linha-forte)" }}>
-                {visiveis.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} onPago={f.status === "Finalizado" ? onPago : undefined} />)}
+                {visiveis.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} onDuplicar={onDuplicar} onPago={f.status === "Finalizado" ? onPago : undefined} />)}
               </div>}
           {concluidos.length > 0 && (
             <section className="secao">
               <button type="button" className="botao fantasma cheio" onClick={() => setVerConcluidos(!verConcluidos)}>
                 {verConcluidos ? "Esconder" : "Mostrar"} {concluidos.length} {concluidos.length === 1 ? "concluído e pago" : "concluídos e pagos"}
               </button>
-              {verConcluidos && <div className="lista-projetos">{concluidos.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} esmaecido />)}</div>}
+              {verConcluidos && <div className="lista-projetos">{concluidos.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} onDuplicar={onDuplicar} esmaecido />)}</div>}
             </section>
           )}
         </>

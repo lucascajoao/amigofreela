@@ -66,4 +66,19 @@ describe("duplicar", () => {
     window.dispatchEvent(new Event("online"));
     await waitFor(() => expect(sb.db.tables.freelances).toHaveLength(2));
   });
+
+  it("pela lista de projetos: abre a janela sem entrar no projeto", async () => {
+    window.history.replaceState(null, "", "#/projetos?f=todos");
+    const sb = criarFakeSupabase();
+    await sb.auth.signUp({ email: "a@b.com", password: "segredo1" });
+    sb.db.tables.profiles[0].nome = "Ana";
+    sb.db.tables.freelances.push({ id: "f1", user_id: sb.auth.session.user.id, projeto: "Leitura crítica - 7º ano - 175369", valor: 180, status: "Em processo", prazo: "2099-01-10", nf: "", obs: "", pago: false });
+    render(<App sb={sb} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Duplicar Leitura crítica - 7º ano - 175369" }));
+    const janela = await screen.findByRole("dialog", { name: "Duplicar projeto" });
+    expect(window.location.hash).toBe("#/projetos?f=todos");
+    expect(within(janela).getByLabelText("Nome da cópia 1").value).toBe("Leitura crítica - 7º ano - 175370");
+    fireEvent.click(within(janela).getByRole("button", { name: "Criar cópia" }));
+    await waitFor(() => expect(sb.db.tables.freelances).toHaveLength(2));
+  });
 });
