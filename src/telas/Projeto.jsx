@@ -22,7 +22,7 @@ export function PedirPrazoAjuste({ projeto, atual, onConfirmar, onCancelar }) {
   );
 }
 
-export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onExcluir, onCobrar, minimoHora, onHoras }) {
+export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onExcluir, onDuplicar, onCobrar, minimoHora, onHoras }) {
   const T = useTermos();
   const [pedirAjuste, setPedirAjuste] = useState(false);
   // "Pago" comemora só quando o pagamento acabou de entrar, não ao abrir a tela.
@@ -120,6 +120,7 @@ export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onEx
         </dl>
         <div className="botoes">
           <button type="button" className="botao linha" onClick={() => ir(`/projeto/${f.id}/editar`)}><Icone nome="editar" /> Editar</button>
+          <button type="button" className="botao linha" onClick={() => onDuplicar(f)}><Icone nome="copiar" /> Duplicar</button>
           <button type="button" className="botao perigo" onClick={() => onExcluir(f)}><Icone nome="lixo" /> Excluir</button>
           {cliente && <button type="button" className="botao fantasma" onClick={() => ir(`/cliente/${cliente.id}`)}>Ver {cliente.nome}</button>}
         </div>

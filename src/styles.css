@@ -250,6 +250,11 @@ input[type="date"] { min-height: 3rem; }
 .form { display: grid; gap: 1.35rem; }
 .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
 
+.quantas { display: inline-flex; align-items: center; justify-self: start; border: 1.5px solid var(--linha); }
+.quantas button { width: 3rem; height: 3rem; background: var(--fundo-2); border: 0; font-size: 1.4rem; line-height: 1; }
+.quantas button:disabled { opacity: 0.35; }
+.quantas output { min-width: 3.2rem; text-align: center; font-family: var(--display); font-size: 1.7rem; line-height: 1; }
+
 .chips { display: flex; flex-wrap: wrap; gap: 0.45rem; }
 .chips.rolar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -1.1rem; padding: 0 1.1rem 0.2rem; }
 .chips.rolar::-webkit-scrollbar { display: none; }

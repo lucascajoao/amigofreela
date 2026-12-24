@@ -205,12 +205,15 @@ export function brlCurto(v) {
   return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
 }
 
+// Mesmo prazo: pelo nome, com "Material 2" antes de "Material 10".
+export const compararPorNome = (a, b) => (a.projeto || "").localeCompare(b.projeto || "", "pt-BR", { numeric: true });
+
 // Ordem "por prazo": primeiro o que está correndo (mais urgente antes),
 // depois o que está com o cliente, depois sem prazo, e por fim os finalizados.
 export function compararPorPrazo(a, b, agora = new Date()) {
   const grupo = (f) => (f.status === "Finalizado" ? 3 : f.status === "Validação" ? 1 : diasRestantes(f, agora) === null ? 2 : 0);
   const ga = grupo(a), gb = grupo(b);
   if (ga !== gb) return ga - gb;
-  if (ga === 3) return (prazoEfetivo(b) || "").localeCompare(prazoEfetivo(a) || "");
-  return (prazoEfetivo(a) || "9").localeCompare(prazoEfetivo(b) || "9");
+  if (ga === 3) return (prazoEfetivo(b) || "").localeCompare(prazoEfetivo(a) || "") || compararPorNome(a, b);
+  return (prazoEfetivo(a) || "9").localeCompare(prazoEfetivo(b) || "9") || compararPorNome(a, b);
 }
