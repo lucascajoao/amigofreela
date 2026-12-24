@@ -4,6 +4,7 @@ import { ir } from "../lib/rota.js";
 import { BotaoQueExplica, CartaoProjeto, Folha, Girando, Icone } from "../components/ui.jsx";
 import { cap, novo, useTermos } from "../lib/profissoes.js";
 import { comoPaga } from "../lib/insights.js";
+import { HoraDoCliente } from "../components/Hora.jsx";
 
 export const CORES_CLIENTE = ["#F5A03A", "#5CCDC1", "#B9A2F2", "#FF7A66", "#84CC87", "#6FA8E8", "#E987C4", "#D9B44A"];
 
@@ -43,7 +44,7 @@ export function Clientes({ clientes, freelas, onNovo }) {
   );
 }
 
-export function Cliente({ c, freelas, clientesPorId, onEditar, onPago }) {
+export function Cliente({ c, freelas, clientesPorId, onEditar, onPago, minimoHora }) {
   const T = useTermos();
   if (!c) {
     return (
@@ -70,6 +71,7 @@ export function Cliente({ c, freelas, clientesPorId, onEditar, onPago }) {
             {paga.devendoHa ? <>Tem {T.item} entregue há <b className="tom-cobrar">{paga.devendoHa} {paga.devendoHa === 1 ? "dia" : "dias"}</b> sem pagamento.</> : null}
           </p>
         )}
+        {minimoHora > 0 && <HoraDoCliente freelas={itens} minimo={minimoHora} />}
         <div className="botoes" style={{ marginTop: ".6rem" }}>
           <button type="button" className="botao pequeno" onClick={() => ir(`/novo?cliente=${c.id}`)}><Icone nome="mais" /> {novo(T)}</button>
           <button type="button" className="botao pequeno linha" onClick={() => onEditar(c)}><Icone nome="editar" /> Editar</button>

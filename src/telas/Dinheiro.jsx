@@ -5,6 +5,7 @@ import { BotaoQueExplica, CartaoProjeto, Contador } from "../components/ui.jsx";
 import { comoPaga, previsaoEntrada } from "../lib/insights.js";
 import { useTermos } from "../lib/profissoes.js";
 import { TrocaDinheiro } from "./Notas.jsx";
+import { CartaoHora } from "../components/Hora.jsx";
 
 // Limite anual do MEI por ano (Lei Complementar 238/2026): R$ 81 mil até 2026,
 // R$ 110 mil em 2027 e R$ 140 mil a partir de 2028.
@@ -138,7 +139,7 @@ function MetaMes({ freelas, meta, onMeta }) {
   );
 }
 
-export default function Dinheiro({ freelas, todosFreelas = freelas, clientes, clientesPorId, onPago, regime, onRegime, meta, onMeta, onRetrospectiva }) {
+export default function Dinheiro({ freelas, todosFreelas = freelas, clientes, clientesPorId, onPago, regime, onRegime, meta, onMeta, onRetrospectiva, hora }) {
   const T = useTermos();
   const meses = porMes(freelas, 6);
   const [mesSel, setMesSel] = useState(meses[meses.length - 1].mes);
@@ -192,6 +193,7 @@ export default function Dinheiro({ freelas, todosFreelas = freelas, clientes, cl
       )}
 
       {onMeta && <MetaMes freelas={todosFreelas} meta={meta} onMeta={onMeta} />}
+      {hora && <CartaoHora hora={hora} freelas={freelas} />}
 
       <div className="duas-colunas">
         <section className="secao">

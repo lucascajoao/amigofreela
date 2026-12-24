@@ -1,7 +1,8 @@
 // Exportação e importação em CSV, no mesmo formato nos dois sentidos.
 import { STATUSES } from "./prazos.js";
+import { lerHoras } from "./hora.js";
 
-export const CABECALHO = ["Cliente", "Projeto", "Início", "Prazo", "Prazo ajuste", "Valor", "Status", "Pago", "Pago em", "NF", "Obs"];
+export const CABECALHO = ["Cliente", "Projeto", "Início", "Prazo", "Prazo ajuste", "Valor", "Status", "Pago", "Pago em", "NF", "Obs", "Horas"];
 
 function esc(v) {
   const s = String(v ?? "");
@@ -22,6 +23,7 @@ export function gerarCSV(freelas, clientesPorId) {
       f.pago_em || "",
       f.nf,
       f.obs,
+      f.horas ? String(f.horas).replace(".", ",") : "",
     ].map(esc).join(";")
   );
   return [CABECALHO.join(";"), ...linhas].join("\n");
@@ -99,6 +101,7 @@ export function linhasParaFreelas(linhas) {
         pago_em: dataISO(get(l, "Pago em")),
         nf: normalizarNF(get(l, "NF")),
         obs: get(l, "Obs"),
+        horas: lerHoras(get(l, "Horas")),
       };
     });
 }

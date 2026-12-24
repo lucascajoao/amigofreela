@@ -48,6 +48,13 @@ if (!params.has("vazio")) {
       f("11", "lj", "Etiquetas", 240, "Finalizado", dia(-100), { pago: true, pago_em: dia(-90) }),
     );
   }
+  // ?hora mostra o modo "Quanto vale a sua hora?" com exemplos; ?trat=amiga muda o convite.
+  if (params.has("trat")) sb.db.tables.profiles[0].tratamento = params.get("trat");
+  if (params.has("hora")) {
+    sb.db.tables.profiles[0].hora_c = JSON.stringify({ ativo: true, ganho: 3200, custos: 400, horasSemana: 18 });
+    const horas = psi ? { 4: "1.5", 5: "1.5" } : { 8: "14", 9: "12.5", 10: "9" };
+    for (const x of sb.db.tables.freelances) if (horas[x.id]) x.horas_c = horas[x.id];
+  }
   // Beta: ?dias=8 mostra a pesquisa; ?admin mostra o painel com exemplos.
   Object.assign(sb.db.tables.profiles[0], { plano: "beta", created_at: new Date(Date.now() - Number(params.get("dias") || 2) * 86400000).toISOString() });
   if (params.has("admin")) {

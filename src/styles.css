@@ -923,3 +923,12 @@ html.com-folha body { background: var(--veu); }
 .interruptor:disabled { opacity: 0.5; cursor: progress; }
 .lembrete-linha .interruptor { margin-top: 0; }
 .lembrete-linha:has(.interruptor) { align-items: center; }
+
+/* Quanto vale a sua hora? */
+.hora-previa { padding: 0.8rem 1rem; background: var(--fundo-2); border-left: 5px solid var(--acento); }
+.folha .hora-previa { background: var(--fundo-3); }
+.hora-previa b, .hora-ritmo b, .hora-resumo b { color: var(--tinta); }
+.hora-resumo, .hora-ritmo { margin-top: 0.6rem; color: var(--tinta-2); max-width: 60ch; }
+.hora-resumo b.tom-perto, .hora-ritmo b.tom-perto { color: var(--perto); }
+.hora-resumo b.tom-feito, .hora-ritmo b.tom-feito { color: var(--feito); }
+.hora-faltam li { align-items: center; }

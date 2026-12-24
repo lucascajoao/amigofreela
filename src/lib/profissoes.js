@@ -36,6 +36,9 @@ const BASE = {
   perguntaClientes: "Para quem você trabalha?",
   nota: "Nota fiscal", notas: "Notas fiscais",
   tiposNota: ["NFS-e", "Recibo", "Outro"],
+  // Modo "Quanto vale a sua hora?": o que contar no tempo de cada trabalho.
+  dicaHoras: "Do começo à entrega: pesquisa, reuniões e ajustes também contam. Se você cobra por lauda, página ou peça, ponha o tempo do trabalho todo.",
+  dicaHorasSemana: "Só o tempo que vai para trabalhos pagos. Se você cobra por lauda, página ou peça, pense no tempo que passa produzindo. Procurar cliente, estudar e emitir nota ficam de fora.",
 };
 
 export const PROFISSOES = {
@@ -46,6 +49,8 @@ export const PROFISSOES = {
     ...BASE, id: "servicos", nome: "Prestador de serviços", desc: "Consultoria, manutenção, eventos, reformas…",
     item: "serviço", itens: "serviços",
     exItem: "Ex.: Instalação elétrica da sala", exCliente: "Ex.: Condomínio Jardim",
+    dicaHoras: "Conte também a visita, o deslocamento, a compra de material e algum retorno. Se você cobra por diária ou serviço fechado, ponha o tempo todo.",
+    dicaHorasSemana: "Só o tempo que vai para serviços pagos. Se você cobra por diária ou serviço fechado, some as horas trabalhadas. Fazer orçamento e emitir nota ficam de fora.",
     explica: { ...BASE.explica, "Em processo": "Você está fazendo o serviço. O prazo está correndo." },
   },
   saude: {
@@ -68,6 +73,8 @@ export const PROFISSOES = {
     exObsCliente: "Só o administrativo: horário preferido, forma de pagamento, convênio… Nada clínico.",
     exClientesOnboarding: "Use iniciais ou apelidos: o app não é prontuário. Dá para adicionar depois.",
     perguntaClientes: "Quem você atende?",
+    dicaHoras: "Se você cobra por sessão ou consulta, conte o atendimento e o que vem junto: preparo, registro e deslocamento.",
+    dicaHorasSemana: "Some o tempo das sessões ou consultas pagas numa semana comum, com preparo, registro e deslocamento. Horário vago fica de fora.",
     nota: "Recibo", notas: "Recibos e notas",
     tiposNota: ["Receita Saúde", "NFS-e", "Recibo", "Outro"],
   },
@@ -90,6 +97,8 @@ export const PROFISSOES = {
     exObsCliente: "Responsável, nível, material, forma de pagamento…",
     exClientesOnboarding: "Nome ou apelido de cada aluno. Dá para adicionar mais depois.",
     perguntaClientes: "Quem são seus alunos?",
+    dicaHoras: "Se você cobra por aula, conte a aula e o que vem junto: preparo, correção e deslocamento.",
+    dicaHorasSemana: "Some o tempo das aulas pagas numa semana comum, com preparo, correção e deslocamento. Horário vago fica de fora.",
   },
 };
 

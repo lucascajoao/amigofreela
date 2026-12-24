@@ -3,11 +3,12 @@ import { hojeISO, lerValor, valorParaTexto } from "../lib/prazos.js";
 import { ir, voltar } from "../lib/rota.js";
 import { cap, novo, useTermos } from "../lib/profissoes.js";
 import { BotaoQueExplica, Campo, Chip, Girando, Icone, STATUS_COR } from "../components/ui.jsx";
+import { horasParaTexto, lerHoras } from "../lib/hora.js";
 import { PedirPrazoAjuste } from "./Projeto.jsx";
 
 const NF = ["A emitir", "Emitida", "Não se aplica"];
 
-export default function FormProjeto({ inicial, clientes, clienteSugerido, primeiro = false, onNovoCliente, onSalvar }) {
+export default function FormProjeto({ inicial, clientes, clienteSugerido, primeiro = false, comHoras = false, onNovoCliente, onSalvar }) {
   const T = useTermos();
   const editando = !!inicial?.id;
   const [f, setF] = useState(() => ({
@@ -16,6 +17,9 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, primei
     status: "Em processo", pago: false, nf: "", obs: "", hora: "", ...inicial,
   }));
   const [valorTexto, setValorTexto] = useState(() => valorParaTexto(inicial?.valor));
+  const [horasTexto, setHorasTexto] = useState(() => horasParaTexto(inicial?.horas));
+  const [erroHoras, setErroHoras] = useState(false);
+  const mostraHoras = comHoras && (f.status === "Finalizado" || inicial?.horas > 0);
   const [pedirAjuste, setPedirAjuste] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const campoNome = useRef(null);
@@ -31,9 +35,10 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, primei
     e.preventDefault();
     if (!valido || salvando) return;
     if (f.status === "Ajustes" && !f.prazo_ajuste) return setPedirAjuste(true);
+    if (mostraHoras && horasTexto.trim() && !lerHoras(horasTexto)) { setErroHoras(true); return document.getElementById("form-horas")?.focus(); }
     setSalvando(true);
     const mudouStatus = !editando || f.status !== inicial.status;
-    const ok = await onSalvar({ ...f, valor: lerValor(valorTexto), status_desde: mudouStatus ? hojeISO() : f.status_desde });
+    const ok = await onSalvar({ ...f, valor: lerValor(valorTexto), ...(mostraHoras ? { horas: lerHoras(horasTexto) } : {}), status_desde: mudouStatus ? hojeISO() : f.status_desde });
     if (!ok) setSalvando(false);
   }
 
@@ -94,6 +99,13 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, primei
       {f.status === "Ajustes" && (
         <Campo rotulo="Prazo do ajuste"><input type="date" value={f.prazo_ajuste} onChange={(e) => u("prazo_ajuste", e.target.value)} /></Campo>
       )}
+
+      {mostraHoras && (
+        <Campo rotulo="Quantas horas levou" dica={T.dicaHoras}>
+          <input id="form-horas" value={horasTexto} onChange={(e) => { setHorasTexto(e.target.value); setErroHoras(false); }} placeholder="Ex.: 10 ou 1h30" maxLength={12} autoComplete="off" />
+        </Campo>
+      )}
+      {erroHoras && <div role="alert" className="aviso">Não entendi o tempo. Escreva como 10, 1,5 ou 1h30.</div>}
 
       <div className="duas">
         <div className="campo">

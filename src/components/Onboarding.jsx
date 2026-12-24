@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CORES_CLIENTE } from "../telas/Clientes.jsx";
-import { Girando, Icone } from "./ui.jsx";
+import { TRATAMENTOS } from "../lib/hora.js";
+import { Chip, Girando, Icone } from "./ui.jsx";
 import { LISTA_PROFISSOES, REGIMES, termos } from "../lib/profissoes.js";
 
 // Primeira entrada, em quatro passos curtos: nome, o que faz, como declara (MEI ou outro)
@@ -9,6 +10,7 @@ const ULTIMO = 3;
 export default function Onboarding({ nomeSugerido = "", onConcluir }) {
   const [passo, setPasso] = useState(0);
   const [nome, setNome] = useState(nomeSugerido);
+  const [tratamento, setTratamento] = useState("");
   const [profissao, setProfissao] = useState("freela");
   const [regime, setRegime] = useState("");
   const T = termos(profissao);
@@ -32,7 +34,7 @@ export default function Onboarding({ nomeSugerido = "", onConcluir }) {
     const lista = novoCliente.trim() && !clientes.includes(novoCliente.trim()) ? [...clientes, novoCliente.trim()] : clientes;
     setSalvando(true);
     try {
-      await onConcluir({ nome: nome.trim().slice(0, 120), profissao, regime, clientes: lista.map((n, i) => ({ nome: n, cor: CORES_CLIENTE[i % CORES_CLIENTE.length] })) });
+      await onConcluir({ nome: nome.trim().slice(0, 120), tratamento, profissao, regime, clientes: lista.map((n, i) => ({ nome: n, cor: CORES_CLIENTE[i % CORES_CLIENTE.length] })) });
     } catch (err) {
       setErro(err.message || "Não foi possível salvar.");
       setSalvando(false);
@@ -51,6 +53,12 @@ export default function Onboarding({ nomeSugerido = "", onConcluir }) {
         <label className="campo"><span>Seu nome</span>
           <input autoFocus autoComplete="name" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Como quer ser chamado" />
         </label>
+        <div className="campo" role="group" aria-label="Como o app te chama">
+          <span>O app te chama de <small>(opcional)</small></span>
+          <div className="chips">
+            {TRATAMENTOS.map(([id, rotulo]) => <Chip key={id} ativo={tratamento === id} onClick={() => setTratamento(tratamento === id ? "" : id)}>{rotulo}</Chip>)}
+          </div>
+        </div>
       </>}
 
       {passo === 1 && <>

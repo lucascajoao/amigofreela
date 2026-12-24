@@ -39,7 +39,7 @@ export function Seguranca() {
         <section id="criptografia"><h2>Criptografia dos seus dados</h2>
           <p>Usamos <b>AES-256-GCM</b>, padrão de mercado para dados sigilosos, pela API de criptografia nativa do navegador (Web Crypto). A cifragem acontece no seu celular ou computador, antes do envio.</p>
           <ul>
-            <li><b>O que é cifrado:</b> nome e observações de clientes e pacientes; descrição, observações e valor de cada trabalho, atendimento ou aula; número e observações de notas fiscais e recibos.</li>
+            <li><b>O que é cifrado:</b> nome e observações de clientes e pacientes; descrição, observações e valor de cada trabalho, atendimento ou aula; número e observações de notas fiscais e recibos; sua meta do mês e, se você usar “Quanto vale a sua hora?”, suas respostas e as horas de cada trabalho.</li>
             <li><b>Como:</b> cada informação recebe um vetor de inicialização aleatório de 96 bits, então o mesmo texto cifrado duas vezes nunca fica igual. O modo GCM também autentica o conteúdo: qualquer alteração no texto cifrado é detectada e recusada.</li>
             <li><b>No servidor:</b> o banco recebe e guarda apenas o resultado cifrado (por exemplo, <code>c1:Qm9h…</code>). Quem olhar as tabelas, numa cópia de segurança ou num vazamento, não lê nomes nem valores.</li>
           </ul>
@@ -76,7 +76,7 @@ export function Seguranca() {
         <section id="fora"><h2>O que não é cifrado pelo aparelho</h2>
           <p>Algumas informações precisam ser legíveis pelo sistema para a conta funcionar. Elas continuam protegidas pelo isolamento entre contas, pelo HTTPS e pela criptografia em disco:</p>
           <ul>
-            <li>email de login e dados do perfil (nome, WhatsApp, foto e profissão);</li>
+            <li>email de login e dados do perfil (nome, como o app te chama, WhatsApp, foto e profissão);</li>
             <li>datas, horários e situação dos trabalhos (em aberto, entregue, pago), sem nomes nem valores;</li>
             <li>cores escolhidas para clientes e tipo das notas (NFS-e, recibo…);</li>
             <li>o que você nos envia de propósito: feedbacks, respostas de pesquisas e relatórios automáticos de erro;</li>

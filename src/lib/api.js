@@ -3,6 +3,7 @@ import { hojeISO } from "./prazos.js";
 import { cifrado, cifrar, decifrar, esquecerDoAparelho } from "./cofre.js";
 import * as offline from "./offline.js";
 import { SITE, noCelular } from "./plataforma.js";
+import { lerConfigHora, textoConfigHora } from "./hora.js";
 
 const novoId = () => globalThis.crypto.randomUUID();
 const eq = (col, val) => ({ op: "eq", col, val });
@@ -110,7 +111,7 @@ function opcional(res) {
 }
 
 // ── Cofre: o que é cifrado no aparelho antes de ir para o banco ───────────────
-const CAMPOS_CIFRADOS = { clients: ["nome", "obs"], freelances: ["projeto", "obs", "valor_c"], notas: ["numero", "obs"] };
+const CAMPOS_CIFRADOS = { clients: ["nome", "obs"], freelances: ["projeto", "obs", "valor_c", "horas_c"], notas: ["numero", "obs"] };
 
 async function abrirLinha(tabela, r) {
   const out = { ...r };
@@ -166,7 +167,7 @@ async function montar({ perfil, brutos, pesquisas, admin }) {
   const abrir = (t) => Promise.all((brutos[t] || []).map((r) => abrirLinha(t, r)));
   const [cl, fr, no] = await Promise.all([abrir("clients"), abrir("freelances"), abrir("notas")]);
   return {
-    perfil: perfil && { ...perfil, meta: await lerMeta(perfil.meta_c) },
+    perfil: perfil && { ...perfil, meta: await lerMeta(perfil.meta_c), hora: lerConfigHora(await decifrar(perfil.hora_c)) },
     clientes: cl.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
     freelas: fr.sort((a, b) => (b.created_at || "").localeCompare(a.created_at || "")).map(normalizaFreela),
     notas: no.sort((a, b) => (b.emitida_em || "").localeCompare(a.emitida_em || "")).map(normalizaNota),
@@ -202,6 +203,7 @@ export function normalizaFreela(f) {
     nota_id: f.nota_id || "",
     obs: f.obs || "",
     hora: f.hora ? String(f.hora).slice(0, 5) : "",
+    horas: Number(f.horas_c) || 0, // quanto tempo o trabalho levou
     profissao: f.profissao || "",
   };
 }
@@ -217,6 +219,8 @@ export function normalizaNota(n) {
     profissao: n.profissao || "",
   };
 }
+
+const cifrarHoras = async (h) => (Number(h) > 0 ? cifrar(String(Number(h))) : "");
 
 async function paraBanco(f) {
   const valor = Number(f.valor) || 0;
@@ -235,10 +239,11 @@ async function paraBanco(f) {
     nf: f.nf || "",
     obs: await cifrar((f.obs || "").slice(0, 5000)),
     hora: f.hora || null,
+    horas_c: await cifrarHoras(f.horas),
   };
 }
 
-// Só manda os campos informados (nome, whatsapp, profissao, regime, foto, meta).
+// Só manda os campos informados (nome, whatsapp, profissao, regime, foto, meta, tratamento, hora).
 export async function salvarPerfil(sb, userId, p) {
   const row = {};
   if (p.nome !== undefined) row.nome = p.nome.trim().slice(0, 120);
@@ -246,6 +251,8 @@ export async function salvarPerfil(sb, userId, p) {
   if (p.profissao !== undefined) row.profissao = p.profissao;
   if (p.regime !== undefined) row.regime = p.regime || null;
   if (p.foto !== undefined) row.foto = p.foto;
+  if (p.tratamento !== undefined) row.tratamento = p.tratamento || null;
+  if (p.hora !== undefined) row.hora_c = await cifrar(textoConfigHora(p.hora));
   if (p.termos !== undefined) row.termos = p.termos && typeof p.termos === "object" ? p.termos : {};
   if (p.meta !== undefined) row.meta_c = p.meta > 0 ? await cifrar(String(Math.round(p.meta * 100) / 100)) : "";
   return gravar(sb, "profiles", "update", row, eq("id", userId));
@@ -305,6 +312,11 @@ export async function mudarStatus(sb, id, status, prazo_ajuste) {
 
 export async function marcarNF(sb, id, nf) {
   return gravar(sb, "freelances", "update", { nf }, eq("id", id));
+}
+
+// Quantas horas o trabalho levou (0 tira a informação).
+export async function salvarHoras(sb, id, horas) {
+  return gravar(sb, "freelances", "update", { horas_c: await cifrarHoras(horas) }, eq("id", id));
 }
 
 export async function salvarCliente(sb, c) {

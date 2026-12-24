@@ -35,6 +35,10 @@ import CartaoLembretes, { mostrarLembretes } from "./components/Lembretes.jsx";
 import CartaoEmails from "./components/EmailAvisos.jsx";
 import JanelaNovidades from "./components/Novidades.jsx";
 import { marcarNovidades, mostrarNovidades } from "./lib/novidades.js";
+import { AjusteHora, ConviteHora, FolhaHoras } from "./components/Hora.jsx";
+import Hora from "./telas/Hora.jsx";
+import { contaDaHora, fmtHoras, horaAtiva, horasDaUltimaVez, mostrarConviteHora } from "./lib/hora.js";
+import { janelaJaMostrada } from "./lib/instalar.js";
 
 // Abas: [rota, rótulo, ícone]. "Notas" aparece na lateral; no celular fica dentro de Dinheiro.
 const abasDe = (T) => [
@@ -130,6 +134,11 @@ function Principal({ sb, sessao, tema, onTema }) {
   const [novidades, setNovidades] = useState(null);
   const fecharNovidades = useCallback(() => setNovidades(false), []);
   const [cobrando, setCobrando] = useState(null);
+  // Modo "Quanto vale a sua hora?": convite (uma vez) e a pergunta das horas ao finalizar.
+  const [conviteRespondido, setConviteRespondido] = useState(false);
+  const instalarJaVista = useRef(janelaJaMostrada());
+  const [pedindoHoras, setPedindoHoras] = useState(null);
+  const fecharHoras = useCallback(() => setPedindoHoras(null), []);
   const [retroAno, setRetroAno] = useState(null);
   const [retroVista, setRetroVista] = useState(0);
   const [semanas, setSemanas] = useState(null);
@@ -273,6 +282,7 @@ function Principal({ sb, sessao, tema, onTema }) {
 
   const { perfil, clientes: todosClientes, freelas: todosFreelas, notas: todasNotas, pesquisasFeitas = [], admin = false } = dados;
   const T = termosDoPerfil(perfil);
+  const minimoHora = horaAtiva(perfil) ? contaDaHora(perfil.hora).minimo : 0;
   // O que foi criado em outra profissão fica guardado e reaparece quando a pessoa volta para ela.
   const doAtual = daProfissao(perfil?.profissao);
   const visivel = (r) => doAtual(r) && !ocultos.has(r.id);
@@ -283,8 +293,8 @@ function Principal({ sb, sessao, tema, onTema }) {
 
   if (!perfil?.nome) {
     return (
-      <Onboarding nomeSugerido={sessao.user.user_metadata?.full_name || sessao.user.user_metadata?.name || ""} onConcluir={async ({ nome, profissao, regime, clientes: novos }) => {
-        await api.salvarPerfil(sb, userId, { nome, profissao, regime });
+      <Onboarding nomeSugerido={sessao.user.user_metadata?.full_name || sessao.user.user_metadata?.name || ""} onConcluir={async ({ nome, tratamento, profissao, regime, clientes: novos }) => {
+        await api.salvarPerfil(sb, userId, { nome, profissao, regime, ...(tratamento ? { tratamento } : {}) });
         for (const c of novos) await api.salvarCliente(sb, c);
         marcarNovidades();
         await carregar();
@@ -314,7 +324,22 @@ function Principal({ sb, sessao, tema, onTema }) {
     () => (f.pago ? avisar("Pagamento desmarcado") : comemorar("Pagamento registrado")));
   const onStatus = (f, status, prazoAjuste) => otimista(f, { status, status_desde: hojeISO(), ...(prazoAjuste ? { prazo_ajuste: prazoAjuste } : {}) },
     () => api.mudarStatus(sb, f.id, status, prazoAjuste),
-    () => (status === "Finalizado" ? comemorar : avisar)(`Agora: ${T.status[status]}`));
+    () => {
+      (status === "Finalizado" ? comemorar : avisar)(`Agora: ${T.status[status]}`);
+      if (status === "Finalizado" && minimoHora && f.valor > 0 && !f.horas) setPedindoHoras(f);
+    });
+  async function salvarHoras(f, horas) {
+    const ok = await otimista(f, { horas }, () => api.salvarHoras(sb, f.id, horas), () => avisar(horas ? `Anotado: ${fmtHoras(horas)}` : "Horas tiradas"));
+    if (ok) setPedindoHoras(null);
+    return ok;
+  }
+  const salvarModoHora = (hora, aviso) => executar(async () => { await api.salvarPerfil(sb, userId, { hora }); return true; }, aviso);
+  // O convite só aparece uma vez por conta: qualquer resposta (ou fechar) fica guardada.
+  function responderConvite(aceitou) {
+    setConviteRespondido(true);
+    salvarModoHora({ ativo: false });
+    if (aceitou) ir("/hora");
+  }
   const onNF = (f, nf) => otimista(f, { nf }, () => api.marcarNF(sb, f.id, nf), () => avisar(nf ? `${T.nota}: ${nf.toLowerCase()}` : `${T.nota}: limpo`));
 
   // Esconde na hora, mostra "Desfazer" e só apaga depois de alguns segundos.
@@ -435,9 +460,9 @@ function Principal({ sb, sessao, tema, onTema }) {
 
   // ── Qual tela mostrar ───────────────────────────────────────────────────
   const [tela = "hoje", id, acao] = rota.partes;
-  const abaAtiva = { projeto: "projetos", novo: "projetos", cliente: "clientes", nota: "notas", perfil: "" }[tela] ?? tela;
+  const abaAtiva = { projeto: "projetos", novo: "projetos", cliente: "clientes", nota: "notas", hora: "dinheiro", perfil: "" }[tela] ?? tela;
   const abaCelular = abaAtiva === "notas" ? "dinheiro" : abaAtiva;
-  const subtela = ["projeto", "novo", "cliente", "perfil", "nota", "painel"].includes(tela);
+  const subtela = ["projeto", "novo", "cliente", "perfil", "nota", "painel", "hora"].includes(tela);
   const freela = id ? freelas.find((f) => f.id === id) : null;
   const dias = diasDeTeste(perfil.trial_ends_at);
   const ABAS = admin ? [...abasDe(T), ["painel", "Painel beta", "painel"]] : abasDe(T);
@@ -452,20 +477,22 @@ function Principal({ sb, sessao, tema, onTema }) {
   let conteudo;
   if (tela === "projetos") conteudo = <Projetos key={rota.params.f || "p"} freelas={freelas} clientes={clientes} clientesPorId={clientesPorId} filtroInicial={rota.params.f} onPago={onPago} />;
   else if (tela === "projeto" && acao === "editar") conteudo = freela
-    ? <FormProjeto key={freela.id} inicial={freela} clientes={clientes} onNovoCliente={novoCliente} onSalvar={salvarProjeto} />
+    ? <FormProjeto key={freela.id} inicial={freela} comHoras={!!minimoHora} clientes={clientes} onNovoCliente={novoCliente} onSalvar={salvarProjeto} />
     : <Projeto f={null} />;
-  else if (tela === "projeto") conteudo = <Projeto f={freela} cliente={clientesPorId[freela?.client_id]} nota={notasPorId[freela?.nota_id]} onStatus={onStatus} onPago={onPago} onNF={onNF} onExcluir={onExcluirProjeto} onCobrar={setCobrando} />;
-  else if (tela === "novo") conteudo = <FormProjeto key={rota.params.primeiro ? "primeiro" : "novo"} primeiro={!!rota.params.primeiro} clientes={clientes} clienteSugerido={rota.params.cliente} onNovoCliente={novoCliente} onSalvar={salvarProjeto} />;
+  else if (tela === "projeto") conteudo = <Projeto f={freela} cliente={clientesPorId[freela?.client_id]} nota={notasPorId[freela?.nota_id]} onStatus={onStatus} onPago={onPago} onNF={onNF} onExcluir={onExcluirProjeto} onCobrar={setCobrando} minimoHora={minimoHora} onHoras={setPedindoHoras} />;
+  else if (tela === "novo") conteudo = <FormProjeto key={rota.params.primeiro ? "primeiro" : "novo"} primeiro={!!rota.params.primeiro} comHoras={!!minimoHora} clientes={clientes} clienteSugerido={rota.params.cliente} onNovoCliente={novoCliente} onSalvar={salvarProjeto} />;
   else if (tela === "notas") conteudo = <Notas notas={notas} freelas={freelas} clientesPorId={clientesPorId} onExportar={() => setExportando(true)} />;
   else if (tela === "nota") conteudo = id === "nova" || notasPorId[id]
     ? <FormNota key={id} nota={notasPorId[id]} freelas={freelas} clientes={clientes} clientesPorId={clientesPorId} clienteSugerido={rota.params.cliente} onSalvar={salvarNota} onExcluir={excluirNota} />
     : <Notas notas={notas} freelas={freelas} clientesPorId={clientesPorId} onExportar={() => setExportando(true)} />;
   else if (tela === "dinheiro") conteudo = <Dinheiro freelas={freelas} todosFreelas={todosFreelas} clientes={clientes} clientesPorId={clientesPorId} onPago={onPago}
     regime={perfil.regime} onRegime={(regime) => executar(() => api.salvarPerfil(sb, userId, { regime }), "Salvo")}
-    onRetrospectiva={setRetroAno}
+    onRetrospectiva={setRetroAno} hora={minimoHora ? perfil.hora : null}
     meta={perfil.meta} onMeta={(meta) => executar(() => api.salvarPerfil(sb, userId, { meta }), meta ? "Meta salva" : "Meta tirada")} />;
+  else if (tela === "hora") conteudo = <Hora hora={perfil.hora} freelas={freelas} todosFreelas={todosFreelas} clientesPorId={clientesPorId} onInformar={setPedindoHoras}
+    onSalvar={(hora) => salvarModoHora(hora, "Conta feita")} />;
   else if (tela === "clientes") conteudo = <Clientes clientes={clientes} freelas={freelas} onNovo={() => setFolhaCliente({})} />;
-  else if (tela === "cliente") conteudo = <Cliente c={clientesPorId[id]} freelas={freelas} clientesPorId={clientesPorId} onEditar={(c) => setFolhaCliente(c)} onPago={onPago} />;
+  else if (tela === "cliente") conteudo = <Cliente c={clientesPorId[id]} freelas={freelas} clientesPorId={clientesPorId} onEditar={(c) => setFolhaCliente(c)} onPago={onPago} minimoHora={minimoHora} />;
   else if (tela === "painel" && admin) conteudo = <Painel sb={sb} perfil={perfil} onAviso={avisar} />;
   else if (tela === "perfil") conteudo = (
     <Perfil perfil={perfil} email={sessao.user.email} fotoGoogle={fotoGoogle} tema={tema} onTema={onTema} onAviso={avisar} onExportarPeriodo={() => setExportando(true)}
@@ -473,6 +500,7 @@ function Principal({ sb, sessao, tema, onTema }) {
       onExportar={exportar} onImportar={() => arquivo.current?.click()} onApagarDados={apagarDados} onExcluirConta={excluirConta} onSair={sairDaConta} onFeedback={abrirFeedback} admin={admin}
       cofre={<CartaoSeguranca />}
       emails={<CartaoEmails sb={sb} userId={userId} email={sessao.user.email} onAviso={avisar} />}
+      hora={<AjusteHora hora={perfil.hora} onMudar={salvarModoHora} />}
       nomes={<CartaoNomes perfil={perfil} onSalvar={(t, aviso) => executar(() => api.salvarPerfil(sb, userId, { termos: t }), aviso)} />}
       lembretes={mostrarLembretes() ? <CartaoLembretes prefs={prefsLembretes} onMudar={mudarLembretes} regime={perfil.regime} /> : null} />
   );
@@ -489,7 +517,7 @@ function Principal({ sb, sessao, tema, onTema }) {
       destaque={cartaoPesquisa || cartaoRetro || <CartaoInstalar />} />;
   }
 
-  const reserva = tela === "cliente" ? "/clientes" : tela === "perfil" || tela === "painel" ? "/hoje" : tela === "nota" ? "/notas" : acao === "editar" ? `/projeto/${id}` : "/projetos";
+  const reserva = tela === "cliente" ? "/clientes" : tela === "perfil" || tela === "painel" ? "/hoje" : tela === "nota" ? "/notas" : tela === "hora" ? "/dinheiro" : acao === "editar" ? `/projeto/${id}` : "/projetos";
 
   const gestos = { onPago, onAvancar: (f, status) => onStatus(f, status), onCobrar: setCobrando };
 
@@ -571,6 +599,12 @@ function Principal({ sb, sessao, tema, onTema }) {
         <JanelaNovidades regime={perfil.regime} onFechar={fecharNovidades} onVerEmails={() => ir("/perfil")} onFeedback={abrirFeedback} />
       )}
       {novidades === "nao" && !pesquisaAberta && !feedbackAberto && <JanelaInstalar />}
+      {novidades === "nao" && !conviteRespondido && tela === "hoje" && !pesquisaAberta && !feedbackAberto && mostrarConviteHora(perfil) && (
+        <ConviteHora tratamento={perfil.tratamento} instalarJaVista={instalarJaVista.current} onAceitar={() => responderConvite(true)} onRecusar={() => responderConvite(false)} />
+      )}
+      {pedindoHoras && minimoHora > 0 && (
+        <FolhaHoras key={pedindoHoras.id} f={pedindoHoras} sugestao={horasDaUltimaVez(freelas, pedindoHoras)} minimo={minimoHora} onSalvar={salvarHoras} onFechar={fecharHoras} />
+      )}
       {cobrando && (
         <FolhaCobrar f={cobrando} cliente={clientesPorId[cobrando.client_id]} perfil={perfil} freelas={todosFreelas} onAviso={avisar}
           onFechar={() => setCobrando(null)} onPago={(f) => { setCobrando(null); onPago(f); }} />

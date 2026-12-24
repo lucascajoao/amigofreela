@@ -3,6 +3,7 @@ import { brl, fmtDate, proximosPassos, situacao } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
 import { cap, useTermos } from "../lib/profissoes.js";
 import { Chip, Folha, Icone, STATUS_COR } from "../components/ui.jsx";
+import { HoraDoTrabalho } from "../components/Hora.jsx";
 
 // Ao voltar para Ajustes, o prazo original já foi cumprido: pergunta o novo.
 export function PedirPrazoAjuste({ projeto, atual, onConfirmar, onCancelar }) {
@@ -21,7 +22,7 @@ export function PedirPrazoAjuste({ projeto, atual, onConfirmar, onCancelar }) {
   );
 }
 
-export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onExcluir, onCobrar }) {
+export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onExcluir, onCobrar, minimoHora, onHoras }) {
   const T = useTermos();
   const [pedirAjuste, setPedirAjuste] = useState(false);
   // "Pago" comemora só quando o pagamento acabou de entrar, não ao abrir a tela.
@@ -105,6 +106,8 @@ export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onEx
             </div>
           )}
         </section>
+
+        {minimoHora > 0 && <HoraDoTrabalho f={f} minimo={minimoHora} onInformar={onHoras} />}
       </div>
 
       <div style={{ display: "grid", gap: "1.2rem", alignContent: "start" }}>

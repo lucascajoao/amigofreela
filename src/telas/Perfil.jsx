@@ -3,6 +3,7 @@ import { diasDeTeste } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
 import { reduzirFoto } from "../lib/foto.js";
 import { LISTA_PROFISSOES, REGIMES, trocaLiberadaEm, useTermos } from "../lib/profissoes.js";
+import { TRATAMENTOS } from "../lib/hora.js";
 import { Avatar, Campo, Girando, Icone } from "../components/ui.jsx";
 
 const TEMAS = [
@@ -10,7 +11,7 @@ const TEMAS = [
   ["noite", "Escuro", "#15110d", "#f6eee3", "#f5a03a"],
 ];
 
-export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAviso, onExportarPeriodo, onSalvar, onTrocarProfissao, onExportar, onImportar, onApagarDados, onExcluirConta, onSair, onFeedback, admin, cofre, lembretes, emails, nomes }) {
+export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAviso, onExportarPeriodo, onSalvar, onTrocarProfissao, onExportar, onImportar, onApagarDados, onExcluirConta, onSair, onFeedback, admin, cofre, lembretes, emails, nomes, hora }) {
   const [nome, setNome] = useState(perfil?.nome || "");
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -59,6 +60,17 @@ export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAvis
       </form>
 
       <section className="secao">
+        <div className="secao-cabeca"><h2>Como o app te chama</h2></div>
+        <div className="chips" role="radiogroup" aria-label="Como o app te chama" style={{ marginTop: ".8rem" }}>
+          {TRATAMENTOS.map(([id, rotulo]) => (
+            <button key={id} type="button" role="radio" className="chip" aria-checked={perfil?.tratamento === id} aria-pressed={perfil?.tratamento === id}
+              onClick={() => id !== perfil?.tratamento && onSalvar({ tratamento: id })}>{rotulo}</button>
+          ))}
+        </div>
+        <p className="olho" style={{ fontSize: ".95rem", marginTop: ".7rem" }}>É opcional. No neutro, ou sem escolher, o app não usa “amigo” nem “amiga”.</p>
+      </section>
+
+      <section className="secao">
         <div className="secao-cabeca"><h2>O que você faz</h2></div>
         <div className="profissoes" role="radiogroup" aria-label="Profissão" style={{ marginTop: ".8rem" }}>
           {LISTA_PROFISSOES.map((p) => (
@@ -75,6 +87,7 @@ export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAvis
       </section>
 
       {nomes}
+      {hora}
 
       <section className="secao">
         <div className="secao-cabeca"><h2>Como você declara</h2></div>
@@ -125,7 +138,7 @@ export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAvis
           <button type="button" className="botao linha" onClick={onImportar}><Icone nome="subir" /> Importar planilha</button>
         </div>
         <p className="olho" style={{ fontSize: ".95rem", marginTop: ".7rem" }}>
-          Arquivo CSV com as colunas Cliente, Projeto, Início, Prazo, Prazo ajuste, Valor, Status, Pago, Pago em, NF e Obs. Datas em DD/MM/AAAA.
+          Arquivo CSV com as colunas Cliente, Projeto, Início, Prazo, Prazo ajuste, Valor, Status, Pago, Pago em, NF, Obs e Horas. Datas em DD/MM/AAAA.
         </p>
       </section>
 

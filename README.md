@@ -47,6 +47,14 @@ npm run build     # build de produção
 - `src/telas/` — Hoje, Projetos, Projeto, FormProjeto, Dinheiro, Clientes, Perfil.
 - `supabase/schema.sql` — tabelas, regras de segurança e trial de 15 dias.
 
+## "Quanto vale a sua hora?" (modo opcional)
+
+- Um convite em Hoje aparece uma vez por conta (a partir de 12 h depois do cadastro) e nunca junto com outra janela. Recusar ou fechar vale para sempre; dá para ligar e desligar em Perfil → Quanto vale a sua hora.
+- Questionário: ganho desejado no mês, custos do trabalho e horas pagas por semana. Mínimo da hora = (ganho + custos) ÷ (horas por semana × 4), arredondado para cima.
+- Ao finalizar um trabalho com valor, o app pergunta quantas horas levou. Trabalho sem horas ou sem valor não entra na conta. As médias são ponderadas (soma dos valores ÷ soma das horas).
+- `src/lib/hora.js` (contas, com testes), `src/components/Hora.jsx`, `src/telas/Hora.jsx` e `supabase/migracao-v17.sql` (rodar antes de publicar). Respostas e horas vão cifradas, como os valores.
+- "Amigo", "Amiga" ou neutro é escolha da pessoa (cadastro ou Perfil), nunca deduzido do nome.
+
 ## E-mails automáticos (branch `email-diario`, ainda não publicado)
 
 Quem envia é o servidor, pelo Resend, a partir de `avisos@amigofreela.com.br`. Os e-mails mostram só quantidades e datas ("Hoje: 2 entregas", "1 projeto com atraso"), porque nomes e valores chegam cifrados e o servidor não consegue abrir. Todo e-mail tem o link "Parar de receber".
