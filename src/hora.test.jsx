@@ -6,7 +6,8 @@ import { decifrar } from "./lib/cofre.js";
 import { marcarNovidades } from "./lib/novidades.js";
 
 beforeEach(() => { window.history.replaceState(null, "", "/"); window.scrollTo = () => {}; localStorage.clear(); });
-afterEach(cleanup);
+// O "voltar" do navegador é assíncrono: espera terminar para não mudar a rota do próximo teste.
+afterEach(async () => { cleanup(); await new Promise((r) => setTimeout(r, 60)); });
 const HORA = JSON.stringify({ ativo: true, ganho: 3200, custos: 400, horasSemana: 18 }); // mínimo R$ 50
 const ESPERA = { timeout: 4500 };
 

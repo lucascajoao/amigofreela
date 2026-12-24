@@ -195,12 +195,18 @@ function Principal({ sb, sessao, tema, onTema }) {
     return () => { document.removeEventListener("visibilitychange", sair); window.removeEventListener("pagehide", concluirExclusao); };
   }, [concluirExclusao]);
 
+  // Só vale a carga mais recente: uma que começou antes da última mudança traria
+  // dados velhos e desfaria na tela o que a pessoa acabou de fazer.
+  const carga = useRef(0);
   const carregar = useCallback(async () => {
+    const vez = ++carga.current;
     try {
-      setDados(await api.carregarTudo(sb, userId, (err) => relatar(err, "alteração feita sem internet foi recusada")));
+      const novos = await api.carregarTudo(sb, userId, (err) => relatar(err, "alteração feita sem internet foi recusada"));
+      if (vez !== carga.current) return;
+      setDados(novos);
       setErroCarga("");
     } catch (err) {
-      setErroCarga(api.traduzErro(err));
+      if (vez === carga.current) setErroCarga(api.traduzErro(err));
     }
   }, [sb, userId]);
 
@@ -307,6 +313,7 @@ function Principal({ sb, sessao, tema, onTema }) {
   // ── Ações ────────────────────────────────────────────────────────────────
   // A tela muda no toque; o servidor confirma por trás. Se der erro, volta ao que era.
   async function otimista(f, mudanca, acao, depois) {
+    carga.current++;
     setDados((d) => d && { ...d, freelas: d.freelas.map((x) => (x.id === f.id ? { ...x, ...mudanca } : x)) });
     try {
       await acao();
