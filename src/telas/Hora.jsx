@@ -43,10 +43,10 @@ function Questionario({ hora, onSalvar, onCancelar }) {
         <p className="lead">Pode ser um valor aproximado. Dá para mudar quando quiser.</p>
       </header>
       <Campo rotulo={`1. Quanto você quer ganhar por mês com seus ${T.g === "a" ? "trabalhos" : T.itens}?`} dica="O que sobra para você. As contas de casa entram aqui.">
-        <div className="dinheiro"><input id="hora-ganho" inputMode="decimal" value={ganho} onChange={(e) => setGanho(so(e.target.value))} placeholder="3.000" /></div>
+        <div className="dinheiro"><input id="hora-ganho" inputMode="decimal" value={ganho} onChange={(e) => setGanho(so(e.target.value))} placeholder="Ex.: 3.000" /></div>
       </Campo>
       <Campo rotulo="2. Quanto você gasta por mês para trabalhar?" dica="Internet, programas, material, transporte, contador, impostos. Se não gasta nada, escreva 0.">
-        <div className="dinheiro"><input id="hora-custos" inputMode="decimal" value={custos} onChange={(e) => setCustos(so(e.target.value))} placeholder="400" /></div>
+        <div className="dinheiro"><input id="hora-custos" inputMode="decimal" value={custos} onChange={(e) => setCustos(so(e.target.value))} placeholder="Ex.: 400" /></div>
       </Campo>
       <Campo rotulo="3. Quantas horas por semana você consegue cobrar?" dica={T.dicaHorasSemana}>
         <input id="hora-semana" value={horas} onChange={(e) => setHoras(e.target.value)} placeholder="Ex.: 20" maxLength={8} autoComplete="off" />
