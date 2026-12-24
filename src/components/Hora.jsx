@@ -28,7 +28,7 @@ export function ConviteHora({ tratamento, instalarJaVista = true, onAceitar, onR
   return (
     <Folha titulo={perguntaDaHora(tratamento)} onFechar={onRecusar}>
       <p>São três perguntas rápidas. O app calcula o mínimo que a sua hora precisa valer e depois mostra quanto cada {T.item} e cada {T.cliente} rendeu por hora de verdade.</p>
-      <p className="dica">Suas respostas são protegidas por criptografia e só aparecem para você.</p>
+      <p className="dica">Suas respostas e as horas são cifradas no aparelho antes de serem guardadas. No app, só a sua conta vê.</p>
       <div className="botoes pilha">
         <button type="button" className="botao" onClick={onAceitar}>Quero saber</button>
         <button type="button" className="botao fantasma" data-fechar onClick={onRecusar}>Agora não</button>
