@@ -295,6 +295,13 @@ export async function salvarFreela(sb, f) {
   return { id, ...row };
 }
 
+// Várias cópias de uma vez: vão juntas, então ou entram todas ou nenhuma.
+export async function criarFreelas(sb, itens) {
+  const rows = await Promise.all(itens.map(async (f) => ({ id: novoId(), ...(await paraBanco(f)) })));
+  await gravar(sb, "freelances", "insert", rows);
+  return rows;
+}
+
 export async function excluirFreela(sb, id) {
   return gravar(sb, "freelances", "delete", null, eq("id", id));
 }

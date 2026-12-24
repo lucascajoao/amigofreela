@@ -1,4 +1,4 @@
-import { brlCurto, dataLonga, diasRestantes, isAtrasado, primeiroNome, saudacao, soma } from "../lib/prazos.js";
+import { compararPorNome, brlCurto, dataLonga, diasRestantes, isAtrasado, primeiroNome, saudacao, soma } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
 import { CartaoProjeto, Contador, Icone } from "../components/ui.jsx";
 import { novo, useTermos } from "../lib/profissoes.js";
@@ -14,7 +14,7 @@ export default function Hoje({ perfil, freelas, clientesPorId, onPago, onImporta
   const atrasados = freelas.filter((f) => isAtrasado(f));
   const semana = freelas
     .filter((f) => { const d = diasRestantes(f); return d !== null && d >= 0 && d <= 7; })
-    .sort((a, b) => diasRestantes(a) - diasRestantes(b));
+    .sort((a, b) => diasRestantes(a) - diasRestantes(b) || compararPorNome(a, b));
   const comCliente = freelas.filter((f) => f.status === "Validação");
   const cobrar = freelas.filter((f) => f.status === "Finalizado" && !f.pago);
   const nf = freelas.filter((f) => f.nf === "A emitir");

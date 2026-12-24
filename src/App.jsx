@@ -35,6 +35,7 @@ import CartaoLembretes, { mostrarLembretes } from "./components/Lembretes.jsx";
 import CartaoEmails from "./components/EmailAvisos.jsx";
 import JanelaNovidades from "./components/Novidades.jsx";
 import { marcarNovidades, mostrarNovidades } from "./lib/novidades.js";
+import { FolhaDuplicar } from "./components/Duplicar.jsx";
 import { AjusteHora, ConviteHora, FolhaHoras } from "./components/Hora.jsx";
 import Hora from "./telas/Hora.jsx";
 import { contaDaHora, fmtHoras, horaAtiva, horasDaUltimaVez, mostrarConviteHora } from "./lib/hora.js";
@@ -134,6 +135,8 @@ function Principal({ sb, sessao, tema, onTema }) {
   const [novidades, setNovidades] = useState(null);
   const fecharNovidades = useCallback(() => setNovidades(false), []);
   const [cobrando, setCobrando] = useState(null);
+  const [duplicando, setDuplicando] = useState(null);
+  const fecharDuplicar = useCallback(() => setDuplicando(null), []);
   // Modo "Quanto vale a sua hora?": convite (uma vez) e a pergunta das horas ao finalizar.
   const [conviteRespondido, setConviteRespondido] = useState(false);
   const instalarJaVista = useRef(janelaJaMostrada());
@@ -412,6 +415,14 @@ function Principal({ sb, sessao, tema, onTema }) {
     return true;
   }
 
+  async function criarCopias(copias) {
+    const r = await executar(() => api.criarFreelas(sb, copias), copias.length === 1 ? `${cap(T.item)} adicionad${T.g}` : `${copias.length} ${T.itens} adicionad${T.g}s`);
+    if (!r) return false;
+    setDuplicando(null);
+    ir(r.length === 1 ? `/projeto/${r[0].id}` : "/projetos");
+    return true;
+  }
+
   async function trocarProfissao(id) {
     if (id === (perfil.profissao || "freela")) return;
     const libera = trocaLiberadaEm(perfil);
@@ -486,7 +497,7 @@ function Principal({ sb, sessao, tema, onTema }) {
   else if (tela === "projeto" && acao === "editar") conteudo = freela
     ? <FormProjeto key={freela.id} inicial={freela} comHoras={!!minimoHora} clientes={clientes} onNovoCliente={novoCliente} onSalvar={salvarProjeto} />
     : <Projeto f={null} />;
-  else if (tela === "projeto") conteudo = <Projeto f={freela} cliente={clientesPorId[freela?.client_id]} nota={notasPorId[freela?.nota_id]} onStatus={onStatus} onPago={onPago} onNF={onNF} onExcluir={onExcluirProjeto} onCobrar={setCobrando} minimoHora={minimoHora} onHoras={setPedindoHoras} />;
+  else if (tela === "projeto") conteudo = <Projeto f={freela} cliente={clientesPorId[freela?.client_id]} nota={notasPorId[freela?.nota_id]} onStatus={onStatus} onPago={onPago} onNF={onNF} onExcluir={onExcluirProjeto} onDuplicar={setDuplicando} onCobrar={setCobrando} minimoHora={minimoHora} onHoras={setPedindoHoras} />;
   else if (tela === "novo") conteudo = <FormProjeto key={rota.params.primeiro ? "primeiro" : "novo"} primeiro={!!rota.params.primeiro} comHoras={!!minimoHora} clientes={clientes} clienteSugerido={rota.params.cliente} onNovoCliente={novoCliente} onSalvar={salvarProjeto} />;
   else if (tela === "notas") conteudo = <Notas notas={notas} freelas={freelas} clientesPorId={clientesPorId} onExportar={() => setExportando(true)} />;
   else if (tela === "nota") conteudo = id === "nova" || notasPorId[id]
@@ -612,6 +623,7 @@ function Principal({ sb, sessao, tema, onTema }) {
       {pedindoHoras && minimoHora > 0 && (
         <FolhaHoras key={pedindoHoras.id} f={pedindoHoras} sugestao={horasDaUltimaVez(freelas, pedindoHoras)} minimo={minimoHora} onSalvar={salvarHoras} onFechar={fecharHoras} />
       )}
+      {duplicando && <FolhaDuplicar f={duplicando} freelas={freelas} onCriar={criarCopias} onFechar={fecharDuplicar} />}
       {cobrando && (
         <FolhaCobrar f={cobrando} cliente={clientesPorId[cobrando.client_id]} perfil={perfil} freelas={todosFreelas} onAviso={avisar}
           onFechar={() => setCobrando(null)} onPago={(f) => { setCobrando(null); onPago(f); }} />
