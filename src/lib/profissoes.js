@@ -24,6 +24,9 @@ const BASE = {
   entrega: "entrega", // "entrega hoje", "entrega amanhã"
   atraso: "de atraso",
   feito: "Entregue · falta receber",
+  // Palavras soltas nos textos de cobrança e resumo.
+  entregue: "entregue", entregues: "entregues", entregou: "entregou", daEntrega: "da entrega",
+  comPrazoAte: "com prazo até",
   secaoAgora: "Para entregar",
   secaoAgoraDica: "próximos 7 dias",
   vazioAgora: "Nada vencendo nos próximos dias.",
@@ -51,7 +54,44 @@ export const PROFISSOES = {
     exItem: "Ex.: Instalação elétrica da sala", exCliente: "Ex.: Condomínio Jardim",
     dicaHoras: "Conte também a visita, o deslocamento, a compra de material e algum retorno. Se você cobra por diária ou serviço fechado, ponha o tempo todo.",
     dicaHorasSemana: "Só o tempo que vai para serviços pagos. Se você cobra por diária ou serviço fechado, some as horas trabalhadas. Fazer orçamento e emitir nota ficam de fora.",
-    explica: { ...BASE.explica, "Em processo": "Você está fazendo o serviço. O prazo está correndo." },
+    // Do pedido ao pagamento: Orçamento → Marcado → (Fazendo, se levar mais de um dia) → Concluído.
+    // Retorno só aparece quando o cliente chama de volta. "Validação" (Com o cliente) não é
+    // mais oferecida, mas quem já tinha serviço nela continua vendo e consegue avançar.
+    agenda: true, comOrcamento: true, inicial: "Marcado",
+    etapas: ["Orçamento", "Marcado", "Em processo", "Finalizado"],
+    etapasNomes: ["Orçamento", "Marcado", "Em processo", "Ajustes", "Finalizado"],
+    status: { "Orçamento": "Orçamento", "Marcado": "Marcado", "Em processo": "Fazendo", "Validação": "Com o cliente", "Ajustes": "Retorno", "Finalizado": "Concluído" },
+    // [etapa, botão, pergunta a fazer antes (ver `perguntas`)]
+    passos: {
+      "Orçamento": [["Marcado", "Cliente aprovou", "marcar"]],
+      "Marcado": [["Finalizado", "Concluí o serviço"], ["Em processo", "Comecei, termino outro dia", "comecar"]],
+      "Em processo": [["Finalizado", "Concluí o serviço"]],
+      "Validação": [["Finalizado", "Concluí o serviço"], ["Ajustes", "Preciso voltar lá", "retorno"]],
+      "Ajustes": [["Finalizado", "Retorno feito"]],
+      "Finalizado": [["Ajustes", "Cliente chamou de volta", "retorno"], ["Marcado", "Voltar para marcado"]],
+    },
+    perguntas: {
+      marcar: { titulo: "Quando vai ser o serviço?", texto: "Se ainda não combinaram o dia, dá para marcar depois.", campo: "Data do serviço", comHora: true, botao: "Marcar serviço", semData: "Ainda não tem data" },
+      comecar: { titulo: "Quando você termina?", texto: "Até lá o serviço fica em Fazendo e não conta como atraso.", campo: "Previsão de término", botao: "Começar" },
+      retorno: { titulo: "Quando você volta lá?", texto: "O valor e o pagamento do serviço continuam como estão.", campo: "Data do retorno", comHora: true, botao: "Marcar retorno" },
+    },
+    explica: {
+      "Orçamento": "O cliente ainda não respondeu. O valor só entra em “a receber” depois que ele aprovar.",
+      "Marcado": "O cliente aprovou. No dia, é só marcar como concluído.",
+      "Em processo": "O serviço está em andamento.",
+      "Validação": "Está com o cliente. O prazo fica suspenso até ele responder, então não conta como atraso.",
+      "Ajustes": "O cliente chamou de volta. Depois da visita, marque o retorno como feito.",
+      "Finalizado": "Serviço concluído. Agora só falta o dinheiro cair, se ainda não caiu.",
+    },
+    prazo: "Data do serviço", entrega: "serviço",
+    prazos: { "Orçamento": "Dia da visita, se tiver", "Em processo": "Previsão de término" },
+    entregaDe: { "Orçamento": "visita", "Em processo": "termina", "Ajustes": "" },
+    atraso: "sem marcar como concluído",
+    aconteceu: ["Foi concluído", "Foram concluídos"],
+    feito: "Concluído · falta receber",
+    entregue: "concluído", entregues: "concluídos", entregou: "concluiu", daEntrega: "do serviço", comPrazoAte: "marcados até",
+    secaoAgora: "Próximos serviços", vazioAgora: "Nenhum serviço nos próximos dias.",
+    exObs: "Endereço, contato, material combinado…",
   },
   saude: {
     ...BASE, id: "saude", nome: "Profissional da saúde", desc: "Psicologia, medicina, odontologia, nutrição…",
@@ -127,6 +167,50 @@ export function trocaLiberadaEm(perfil, agora = Date.now(), admin = false) {
   const libera = new Date(perfil.profissao_trocada_em).getTime() + DIAS_ENTRE_TROCAS * 86400000;
   return libera > agora ? new Date(libera) : null;
 }
+
+// ── Profissional da saúde: três perguntas mudam o vocabulário ────────────────
+// Guardadas em profiles.termos.saude: { espec, quem, retorno, perguntou }. Nada sobre pacientes.
+export const ESPECIALIDADES = {
+  psicologia: { nome: "Psicologia", item: "sessão", itens: "sessões", g: "a", retorno: false, ex: "Ex.: Sessão individual" },
+  medicina: { nome: "Medicina", item: "consulta", itens: "consultas", g: "a", retorno: true, ex: "Ex.: Consulta de rotina" },
+  odontologia: { nome: "Odontologia", item: "consulta", itens: "consultas", g: "a", retorno: true, ex: "Ex.: Limpeza" },
+  nutricao: { nome: "Nutrição", item: "consulta", itens: "consultas", g: "a", retorno: true, ex: "Ex.: Primeira consulta" },
+  fisioterapia: { nome: "Fisioterapia", item: "sessão", itens: "sessões", g: "a", retorno: false, ex: "Ex.: Sessão" },
+  fonoaudiologia: { nome: "Fonoaudiologia", item: "sessão", itens: "sessões", g: "a", retorno: false, ex: "Ex.: Sessão" },
+  outra: { nome: "Outra", item: "atendimento", itens: "atendimentos", g: "o", retorno: false, ex: "Ex.: Atendimento" },
+};
+export const LISTA_ESPECIALIDADES = Object.entries(ESPECIALIDADES).map(([id, e]) => ({ id, ...e }));
+const respondeuSaude = (p) => !!(p && (ESPECIALIDADES[p.espec] || p.quem === "cliente" || p.quem === "paciente" || typeof p.retorno === "boolean"));
+
+function termosSaude(base, pref) {
+  if (base.id !== "saude" || !respondeuSaude(pref)) return base;
+  const e = ESPECIALIDADES[pref.espec] || ESPECIALIDADES.outra;
+  const { item, itens, g } = e;
+  const cliente = pref.quem === "cliente";
+  return {
+    ...base, item, itens, g, espec: pref.espec || "",
+    cliente: cliente ? "cliente" : "paciente", clientes: cliente ? "clientes" : "pacientes",
+    temRetorno: typeof pref.retorno === "boolean" ? pref.retorno : e.retorno,
+    status: { ...base.status, "Em processo": `Agendad${g}`, "Finalizado": `Realizad${g}` },
+    passos: { "Em processo": [["Finalizado", `${cap(item)} realizad${g}`]], "Finalizado": [["Em processo", `Voltar para agendad${g}`]] },
+    explica: {
+      ...base.explica,
+      "Em processo": `Agendad${g}. Depois d${g} ${item}, marque como realizad${g}.`,
+      "Finalizado": `Realizad${g}. Falta só registrar o pagamento, se ainda não caiu.`,
+    },
+    prazo: `Data d${g} ${item}`, entrega: item, atraso: `sem marcar como realizad${g}`,
+    aconteceu: ["Aconteceu", "Aconteceram"],
+    feito: `Realizad${g} · falta receber`,
+    secaoAgora: `Próxim${g}s ${itens}`, vazioAgora: `Nenhum${g === "a" ? "a" : ""} ${item} nos próximos dias.`,
+    exItem: e.ex,
+  };
+}
+
+// Pergunta uma vez a quem é da saúde: no cadastro, ao trocar para esse modo ou ao abrir o app.
+export const faltaPerguntarSaude = (perfil) => termos(perfil?.profissao).id === "saude" && !prefDe(perfil)?.perguntou;
+
+// Retorno sem valor não é cobrança: ao ser realizado, já fica resolvido.
+export const retornoGratis = (T, f) => !!T?.temRetorno && !(Number(f?.valor) > 0) && /^retorno(?![\p{L}])/iu.test((f?.projeto || "").trim());
 
 // "psicologia" era a profissão antes da v10 (agora faz parte de "saude").
 export function termos(id) {
@@ -227,7 +311,7 @@ export function camposEditaveis(T) {
     ["clientes", "No plural"],
     ["item", `Como chamar ${T.g === "a" ? "uma" : "um"} ${T.item}`],
     ["itens", "No plural"],
-    ...T.etapas.map((s) => [`status.${s}`, `Etapa: ${T.status[s]}`]),
+    ...(T.etapasNomes || T.etapas).map((s) => [`status.${s}`, `Etapa: ${T.status[s]}`]),
   ];
 }
 
@@ -248,8 +332,9 @@ function trocarEmTudo(v, trocas) {
 }
 
 // Vocabulário final: o da profissão, depois o da função, depois os nomes escolhidos pela pessoa.
-export function personalizar(base, pref) {
-  if (!pref || typeof pref !== "object") return base;
+export function personalizar(original, pref) {
+  if (!pref || typeof pref !== "object") return original;
+  const base = termosSaude(original, pref);
   const f = temFuncoes(base.id) && FUNCOES[pref.funcao];
   let T = f
     ? { ...base, etapas: f.etapas || base.etapas, status: { ...base.status, ...f.status }, passos: f.passos, explica: { ...base.explica, ...f.explica }, funcao: pref.funcao }
@@ -274,8 +359,16 @@ export function personalizar(base, pref) {
   const status = { ...T.status };
   for (const s of Object.keys(status)) { const v = limparNome(nomes[`status.${s}`]); if (v) status[s] = cap(v); }
   T.status = status;
-  T.personalizado = !!(f || Object.values(nomes).some((v) => limparNome(v)));
+  T.personalizado = !!(f || base !== original || Object.values(nomes).some((v) => limparNome(v)));
   return T;
+}
+
+// Etapas que aparecem em filtros e no quadro: as da profissão e, em serviços, também as que
+// só existem de vez em quando (Retorno) ou só em serviços antigos (Com o cliente).
+export function etapasEmUso(T, freelas) {
+  if (!T.comOrcamento) return T.etapas;
+  const extras = ["Validação", "Ajustes"].filter((s) => freelas.some((f) => f.status === s));
+  return [...T.etapas.slice(0, -1), ...extras, T.etapas.at(-1)];
 }
 
 // Preferência da profissão atual, guardada em profiles.termos.

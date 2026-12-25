@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { brlCurto, compararPorPrazo, isAtrasado, isConcluido, soma } from "../lib/prazos.js";
+import { brlCurto, compararPorPrazo, ehOrcamento, isAtrasado, isConcluido, soma } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
 import { CartaoProjeto, Chip, Icone, STATUS_COR } from "../components/ui.jsx";
-import { cap, novo, useTermos } from "../lib/profissoes.js";
+import { cap, etapasEmUso, novo, useTermos } from "../lib/profissoes.js";
 import { aindaVem, soProxima } from "../lib/serie.js";
 import Semana from "./Semana.jsx";
 
@@ -10,7 +10,7 @@ const CHAVE_VISTA = "amigofreela-vista";
 
 export default function Projetos({ freelas, clientes, clientesPorId, filtroInicial, onPago, onDuplicar }) {
   const T = useTermos();
-  const STATUSES = T.etapas;
+  const STATUSES = etapasEmUso(T, freelas);
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState(filtroInicial || "andamento");
   const [cliente, setCliente] = useState("");
@@ -27,7 +27,7 @@ export default function Projetos({ freelas, clientes, clientesPorId, filtroInici
     ["andamento", "Em andamento", (f) => !isConcluido(f)],
     ["atrasados", T.agenda ? "Para confirmar" : "Atrasados", (f) => isAtrasado(f)],
     ...STATUSES.map((s) => [s, T.status[s], (f) => f.status === s]),
-    ["receber", "A receber", (f) => !f.pago && !aindaVem(f)],
+    ["receber", "A receber", (f) => !f.pago && !aindaVem(f) && !ehOrcamento(f)],
     ["nf", `${T.nota} a emitir`, (f) => f.nf === "A emitir"],
     ["todos", "Todos", () => true],
   ];
@@ -101,7 +101,7 @@ export default function Projetos({ freelas, clientes, clientesPorId, filtroInici
               <section key={s} className="coluna" style={{ "--cor": STATUS_COR[s] }} aria-label={s}>
                 <h3>{T.status[s]} <small>{itens.length}</small></h3>
                 <p className="total">{brlCurto(soma(itens))}{s === "Validação" ? " · prazo suspenso" : ""}</p>
-                {itens.length === 0 && <p className="vazia">{s === "Finalizado" ? "Quando terminar, arraste ou marque aqui." : s === "Validação" ? "Nada esperando resposta." : "Nada nesta etapa."}</p>}
+                {itens.length === 0 && <p className="vazia">{s === "Finalizado" ? "Quando terminar, arraste ou marque aqui." : s === "Validação" || s === "Orçamento" ? "Nada esperando resposta." : "Nada nesta etapa."}</p>}
                 {itens.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} onDuplicar={onDuplicar} semSelo onPago={s === "Finalizado" ? onPago : undefined} />)}
                 {pagosEscondidos > 0 && (
                   <button type="button" className="ligacao" onClick={() => setVerConcluidos(!verConcluidos)}>

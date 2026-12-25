@@ -55,6 +55,12 @@ npm run build     # build de produção
 - `src/lib/hora.js` (contas, com testes), `src/components/Hora.jsx`, `src/telas/Hora.jsx` e `supabase/migracao-v17.sql` (rodar antes de publicar). Respostas e horas vão cifradas, como os valores.
 - "Amigo", "Amiga" ou neutro é escolha da pessoa (cadastro ou Perfil), nunca deduzido do nome.
 
+## Etapas de quem presta serviços e perguntas da saúde
+
+- **Prestador de serviços:** Orçamento → Marcado → (Fazendo, só se levar mais de um dia) → Concluído, com Retorno quando o cliente chama de volta. Por dentro, "Orçamento" e "Marcado" são etapas novas; Fazendo é "Em processo", Retorno é "Ajustes" e Concluído é "Finalizado". Serviço antigo em "Validação" continua como "Com o cliente". Orçamento não aprovado fica fora de "a receber", atrasos, lembretes e e-mails.
+- **Profissional da saúde:** área, paciente ou cliente, e se tem retorno. As respostas ficam em `profiles.termos.saude` e só mudam palavras. Com retorno, o atendimento realizado ganha "Marcar retorno"; retorno sem valor não entra em cobrança.
+- `src/lib/profissoes.js`, `src/components/Quando.jsx`, `src/components/PerguntasSaude.jsx` e `supabase/migracao-v20.sql` (rodar antes de publicar; depois republicar a função `emails`).
+
 ## E-mails automáticos (branch `email-diario`, ainda não publicado)
 
 Quem envia é o servidor, pelo Resend, a partir de `avisos@amigofreela.com.br`. Os e-mails mostram só quantidades e datas ("Hoje: 2 entregas", "1 projeto com atraso"), porque nomes e valores chegam cifrados e o servidor não consegue abrir. Todo e-mail tem o link "Parar de receber".

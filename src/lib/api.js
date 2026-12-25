@@ -352,8 +352,11 @@ export async function marcarPago(sb, id, pago) {
 }
 
 // Muda só o status (botões de "próximo passo"). Em Ajustes, grava o novo prazo.
-export async function mudarStatus(sb, id, status, prazo_ajuste) {
+// junto: o que muda com a etapa (data, horário, início, pagamento).
+export async function mudarStatus(sb, id, status, prazo_ajuste, junto = {}) {
   const row = { status, status_desde: hojeISO() };
+  for (const k of ["prazo", "hora", "inicio", "pago_em"]) if (junto[k] !== undefined) row[k] = junto[k] || null;
+  if (junto.pago !== undefined) row.pago = !!junto.pago;
   if (status === "Ajustes") row.prazo_ajuste = prazo_ajuste || null;
   return gravar(sb, "freelances", "update", row, eq("id", id));
 }

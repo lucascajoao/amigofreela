@@ -37,7 +37,7 @@ const horaDe = (h) => {
 // Vocabulário por profissão (o mesmo de src/lib/profissoes.js, só o que o e-mail usa).
 const TERMOS = {
   freela: { agenda: false, um: "um", novo: "novo", item: "projeto", itens: "projetos", entrega: "entrega", entregas: "entregas", feito: "entregue", feitos: "entregues", atraso: "com atraso", pago: "pago", pagos: "pagos", nota: "nota fiscal", notas: "notas fiscais" },
-  servicos: { agenda: false, um: "um", novo: "novo", item: "serviço", itens: "serviços", entrega: "entrega", entregas: "entregas", feito: "entregue", feitos: "entregues", atraso: "com atraso", pago: "pago", pagos: "pagos", nota: "nota fiscal", notas: "notas fiscais" },
+  servicos: { agenda: true, um: "um", novo: "novo", item: "serviço", itens: "serviços", entrega: "serviço", entregas: "serviços", feito: "concluído", feitos: "concluídos", atraso: "sem marcar como concluído", pago: "pago", pagos: "pagos", nota: "nota fiscal", notas: "notas fiscais" },
   saude: { agenda: true, um: "um", novo: "novo", item: "atendimento", itens: "atendimentos", entrega: "atendimento", entregas: "atendimentos", feito: "realizado", feitos: "realizados", atraso: "sem marcar como realizado", pago: "pago", pagos: "pagos", nota: "recibo", notas: "recibos" },
   aulas: { agenda: true, g: "a", um: "uma", novo: "nova", item: "aula", itens: "aulas", entrega: "aula", entregas: "aulas", feito: "dada", feitos: "dadas", atraso: "sem marcar como dada", pago: "paga", pagos: "pagas", nota: "nota ou recibo", notas: "notas ou recibos" },
 };
@@ -50,8 +50,8 @@ export function montarResumo(freelas = [], profissao = "freela", agora = new Dat
   const hoje = hojeISO(agora);
   const amanha = maisDiasISO(hoje, 1);
   const fimSemana = maisDiasISO(hoje, 6);
-  // Em Validação o projeto está com o cliente: o prazo não corre (igual ao app).
-  const correndo = freelas.filter((f) => f.status !== "Finalizado" && f.status !== "Validação" && prazoEfetivo(f));
+  // Em Validação o projeto está com o cliente, e em Orçamento ele ainda não aprovou: o prazo não corre (igual ao app).
+  const correndo = freelas.filter((f) => f.status !== "Finalizado" && f.status !== "Validação" && f.status !== "Orçamento" && prazoEfetivo(f));
   const doDia = (dia) => correndo.filter((f) => prazoEfetivo(f) === dia);
 
   const deHoje = doDia(hoje);

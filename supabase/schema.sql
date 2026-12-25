@@ -78,7 +78,7 @@ create table public.freelances (
   prazo_ajuste date,
   valor numeric(12, 2) not null default 0 check (valor >= 0 and valor <= 10000000),
   status text not null default 'Em processo'
-    check (status in ('Em processo', 'Validação', 'Ajustes', 'Finalizado')),
+    check (status in ('Orçamento', 'Marcado', 'Em processo', 'Validação', 'Ajustes', 'Finalizado')),
   pago boolean not null default false,
   pago_em date,                                   -- dia em que o pagamento caiu
   status_desde date not null default current_date, -- desde quando está no status atual

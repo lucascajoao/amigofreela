@@ -1,7 +1,7 @@
 // Contas que ajudam a pessoa a receber e a ver o resultado do próprio trabalho:
 // mensagem de cobrança, previsão de entrada, como cada cliente paga e a
 // retrospectiva do ano. Lógica pura, coberta por insights.test.js.
-import { brl, diasDesde, fmtDate, hojeLocal, isoDe, parseISODate, prazoEfetivo, primeiroNome, soma } from "./prazos.js";
+import { brl, diasDesde, ehOrcamento, fmtDate, hojeLocal, isoDe, parseISODate, prazoEfetivo, primeiroNome, soma } from "./prazos.js";
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
@@ -12,7 +12,7 @@ export function mensagemCobranca(f, { cliente, perfil, T = {}, agora = new Date(
   const quem = cliente?.nome ? `Oi, ${primeiroNome(cliente.nome)}, tudo bem?` : "Oi, tudo bem?";
   const entrega = prazoEfetivo(f);
   const dias = entrega ? diasDesde(entrega, agora) : null;
-  const quando = entrega && dias !== null && dias >= 0 ? `, entregue em ${fmtDate(entrega)}` : "";
+  const quando = entrega && dias !== null && dias >= 0 ? `, ${T.entregue || "entregue"} em ${fmtDate(entrega)}` : "";
   const valor = Number(f.valor) > 0 ? ` no valor de ${brl(f.valor)}` : "";
   const assinatura = perfil?.nome ? `\n\n${primeiroNome(perfil.nome)}` : "";
   return `${quem}\n\nPassando para lembrar do pagamento d${g} ${item} "${f.projeto}"${quando}${valor}. `
@@ -24,7 +24,7 @@ export function mensagemCobranca(f, { cliente, perfil, T = {}, agora = new Date(
 export function previsaoEntrada(freelas, agora = new Date(), dias = 30) {
   const hoje = hojeLocal(agora);
   const limite = isoDe(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + dias));
-  const aReceber = freelas.filter((f) => !f.pago && Number(f.valor) > 0);
+  const aReceber = freelas.filter((f) => !f.pago && !ehOrcamento(f) && Number(f.valor) > 0);
   const entregues = aReceber.filter((f) => f.status === "Finalizado");
   const emAndamento = aReceber.filter((f) => f.status !== "Finalizado" && prazoEfetivo(f) && prazoEfetivo(f) <= limite);
   return {

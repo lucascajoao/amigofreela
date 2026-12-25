@@ -1,7 +1,7 @@
 // Lembretes do app de celular: decide O QUE avisar e QUANDO, a partir dos dados.
 // Lógica pura (sem Capacitor): quem agenda no aparelho é lembretesCelular.js.
 // Os lembretes são agendados no próprio celular: o conteúdo não passa por servidor.
-import { brl, diasRestantes, hojeLocal, parseISODate, prazoEfetivo } from "./prazos.js";
+import { brl, diasRestantes, ehOrcamento, hojeLocal, parseISODate, prazoEfetivo } from "./prazos.js";
 import { limiteMei, fechamentoDoAno } from "../telas/Dinheiro.jsx";
 
 export const PREFS_PADRAO = {
@@ -65,18 +65,18 @@ export function planejarLembretes(dados, T, prefs = PREFS_PADRAO, agora = new Da
     if (quando <= agora || quando > limite) return;
     lista.push({ id: idDe(chave), chave, quando, titulo, texto, rota, ...extra });
   };
-  const abertos = freelas.filter((f) => f.status !== "Finalizado");
+  const abertos = freelas.filter((f) => f.status !== "Finalizado" && !ehOrcamento(f));
 
   // ── Prazos / agenda ────────────────────────────────────────────────────────
   if (prefs.prazos) {
     if (T.agenda) {
       // Na véspera, às 20h: quantos atendimentos/aulas e o primeiro horário.
       const porDia = {};
-      for (const f of abertos) if (f.prazo) (porDia[f.prazo.slice(0, 10)] ||= []).push(f);
+      for (const f of abertos) { const p = prazoEfetivo(f); if (p) (porDia[p.slice(0, 10)] ||= []).push(f); }
       for (const [dia, itens] of Object.entries(porDia)) {
         const d = parseISODate(dia);
         const horas = itens.map((f) => f.hora).filter(Boolean).sort();
-        const primeiro = horas[0] ? `, ${itens.length === 1 ? "às" : "o primeiro às"} ${horaDe({ hora: horas[0] })}` : "";
+        const primeiro = horas[0] ? `, ${itens.length === 1 ? "às" : T.g === "a" ? "a primeira às" : "o primeiro às"} ${horaDe({ hora: horas[0] })}` : "";
         add(`vespera:${dia}`, em(maisDias(d, -1), 20), `Amanhã: ${plural(itens.length, T.item, T.itens)}`,
           `${itens.length === 1 ? "Você tem" : "Você tem"} ${plural(itens.length, T.item, T.itens)}${primeiro}.`, "/hoje");
         // Uma hora antes de cada um que tem horário.

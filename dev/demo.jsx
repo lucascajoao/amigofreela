@@ -19,7 +19,10 @@ if (!params.has("vazio")) {
   const u = sb.auth.session.user.id;
   const psi = ["saude", "psicologia"].includes(params.get("prof"));
   const aulas = params.get("prof") === "aulas";
-  Object.assign(sb.db.tables.profiles[0], { nome: psi ? "Marina Alves" : aulas ? "Bia Prado" : "Rafa Souza", profissao: psi ? "saude" : aulas ? "aulas" : "freela" });
+  const servicos = params.get("prof") === "servicos";
+  Object.assign(sb.db.tables.profiles[0], { nome: psi ? "Marina Alves" : aulas ? "Bia Prado" : servicos ? "Dani Rocha" : "Rafa Souza", profissao: psi ? "saude" : aulas ? "aulas" : servicos ? "servicos" : "freela" });
+  // ?espec=psicologia&quem=cliente&retorno=0: já respondeu às perguntas da saúde. Sem espec, elas aparecem.
+  if (psi && params.has("espec")) sb.db.tables.profiles[0].termos = { saude: { espec: params.get("espec"), quem: params.get("quem") || "paciente", retorno: params.get("retorno") === "1", perguntou: true } };
   const cli = (id, nome, cor) => ({ id, user_id: u, nome, cor });
   const f = (id, client_id, projeto, valor, status, prazo, extra = {}) => ({ id, user_id: u, client_id, projeto, valor, status, prazo, inicio: dia(-20), prazo_ajuste: "", pago: false, pago_em: "", status_desde: dia(-3), nf: "", obs: "", nota_id: "", ...extra });
   // Horário fixo começando na semana passada: o que já passou fica dado (e pago, se `pago`).
@@ -29,7 +32,20 @@ if (!params.has("vazio")) {
     const linhas = await linhasDaRepeticao({ client_id, projeto, valor, obs: "", nf: "" }, montarRepeticao(de, hora, { cada, dias: {}, fim: "sem" }));
     sb.db.tables.freelances.push(...linhas.map((x) => ({ ...x, user_id: u, nota_id: "", ...(x.prazo < dia(0) ? { status: "Finalizado", pago, pago_em: pago ? x.prazo : "" } : {}) })));
   };
-  if (aulas) {
+  if (servicos) {
+    sb.db.tables.clients.push(cli("jo", "Condomínio Jardim", "#F5A03A"), cli("te", "Teresa", "#B9A2F2"), cli("ot", "Otávio", "#5CCDC1"), cli("me", "Mercado da Praça", "#FF7A66"));
+    sb.db.tables.freelances.push(
+      f("s1", "te", "Conserto da pia", 120, "Marcado", dia(0), { hora: "14:00" }),
+      f("s2", "ot", "Instalar chuveiro", 180, "Orçamento", "", { status_desde: dia(-4) }),
+      f("s3", "me", "Pintura da fachada", 2400, "Em processo", dia(3), { inicio: dia(-1) }),
+      f("s4", "jo", "Trocar lâmpadas do hall", 260, "Finalizado", dia(-2), { hora: "09:00", nf: "A emitir" }),
+      f("s5", "te", "Vazamento no banheiro", 150, "Ajustes", dia(-6), { prazo_ajuste: dia(1), hora: "10:30", pago: true, pago_em: dia(-6) }),
+      f("s6", "jo", "Revisão elétrica", 640, "Marcado", dia(2), { hora: "08:00" }),
+      f("s7", "ot", "Montar armário", 220, "Finalizado", dia(-12), { pago: true, pago_em: dia(-10) }),
+      f("s8", "me", "Reforma do balcão", 1900, "Orçamento", dia(1), { hora: "17:00", status_desde: dia(-1) }),
+      ...(params.has("antigo") ? [f("s9", "jo", "Serviço antigo", 300, "Validação", dia(-3))] : []),
+    );
+  } else if (aulas) {
     sb.db.tables.clients.push(cli("a", "Ana", "#F5A03A"), cli("b", "Caio", "#B9A2F2"), cli("c", "Duda", "#5CCDC1"), cli("d", "Leo", "#FF7A66"), cli("e", "Nina", "#84CC87"));
     if (!params.has("sem")) {
       await fixo("a", "Inglês", 90, 1, "14:00", true); await fixo("a", "Inglês", 90, 3, "14:00", true);

@@ -1,6 +1,6 @@
 // Agenda da semana em colunas (segunda a domingo), para quem trabalha com horário marcado.
 import { useState } from "react";
-import { brlCurto, soma } from "../lib/prazos.js";
+import { brlCurto, prazoEfetivo, semOrcamentos, soma } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
 import { Icone, STATUS_COR } from "../components/ui.jsx";
 import { useTermos } from "../lib/profissoes.js";
@@ -17,7 +17,7 @@ export function diasDaSemana(data = new Date(), semanas = 0) {
 
 // Itens de um dia, em ordem de horário (sem horário vão para o fim).
 export function doDia(freelas, dia) {
-  return freelas.filter((f) => f.prazo === dia).sort((a, b) => (a.hora || "99").localeCompare(b.hora || "99") || a.projeto.localeCompare(b.projeto));
+  return freelas.filter((f) => prazoEfetivo(f) === dia).sort((a, b) => (a.hora || "99").localeCompare(b.hora || "99") || a.projeto.localeCompare(b.projeto));
 }
 
 const fmt = (dia) => { const [, m, d] = dia.split("-"); return `${d}/${m}`; };
@@ -27,7 +27,7 @@ export default function Semana({ freelas, clientesPorId }) {
   const [semanas, setSemanas] = useState(0);
   const dias = diasDaSemana(new Date(), semanas);
   const hoje = iso(new Date());
-  const daSemana = freelas.filter((f) => f.prazo >= dias[0] && f.prazo <= dias[6]);
+  const daSemana = freelas.filter((f) => prazoEfetivo(f) >= dias[0] && prazoEfetivo(f) <= dias[6]);
 
   return (
     <section className="semana-agenda" aria-label="Agenda da semana">
@@ -35,7 +35,7 @@ export default function Semana({ freelas, clientesPorId }) {
         <button type="button" className="botao-icone" aria-label="Semana anterior" onClick={() => setSemanas(semanas - 1)}><Icone nome="voltar" /></button>
         <div className="semana-titulo">
           <b>{fmt(dias[0])} a {fmt(dias[6])}</b>
-          <small>{daSemana.length} {daSemana.length === 1 ? T.item : T.itens} · {brlCurto(soma(daSemana))}</small>
+          <small>{daSemana.length} {daSemana.length === 1 ? T.item : T.itens} · {brlCurto(soma(semOrcamentos(daSemana)))}</small>
         </div>
         <button type="button" className="botao-icone" aria-label="Próxima semana" onClick={() => setSemanas(semanas + 1)}><Icone nome="seta" /></button>
         {semanas !== 0 && <button type="button" className="ligacao" onClick={() => setSemanas(0)}>Esta semana</button>}
@@ -54,7 +54,7 @@ export default function Semana({ freelas, clientesPorId }) {
                     style={{ "--cor": c?.cor || STATUS_COR[f.status] }} onClick={() => ir(`/projeto/${f.id}`)}>
                     <b>{f.hora || "sem horário"}</b>
                     <span>{c?.nome || `Sem ${T.cliente}`}</span>
-                    <small>{f.serie_id ? "↻ " : ""}{f.projeto}{f.status === "Finalizado" && !f.pago ? " · a receber" : ""}</small>
+                    <small>{f.serie_id ? "↻ " : ""}{f.projeto}{f.status === "Finalizado" && !f.pago ? " · a receber" : f.status === "Orçamento" || f.status === "Ajustes" ? ` · ${T.status[f.status].toLowerCase()}` : ""}</small>
                   </button>
                 );
               })}
