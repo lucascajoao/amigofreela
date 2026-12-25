@@ -63,13 +63,13 @@ if (!params.has("vazio")) {
     const nomeSaude = params.get("espec") === "medicina" ? "Consulta" : "Sessão semanal";
     sb.db.tables.clients.push(cli("a", "M. S.", "#F5A03A"), cli("b", "J. R.", "#B9A2F2"), cli("c", "L. C.", "#5CCDC1"));
     sb.db.tables.freelances.push(
-      f("1", "a", "Sessão semanal", 220, "Em processo", dia(1), { hora: "09:00" }),
-      f("2", "b", "Sessão semanal", 220, "Em processo", dia(2), { hora: "14:30" }),
+      f("1", "a", nomeSaude, 220, "Em processo", dia(1), { hora: "09:00" }),
+      f("2", "b", nomeSaude, 220, "Em processo", dia(2), { hora: "14:30" }),
       f("3", "c", "Avaliação inicial", 300, "Em processo", dia(-1), { hora: "10:00" }),
       f("3b", "b", "Retorno", 180, "Em processo", dia(1), { hora: "16:00" }),
-      f("4", "a", "Sessão semanal", 220, "Finalizado", dia(-6)),
-      f("5", "b", "Sessão semanal", 220, "Finalizado", dia(-5), { pago: true, pago_em: dia(-5) }),
-      f("6", "a", "Sessão semanal", 220, "Finalizado", dia(-13), { pago: true, pago_em: dia(-13) }),
+      f("4", "a", nomeSaude, 220, "Finalizado", dia(-6)),
+      f("5", "b", nomeSaude, 220, "Finalizado", dia(-5), { pago: true, pago_em: dia(-5) }),
+      f("6", "a", nomeSaude, 220, "Finalizado", dia(-13), { pago: true, pago_em: dia(-13) }),
     );
   } else {
     sb.db.tables.clients.push(cli("pad", "Padaria Pão Quente", "#F5A03A"), cli("ag", "Agência Norte", "#B9A2F2"), cli("es", "Escola Horizonte", "#5CCDC1"), cli("lj", "Loja Bicicleta Azul", "#FF7A66"));
