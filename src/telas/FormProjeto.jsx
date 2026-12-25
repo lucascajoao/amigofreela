@@ -4,16 +4,18 @@ import { ir, voltar } from "../lib/rota.js";
 import { cap, novo, useTermos } from "../lib/profissoes.js";
 import { BotaoQueExplica, Campo, Chip, Girando, Icone, STATUS_COR } from "../components/ui.jsx";
 import { horasParaTexto, lerHoras } from "../lib/hora.js";
+import { EscolherRepeticao, SEM_REPETIR, faltaNaRepeticao } from "../components/Serie.jsx";
+import { textoFim, textoRepete } from "../lib/serie.js";
 import { PedirPrazoAjuste } from "./Projeto.jsx";
 
 const NF = ["A emitir", "Emitida", "Não se aplica"];
 
-export default function FormProjeto({ inicial, clientes, clienteSugerido, primeiro = false, comHoras = false, onNovoCliente, onSalvar }) {
+export default function FormProjeto({ inicial, clientes, clienteSugerido, dataSugerida = "", repetindo = false, primeiro = false, comHoras = false, onNovoCliente, onSalvar }) {
   const T = useTermos();
   const editando = !!inicial?.id;
   const [f, setF] = useState(() => ({
     client_id: clienteSugerido || (clientes.length === 1 ? clientes[0].id : ""),
-    projeto: "", inicio: editando ? "" : hojeISO(), prazo: "", prazo_ajuste: "",
+    projeto: "", inicio: editando ? "" : hojeISO(), prazo: dataSugerida, prazo_ajuste: "",
     status: "Em processo", pago: false, nf: "", obs: "", hora: "", ...inicial,
   }));
   const [valorTexto, setValorTexto] = useState(() => valorParaTexto(inicial?.valor));
@@ -22,9 +24,14 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, primei
   const mostraHoras = comHoras && (f.status === "Finalizado" || inicial?.horas > 0);
   const [pedirAjuste, setPedirAjuste] = useState(false);
   const [salvando, setSalvando] = useState(false);
+  const [repete, setRepete] = useState(SEM_REPETIR);
   const campoNome = useRef(null);
   const u = (k, v) => setF((p) => ({ ...p, [k]: v }));
-  const valido = f.projeto.trim().length > 0;
+  const temNome = f.projeto.trim().length > 0;
+  // Horário fixo: só para quem trabalha com hora marcada, e se já não estiver se repetindo.
+  const podeRepetir = T.agenda && !repetindo;
+  const faltaRepetir = podeRepetir ? faltaNaRepeticao(repete, f.prazo, T) : "";
+  const valido = temNome && !faltaRepetir;
 
   function escolherStatus(s) {
     if (s === "Ajustes" && f.status !== "Ajustes") return setPedirAjuste(true);
@@ -38,7 +45,7 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, primei
     if (mostraHoras && horasTexto.trim() && !lerHoras(horasTexto)) { setErroHoras(true); return document.getElementById("form-horas")?.focus(); }
     setSalvando(true);
     const mudouStatus = !editando || f.status !== inicial.status;
-    const ok = await onSalvar({ ...f, valor: lerValor(valorTexto), ...(mostraHoras ? { horas: lerHoras(horasTexto) } : {}), status_desde: mudouStatus ? hojeISO() : f.status_desde });
+    const ok = await onSalvar({ ...f, valor: lerValor(valorTexto), ...(mostraHoras ? { horas: lerHoras(horasTexto) } : {}), status_desde: mudouStatus ? hojeISO() : f.status_desde }, podeRepetir && repete.cada ? repete : null);
     if (!ok) setSalvando(false);
   }
 
@@ -70,10 +77,15 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, primei
       </Campo>
 
       {T.agenda ? (
+        <>
         <div className="duas">
           <Campo rotulo={T.prazo}><input type="date" value={f.prazo} onChange={(e) => u("prazo", e.target.value)} /></Campo>
           <Campo rotulo="Horário"><input type="time" value={f.hora} onChange={(e) => u("hora", e.target.value)} /></Campo>
         </div>
+        {podeRepetir
+          ? <EscolherRepeticao r={repete} prazo={f.prazo} hora={f.hora} onMudar={setRepete} />
+          : <p className="repetir-resumo"><Icone nome="repetir" /><span>Repete {textoRepete(inicial)}, {textoFim(inicial.serie_regra)}. Ao salvar, você escolhe se muda só {T.g === "a" ? "esta ou as próximas" : "este ou os próximos"} também.</span></p>}
+        </>
       ) : editando ? (
         <div className="duas">
           <Campo rotulo="Início"><input type="date" value={f.inicio} onChange={(e) => u("inicio", e.target.value)} /></Campo>
@@ -131,8 +143,8 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, primei
 
       <div className="botoes">
         <BotaoQueExplica type="submit" pronto={valido} ocupado={salvando}
-          motivo={`Falta dar um nome ${T.g === "a" ? "à" : "ao"} ${T.item}.`} onExplicar={() => campoNome.current?.focus()}>
-          {salvando ? <><Girando /> Salvando…</> : editando ? "Salvar alterações" : `Adicionar ${T.item}`}
+          motivo={temNome ? faltaRepetir : `Falta dar um nome ${T.g === "a" ? "à" : "ao"} ${T.item}.`} onExplicar={() => { if (!temNome) campoNome.current?.focus(); }}>
+          {salvando ? <><Girando /> Salvando…</> : editando ? "Salvar alterações" : repete.cada && podeRepetir ? `Adicionar ${T.itens}` : `Adicionar ${T.item}`}
         </BotaoQueExplica>
         {primeiro
           ? <button type="button" className="botao fantasma" onClick={() => ir("/hoje", { substituir: true })}>Fazer isso depois</button>

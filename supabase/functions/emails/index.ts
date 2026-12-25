@@ -101,12 +101,19 @@ async function rodada() {
         e = emailLancamento({ ...base, profissao: p.profissao, contaNova: p.conta_nova });
       } else {
         // Só colunas que o servidor consegue ler: nomes e valores vêm cifrados.
-        const { data: freelas, error } = await sb.from("freelances")
-          .select("status, prazo, prazo_ajuste, hora, pago, nf")
-          .eq("user_id", p.user_id)
-          .or(`profissao.is.null,profissao.eq.${p.profissao === "psicologia" ? "saude" : p.profissao}`);
-        if (error) throw error;
-        const resumo = montarResumo(freelas ?? [], p.profissao);
+        // De 1000 em 1000, o máximo que o banco devolve por consulta.
+        const freelas: Record<string, unknown>[] = [];
+        for (let i = 0; ; i += 1000) {
+          const { data, error } = await sb.from("freelances")
+            .select("status, prazo, prazo_ajuste, hora, pago, nf")
+            .eq("user_id", p.user_id)
+            .or(`profissao.is.null,profissao.eq.${p.profissao === "psicologia" ? "saude" : p.profissao}`)
+            .order("id").range(i, i + 999);
+          if (error) throw error;
+          freelas.push(...(data ?? []));
+          if ((data ?? []).length < 1000) break;
+        }
+        const resumo = montarResumo(freelas, p.profissao);
         e = p.tipo === "prazo" ? emailPrazo({ ...base, resumo }) : emailResumo({ ...base, resumo });
       }
       await enviar(p.email, e, base.linkSair);

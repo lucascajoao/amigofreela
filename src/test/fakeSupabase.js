@@ -78,6 +78,8 @@ class Query {
   maybeSingle() { this.mode = "maybe"; return this; }
   single() { this.mode = "one"; return this; }
   insert(p) { this.op = "insert"; this.payload = p; return this; }
+  upsert(p, { ignoreDuplicates = false } = {}) { this.op = "upsert"; this.payload = p; this.ignorar = ignoreDuplicates; return this; }
+  range(de, ate) { this.faixa = [de, ate]; return this; }
   update(p) { this.op = "update"; this.payload = p; return this; }
   delete() { this.op = "delete"; return this; }
   then(resolve, reject) { return Promise.resolve().then(() => this._run()).then(resolve, reject); }
@@ -94,7 +96,8 @@ class Query {
     const rows = this.db.tables[this.table];
     const match = (r) => this._mine(r) && this.filters.every((f) => f(r));
     if (this.op === "select") {
-      const out = rows.filter(match);
+      let out = rows.filter(match);
+      if (this.mode === "many") out = out.slice(this.faixa?.[0] || 0, Math.min(this.faixa ? this.faixa[1] + 1 : Infinity, (this.faixa?.[0] || 0) + 1000)); // teto do servidor
       return { data: this.mode === "many" ? out : out[0] || null, error: null };
     }
     if (this.op === "insert") {
@@ -111,6 +114,16 @@ class Query {
       rows.push(...list);
       if (this.mode === "one") return { data: list[0], error: null };
       return { data: this.returning ? list : null, error: null };
+    }
+    if (this.op === "upsert") {
+      const userId = this.db.auth.session?.user.id;
+      if (!userId) return { data: null, error: { code: "42501", message: "permission denied" } };
+      for (const p of [].concat(this.payload)) {
+        const existe = rows.find((r) => r.id === p.id);
+        if (!existe) rows.push({ user_id: userId, created_at: new Date().toISOString(), status: "Em processo", pago: false, ...p });
+        else if (!this.ignorar && this._mine(existe)) Object.assign(existe, p);
+      }
+      return { data: null, error: null };
     }
     if (this.op === "update") {
       rows.filter(match).forEach((r) => Object.assign(r, this.payload));

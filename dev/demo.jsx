@@ -8,6 +8,7 @@ import "@fontsource-variable/newsreader/opsz-italic.css";
 import "../src/styles.css";
 import App from "../src/App.jsx";
 import { criarFakeSupabase } from "../src/test/fakeSupabase.js";
+import { linhasDaRepeticao, montarRepeticao } from "../src/lib/serie.js";
 
 const sb = criarFakeSupabase({ cofreAutomatico: !new URLSearchParams(location.search).has("cofre") }); // ?cofre mostra a criação do cofre
 const params = new URLSearchParams(location.search);
@@ -17,10 +18,32 @@ if (!params.has("vazio")) {
   await sb.auth.signUp({ email: "demo@amigofreela.com", password: "demo123" });
   const u = sb.auth.session.user.id;
   const psi = ["saude", "psicologia"].includes(params.get("prof"));
-  Object.assign(sb.db.tables.profiles[0], { nome: psi ? "Marina Alves" : "Rafa Souza", profissao: psi ? "saude" : "freela" });
+  const aulas = params.get("prof") === "aulas";
+  Object.assign(sb.db.tables.profiles[0], { nome: psi ? "Marina Alves" : aulas ? "Bia Prado" : "Rafa Souza", profissao: psi ? "saude" : aulas ? "aulas" : "freela" });
   const cli = (id, nome, cor) => ({ id, user_id: u, nome, cor });
   const f = (id, client_id, projeto, valor, status, prazo, extra = {}) => ({ id, user_id: u, client_id, projeto, valor, status, prazo, inicio: dia(-20), prazo_ajuste: "", pago: false, pago_em: "", status_desde: dia(-3), nf: "", obs: "", nota_id: "", ...extra });
-  if (psi) {
+  // Horário fixo começando na semana passada: o que já passou fica dado (e pago, se `pago`).
+  const fixo = async (client_id, projeto, valor, diaSemana, hora, pago, cada = "semana") => {
+    const d = new Date(); d.setDate(d.getDate() - ((d.getDay() - diaSemana + 7) % 7) - 7);
+    const de = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+    const linhas = await linhasDaRepeticao({ client_id, projeto, valor, obs: "", nf: "" }, montarRepeticao(de, hora, { cada, dias: {}, fim: "sem" }));
+    sb.db.tables.freelances.push(...linhas.map((x) => ({ ...x, user_id: u, nota_id: "", ...(x.prazo < dia(0) ? { status: "Finalizado", pago, pago_em: pago ? x.prazo : "" } : {}) })));
+  };
+  if (aulas) {
+    sb.db.tables.clients.push(cli("a", "Ana", "#F5A03A"), cli("b", "Caio", "#B9A2F2"), cli("c", "Duda", "#5CCDC1"), cli("d", "Leo", "#FF7A66"), cli("e", "Nina", "#84CC87"));
+    if (!params.has("sem")) {
+      await fixo("a", "Inglês", 90, 1, "14:00", true); await fixo("a", "Inglês", 90, 3, "14:00", true);
+      await fixo("b", "Redação", 80, 1, "16:00", true); await fixo("c", "Inglês", 90, 2, "09:30", true);
+      await fixo("c", "Inglês", 90, 4, "09:30", true); await fixo("d", "Violão", 100, 5, "10:00", false);
+      await fixo("e", "Inglês", 90, 5, "15:30", true); await fixo("d", "Violão", 100, 3, "17:00", true, "quinzena");
+      sb.db.tables.freelances.push(f("r1", "b", "Reposição", 80, "Em processo", dia(-2), { hora: "18:00" }));
+    } else sb.db.tables.freelances.push(f("r1", "b", "Redação", 80, "Finalizado", dia(-9), { hora: "16:00", pago: true, pago_em: dia(-9) }));
+  } else if (psi && params.has("fixos")) {
+    sb.db.tables.clients.push(cli("a", "M. S.", "#F5A03A"), cli("b", "J. R.", "#B9A2F2"), cli("c", "L. C.", "#5CCDC1"), cli("d", "A. P.", "#FF7A66"));
+    await fixo("a", "Sessão", 220, 2, "09:00", true); await fixo("b", "Sessão", 220, 2, "10:00", true);
+    await fixo("c", "Sessão", 200, 5, "11:00", false); await fixo("d", "Sessão", 220, 4, "18:00", true, "quinzena");
+    await fixo("b", "Supervisão", 180, 5, "14:00", true);
+  } else if (psi) {
     sb.db.tables.clients.push(cli("a", "M. S.", "#F5A03A"), cli("b", "J. R.", "#B9A2F2"), cli("c", "L. C.", "#5CCDC1"));
     sb.db.tables.freelances.push(
       f("1", "a", "Sessão semanal", 220, "Em processo", dia(1), { hora: "09:00" }),

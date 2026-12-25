@@ -4,6 +4,7 @@ import { ir } from "../lib/rota.js";
 import { BotaoQueExplica, CartaoProjeto, Contador } from "../components/ui.jsx";
 import { comoPaga, previsaoEntrada } from "../lib/insights.js";
 import { useTermos } from "../lib/profissoes.js";
+import { semFuturas } from "../lib/serie.js";
 import { TrocaDinheiro } from "./Notas.jsx";
 import { CartaoHora } from "../components/Hora.jsx";
 
@@ -145,15 +146,17 @@ export default function Dinheiro({ freelas, todosFreelas = freelas, clientes, cl
   const [mesSel, setMesSel] = useState(meses[meses.length - 1].mes);
   const abrir = (f) => ir(`/projeto/${f.id}`);
 
-  const aReceber = soma(freelas.filter((f) => !f.pago));
+  // O que se repete daqui para a frente ainda não é dívida: entra só na previsão.
+  const abertos = semFuturas(freelas).filter((f) => !f.pago);
+  const aReceber = soma(abertos);
   const ano = String(new Date().getFullYear());
   const recebidoAno = soma(freelas.filter((f) => f.pago && (f.pago_em || f.prazo || "").startsWith(ano)));
   const maior = Math.max(1, ...meses.map((m) => m.total));
   const previsao = previsaoEntrada(freelas);
 
   const devedores = clientes
-    .map((c) => ({ c, itens: freelas.filter((f) => f.client_id === c.id && !f.pago) }))
-    .concat([{ c: { id: "", nome: `Sem ${T.cliente}`, cor: "var(--tinta-3)" }, itens: freelas.filter((f) => !f.client_id && !f.pago) }])
+    .map((c) => ({ c, itens: abertos.filter((f) => f.client_id === c.id) }))
+    .concat([{ c: { id: "", nome: `Sem ${T.cliente}`, cor: "var(--tinta-3)" }, itens: abertos.filter((f) => !f.client_id) }])
     .filter((d) => d.itens.length)
     .sort((a, b) => soma(b.itens) - soma(a.itens));
 

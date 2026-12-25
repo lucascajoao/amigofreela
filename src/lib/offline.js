@@ -75,6 +75,14 @@ export function aplicarNaCopia(copia, op) {
   if (op.acao === "insert") {
     const agora = new Date().toISOString();
     for (const r of [].concat(op.row)) lista.unshift({ user_id: usuario, created_at: agora, ...r });
+  } else if (op.acao === "upsert") {
+    // Cria ou muda pelo id; com `ignorar`, quem já existe fica como está.
+    const agora = new Date().toISOString();
+    for (const r of op.row) {
+      const existe = lista.find((x) => x.id === r.id);
+      if (!existe) lista.unshift({ user_id: usuario, created_at: agora, status: "Em processo", pago: false, ...r });
+      else if (!op.ignorar) Object.assign(existe, r);
+    }
   } else if (op.acao === "update") {
     lista.filter((r) => casa(op.filtro, r)).forEach((r) => Object.assign(r, op.row));
   } else {
@@ -91,6 +99,7 @@ export function aplicarNaCopia(copia, op) {
 async function executarNoBanco(sb, op) {
   let q = sb.from(op.tabela);
   if (op.acao === "insert") q = q.insert(op.row);
+  else if (op.acao === "upsert") q = q.upsert(op.row, { onConflict: "id", ignoreDuplicates: !!op.ignorar });
   else {
     q = op.acao === "update" ? q.update(op.row) : q.delete();
     const f = op.filtro;

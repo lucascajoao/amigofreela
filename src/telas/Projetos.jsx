@@ -3,6 +3,7 @@ import { brlCurto, compararPorPrazo, isAtrasado, isConcluido, soma } from "../li
 import { ir } from "../lib/rota.js";
 import { CartaoProjeto, Chip, Icone, STATUS_COR } from "../components/ui.jsx";
 import { cap, novo, useTermos } from "../lib/profissoes.js";
+import { aindaVem, soProxima } from "../lib/serie.js";
 import Semana from "./Semana.jsx";
 
 const CHAVE_VISTA = "amigofreela-vista";
@@ -24,16 +25,16 @@ export default function Projetos({ freelas, clientes, clientesPorId, filtroInici
 
   const filtros = [
     ["andamento", "Em andamento", (f) => !isConcluido(f)],
-    ["atrasados", "Atrasados", (f) => isAtrasado(f)],
+    ["atrasados", T.agenda ? "Para confirmar" : "Atrasados", (f) => isAtrasado(f)],
     ...STATUSES.map((s) => [s, T.status[s], (f) => f.status === s]),
-    ["receber", "A receber", (f) => !f.pago],
+    ["receber", "A receber", (f) => !f.pago && !aindaVem(f)],
     ["nf", `${T.nota} a emitir`, (f) => f.nf === "A emitir"],
     ["todos", "Todos", () => true],
   ];
   const regra = (filtros.find((x) => x[0] === filtro) || filtros[0])[2];
 
   const q = busca.trim().toLowerCase();
-  const base = freelas
+  const todasDaBusca = freelas
     .filter((f) => !cliente || f.client_id === cliente)
     .filter((f) => !q || f.projeto.toLowerCase().includes(q) || (clientesPorId[f.client_id]?.nome || "").toLowerCase().includes(q))
     .sort((a, b) => {
@@ -41,6 +42,8 @@ export default function Projetos({ freelas, clientes, clientesPorId, filtroInici
       if (ordem === "recentes") return (b.inicio || "").localeCompare(a.inicio || "");
       return compararPorPrazo(a, b);
     });
+  // Lista e quadro mostram só a próxima de cada horário fixo; a semana mostra todas.
+  const base = soProxima(todasDaBusca);
   const visiveis = base.filter(regra);
   const conta = (r) => base.filter(r).length;
 
@@ -50,7 +53,7 @@ export default function Projetos({ freelas, clientes, clientesPorId, filtroInici
   return (
     <>
       <header className="cabeca">
-        <p className="olho">{freelas.length} {freelas.length === 1 ? T.item : T.itens} no total</p>
+        <p className="olho">{soProxima(freelas).length} {soProxima(freelas).length === 1 ? T.item : T.itens} no total</p>
         <h1 className="titulo">{cap(T.itens)}</h1>
       </header>
 
@@ -88,7 +91,7 @@ export default function Projetos({ freelas, clientes, clientesPorId, filtroInici
       </div>
 
       {vista === "semana" ? (
-        <Semana freelas={base} clientesPorId={clientesPorId} />
+        <Semana freelas={todasDaBusca} clientesPorId={clientesPorId} />
       ) : vista === "quadro" ? (
         <div className="quadro">
           {STATUSES.map((s) => {
@@ -124,6 +127,9 @@ export default function Projetos({ freelas, clientes, clientesPorId, filtroInici
             : <div className="lista-projetos" style={{ borderTop: "2px solid var(--linha-forte)" }}>
                 {visiveis.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} onDuplicar={onDuplicar} onPago={f.status === "Finalizado" ? onPago : undefined} />)}
               </div>}
+          {base.length < todasDaBusca.length && (
+            <p className="painel-dica">Do que se repete, aqui aparece só {T.g === "a" ? "a próxima" : "o próximo"} de cada horário. <button type="button" className="ligacao" onClick={() => mudarVista("semana")}>Ver a semana</button></p>
+          )}
           {concluidos.length > 0 && (
             <section className="secao">
               <button type="button" className="botao fantasma cheio" onClick={() => setVerConcluidos(!verConcluidos)}>

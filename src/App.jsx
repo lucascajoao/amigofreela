@@ -40,6 +40,8 @@ import { AjusteHora, ConviteHora, FolhaHoras } from "./components/Hora.jsx";
 import Hora from "./telas/Hora.jsx";
 import { contaDaHora, fmtHoras, horaAtiva, horasDaUltimaVez, mostrarConviteHora } from "./lib/hora.js";
 import { janelaJaMostrada } from "./lib/instalar.js";
+import { FolhaEscolha } from "./components/Serie.jsx";
+import { aindaVem, completar, ehSerie, encerrar, horariosIrmaos, linhasDaRepeticao, montarRepeticao, mudarProximas, oQueMudou, proximas, repeteAinda, reporUltima, textoRepete } from "./lib/serie.js";
 
 // Abas: [rota, rótulo, ícone]. "Notas" aparece na lateral; no celular fica dentro de Dinheiro.
 const abasDe = (T) => [
@@ -135,6 +137,7 @@ function Principal({ sb, sessao, tema, onTema }) {
   const [novidades, setNovidades] = useState(null);
   const fecharNovidades = useCallback(() => setNovidades(false), []);
   const [cobrando, setCobrando] = useState(null);
+  const [escolha, setEscolha] = useState(null); // "só esta" ou "as próximas também"
   const [duplicando, setDuplicando] = useState(null);
   const fecharDuplicar = useCallback(() => setDuplicando(null), []);
   // Modo "Quanto vale a sua hora?": convite (uma vez) e a pergunta das horas ao finalizar.
@@ -189,7 +192,7 @@ function Principal({ sb, sessao, tema, onTema }) {
     clearTimeout(e.timer);
     try { await e.acao(); }
     catch (err) { relatar(err, "exclusão"); avisar(api.traduzErro(err), true); }
-    try { await e.recarregar(); } finally { setOcultos((o) => { const n = new Set(o); n.delete(e.id); return n; }); }
+    try { await e.recarregar(); } finally { setOcultos((o) => { const n = new Set(o); e.ids.forEach((x) => n.delete(x)); return n; }); }
   }, [avisar]);
   useEffect(() => {
     const sair = () => { if (document.visibilityState === "hidden") concluirExclusao(); };
@@ -217,6 +220,19 @@ function Principal({ sb, sessao, tema, onTema }) {
   useEffect(() => {
     if (novidades === null && dados?.perfil) setNovidades(mostrarNovidades(dados.perfil) ? true : "nao");
   }, [dados, novidades]);
+  // Horários fixos: ao abrir, completa a agenda para continuar uns seis meses à frente.
+  const completando = useRef(false);
+  useEffect(() => {
+    if (!dados?.perfil?.nome || dados.semConexao || dados.pendentes || completando.current) return;
+    completando.current = true;
+    (async () => {
+      const novas = await completar(dados.freelas.filter(daProfissao(dados.perfil.profissao)));
+      if (!novas.length) { completando.current = false; return; }
+      await api.completarSerie(sb, novas);
+      await carregar();
+      completando.current = false;
+    })().catch((err) => relatar(err, "completar a agenda")); // tenta de novo na próxima vez que abrir
+  }, [dados, sb, carregar]);
   // A internet voltou: envia o que ficou guardado e atualiza.
   useEffect(() => {
     const voltou = () => carregar();
@@ -352,24 +368,74 @@ function Principal({ sb, sessao, tema, onTema }) {
   }
   const onNF = (f, nf) => otimista(f, { nf }, () => api.marcarNF(sb, f.id, nf), () => avisar(nf ? `${T.nota}: ${nf.toLowerCase()}` : `${T.nota}: limpo`));
 
+  // Aulas passadas que ninguém marcou: todas de uma vez.
+  async function confirmarTodas(lista) {
+    const n = lista.length;
+    const feito = T.status.Finalizado.toLowerCase();
+    const sim = n === 1 || await confirmar({ titulo: `Marcar ${n} como ${feito}s?`, texto: T.g === "a"
+      ? "Elas vão para a lista de cobrança, menos as que já foram pagas. Se alguma não aconteceu, exclua antes."
+      : "Eles vão para a lista de cobrança, menos os que já foram pagos. Se algum não aconteceu, exclua antes.", sim: "Marcar" });
+    if (!sim) return;
+    await executar(async () => { await api.mudarStatusDeVarios(sb, lista.map((f) => f.id), "Finalizado"); return true; }, `${n} ${n === 1 ? T.item : T.itens}: ${feito}${n === 1 ? "" : "s"}`);
+  }
+
+  // Pergunta se a mudança vale só para esta ou também para as próximas. null = desistiu.
+  function perguntarAlcance(f, { titulo, texto, perigo }) {
+    const frente = proximas(freelas, f);
+    const irmaos = horariosIrmaos(freelas, f);
+    if (!frente.length && !irmaos.length) return Promise.resolve("uma");
+    const a = T.g === "a";
+    const opcoes = [{ id: "uma", rotulo: a ? "Só esta" : "Só este", dica: a ? "As outras continuam como estão." : "Os outros continuam como estão." }];
+    if (frente.length) opcoes.push({ id: "proximas", rotulo: a ? "Esta e as próximas" : "Este e os próximos", dica: `${cap(textoRepete(f))}. O que já foi ${T.status.Finalizado.toLowerCase()} ou pago não muda.` });
+    if (irmaos.length) opcoes.push({ id: "todas", rotulo: a ? "Esta e as próximas, nos outros dias também" : "Este e os próximos, nos outros dias também", dica: `Todos os horários fixos de ${clientesPorId[f.client_id]?.nome || T.cliente}.` });
+    return new Promise((resolve) => setEscolha({ titulo, texto, perigo, opcoes, resolve }));
+  }
+  function responderEscolha(r) { escolha?.resolve(r); setEscolha(null); }
+
   // Esconde na hora, mostra "Desfazer" e só apaga depois de alguns segundos.
-  async function excluirComDesfazer(id, texto, acao) {
+  async function excluirComDesfazer(ids, texto, acao) {
     await concluirExclusao(); // uma exclusão de cada vez
-    setOcultos((o) => new Set(o).add(id));
+    const lista = [].concat(ids);
+    const id = lista[0];
+    setOcultos((o) => new Set([...o, ...lista]));
     const desfazer = () => {
       if (exclusao.current?.id !== id) return;
       clearTimeout(exclusao.current.timer);
       exclusao.current = null;
-      setOcultos((o) => { const n = new Set(o); n.delete(id); return n; });
+      setOcultos((o) => { const n = new Set(o); lista.forEach((x) => n.delete(x)); return n; });
       avisar("Pronto, voltou");
     };
-    exclusao.current = { id, acao, recarregar: carregar, timer: setTimeout(() => concluirExclusao(), 6000) };
+    exclusao.current = { id, ids: lista, acao, recarregar: carregar, timer: setTimeout(() => concluirExclusao(), 6000) };
     avisar(texto, false, { acao: { rotulo: "Desfazer", fn: desfazer } });
   }
 
-  function onExcluirProjeto(f) {
-    ir("/projetos", { substituir: true });
-    return excluirComDesfazer(f.id, `${cap(T.item)} excluíd${T.g}`, () => api.excluirFreela(sb, f.id));
+  async function onExcluirProjeto(f) {
+    // Uma aula já dada ou paga sai sozinha: apagar o passado não mexe no horário fixo.
+    const aberta = ehSerie(f) && f.status !== "Finalizado" && !f.pago;
+    const alcance = aberta ? await perguntarAlcance(f, { titulo: `Excluir ${T.item}`, texto: `${T.g === "a" ? "Ela" : "Ele"} se repete ${textoRepete(f)}. O que sai da agenda?`, perigo: true }) : "uma";
+    if (!alcance) return;
+    ir(ehSerie(f) ? "/hoje" : "/projetos", { substituir: true });
+    if (alcance === "uma") {
+      return excluirComDesfazer(f.id, `${cap(T.item)} excluíd${T.g}`, async () => {
+        const seguinte = aberta ? await reporUltima(freelas, f) : [];
+        if (seguinte.length) await api.completarSerie(sb, seguinte);
+        await api.excluirFreela(sb, f.id);
+      });
+    }
+    const saem = [f, ...proximas(freelas, f, { irmaos: alcance === "todas" })];
+    return excluirComDesfazer(saem.map((x) => x.id), `${saem.length} ${T.itens} saíram da agenda`,
+      () => api.encerrarSerie(sb, saem.map((x) => x.id), encerrar(freelas, saem)));
+  }
+
+  // O horário fixo acabou: esta fica, as próximas saem.
+  async function onPararRepeticao(f) {
+    const saem = proximas(freelas, f);
+    const a = T.g === "a";
+    const sim = await confirmar({ titulo: "Parar de repetir?", texto: `${saem.length ? `${a ? "As próximas" : "Os próximos"} (${saem.length}) saem da agenda. ` : ""}${a ? "Esta fica, e as que já foram dadas ou pagas também." : "Este fica, e os que já foram realizados ou pagos também."}`, sim: "Parar de repetir", nao: "Voltar" });
+    if (!sim) return;
+    const acao = () => api.encerrarSerie(sb, saem.map((x) => x.id), encerrar(freelas, saem, new Set([f.serie_id])));
+    if (!saem.length) return executar(async () => { await acao(); return true; }, "Não repete mais");
+    return excluirComDesfazer(saem.map((x) => x.id), "Não repete mais", acao);
   }
 
   async function salvarNota(n, ids, idsAntes) {
@@ -402,16 +468,51 @@ function Principal({ sb, sessao, tema, onTema }) {
   function excluirCliente(c) {
     fecharFolhaCliente();
     ir("/clientes", { substituir: true });
-    return excluirComDesfazer(c.id, `${c.nome} excluído. Os ${T.itens} continuam.`, () => api.excluirCliente(sb, c.id));
+    // As que só existiam por causa do horário fixo saem junto; o que já aconteceu fica.
+    const futuras = freelas.filter((f) => f.client_id === c.id && aindaVem(f));
+    const texto = futuras.length ? `${c.nome} saiu, com os horários fixos. O que já passou continua.` : `${c.nome} excluído. Os ${T.itens} continuam.`;
+    return excluirComDesfazer([c.id, ...futuras.map((f) => f.id)], texto, async () => {
+      if (futuras.length) await api.encerrarSerie(sb, futuras.map((f) => f.id), encerrar(freelas, futuras));
+      await api.excluirCliente(sb, c.id);
+    });
   }
 
-  async function salvarProjeto(f) {
+  async function salvarProjeto(f, repeticao) {
     const primeiro = !f.id && todosFreelas.length === 0;
+    if (repeticao) return salvarRepetindo(f, repeticao, primeiro);
+    const antes = f.id && ehSerie(f) ? freelas.find((x) => x.id === f.id) : null;
+    if (antes && oQueMudou(antes, f).algo) {
+      const alcance = await perguntarAlcance(antes, { titulo: "Mudar o quê?", texto: `${T.g === "a" ? "Esta" : "Este"} ${T.item} se repete ${textoRepete(antes)}.` });
+      if (!alcance) return false;
+      if (alcance !== "uma" && (f.prazo || !antes.prazo)) {
+        const { esta, outras } = mudarProximas(freelas, antes, f, { irmaos: alcance === "todas" });
+        const ok = await executar(async () => { await api.mudarSerie(sb, esta, outras); return true; }, `${outras.length + 1} ${T.itens} ${T.g === "a" ? "mudadas" : "mudados"}`);
+        if (ok) voltar(`/projeto/${f.id}`);
+        return ok;
+      }
+    }
     const r = await executar(() => api.salvarFreela(sb, f), f.id ? "Alterações salvas" : `${cap(T.item)} adicionad${T.g}`);
     if (!r) return false;
     if (primeiro) setPrimeiroFeito(true);
     if (f.id) voltar(`/projeto/${f.id}`);
     else ir(r?.id ? `/projeto/${r.id}` : "/projetos", { substituir: true });
+    return true;
+  }
+
+  // Marca uma vez e o app marca as outras. Se a aula já existe, ela vira a primeira.
+  async function salvarRepetindo(f, repeticao, primeiro) {
+    const linhas = await linhasDaRepeticao(f, montarRepeticao(f.prazo, f.hora, repeticao));
+    if (!linhas.length) return false;
+    const { serie_id, serie_dia, serie_regra } = linhas[0];
+    const esta = { ...f, serie_id, serie_dia, serie_regra };
+    const r = await executar(async () => {
+      if (f.id) { await api.completarSerie(sb, linhas.slice(1)); await api.salvarFreela(sb, esta); }
+      else await api.criarFreelas(sb, [{ ...esta, id: linhas[0].id }, ...linhas.slice(1)]);
+      return true;
+    }, repeticao.fim === "sem" ? `Pronto: marcad${T.g} e se repetindo` : `${linhas.length} ${T.itens} na agenda`);
+    if (!r) return false;
+    if (primeiro) setPrimeiroFeito(true);
+    ir(`/hoje?dia=${f.prazo}`, { substituir: true });
     return true;
   }
 
@@ -497,10 +598,10 @@ function Principal({ sb, sessao, tema, onTema }) {
   let conteudo;
   if (tela === "projetos") conteudo = <Projetos key={rota.params.f || "p"} freelas={freelas} clientes={clientes} clientesPorId={clientesPorId} filtroInicial={rota.params.f} onPago={onPago} onDuplicar={setDuplicando} />;
   else if (tela === "projeto" && acao === "editar") conteudo = freela
-    ? <FormProjeto key={freela.id} inicial={freela} comHoras={!!minimoHora} clientes={clientes} onNovoCliente={novoCliente} onSalvar={salvarProjeto} />
+    ? <FormProjeto key={freela.id} inicial={freela} comHoras={!!minimoHora} clientes={clientes} onNovoCliente={novoCliente} onSalvar={salvarProjeto} repetindo={ehSerie(freela) && repeteAinda(freelas, freela)} />
     : <Projeto f={null} />;
-  else if (tela === "projeto") conteudo = <Projeto f={freela} cliente={clientesPorId[freela?.client_id]} nota={notasPorId[freela?.nota_id]} onStatus={onStatus} onPago={onPago} onNF={onNF} onExcluir={onExcluirProjeto} onDuplicar={setDuplicando} onCobrar={setCobrando} minimoHora={minimoHora} onHoras={setPedindoHoras} />;
-  else if (tela === "novo") conteudo = <FormProjeto key={rota.params.primeiro ? "primeiro" : "novo"} primeiro={!!rota.params.primeiro} comHoras={!!minimoHora} clientes={clientes} clienteSugerido={rota.params.cliente} onNovoCliente={novoCliente} onSalvar={salvarProjeto} />;
+  else if (tela === "projeto") conteudo = <Projeto f={freela} cliente={clientesPorId[freela?.client_id]} nota={notasPorId[freela?.nota_id]} onStatus={onStatus} onPago={onPago} onNF={onNF} onExcluir={onExcluirProjeto} onDuplicar={setDuplicando} onCobrar={setCobrando} minimoHora={minimoHora} onHoras={setPedindoHoras} freelas={freelas} onPararRepeticao={onPararRepeticao} />;
+  else if (tela === "novo") conteudo = <FormProjeto key={rota.params.primeiro ? "primeiro" : "novo"} primeiro={!!rota.params.primeiro} comHoras={!!minimoHora} clientes={clientes} clienteSugerido={rota.params.cliente} dataSugerida={rota.params.data} onNovoCliente={novoCliente} onSalvar={salvarProjeto} />;
   else if (tela === "notas") conteudo = <Notas notas={notas} freelas={freelas} clientesPorId={clientesPorId} onExportar={() => setExportando(true)} />;
   else if (tela === "nota") conteudo = id === "nova" || notasPorId[id]
     ? <FormNota key={id} nota={notasPorId[id]} freelas={freelas} clientes={clientes} clientesPorId={clientesPorId} clienteSugerido={rota.params.cliente} onSalvar={salvarNota} onExcluir={excluirNota} />
@@ -532,7 +633,7 @@ function Principal({ sb, sessao, tema, onTema }) {
       const dispensar = () => { try { localStorage.setItem(chaveRetro, "1"); } catch { /* segue */ } setRetroVista((n) => n + 1); };
       cartaoRetro = <CartaoRetrospectiva ano={anoRetro} onAbrir={() => { dispensar(); setRetroAno(anoRetro); }} onDispensar={dispensar} />;
     }
-    conteudo = <Hoje perfil={perfil} freelas={freelas} clientesPorId={clientesPorId} onPago={onPago} onImportar={() => arquivo.current?.click()}
+    conteudo = <Hoje key={`${T.id}:${rota.params.dia || ""}`} diaAgenda={rota.params.dia} onStatus={onStatus} onConfirmarTodas={confirmarTodas} perfil={perfil} freelas={freelas} clientesPorId={clientesPorId} onPago={onPago} onImportar={() => arquivo.current?.click()}
       semanas={freelas.length > 0 && <SemanasSeguidas seq={semanas} onAbrir={() => setVerSemanas(true)} />}
       destaque={cartaoPesquisa || cartaoRetro || <CartaoInstalar />} />;
   }
@@ -643,6 +744,7 @@ function Principal({ sb, sessao, tema, onTema }) {
           <div className="botoes pilha"><button type="button" className="botao" data-fechar onClick={() => setPrimeiroFeito(false)}>Entendi</button></div>
         </Folha>
       )}
+      {escolha && <FolhaEscolha {...escolha} onEscolher={responderEscolha} onFechar={() => responderEscolha(null)} />}
       {janelaConfirmar}
       {crescer && <div className="cresce-veu" style={crescer} aria-hidden="true" />}
       <Toast toast={toast} />

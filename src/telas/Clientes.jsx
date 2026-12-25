@@ -4,6 +4,7 @@ import { ir } from "../lib/rota.js";
 import { BotaoQueExplica, CartaoProjeto, Folha, Girando, Icone } from "../components/ui.jsx";
 import { cap, novo, useTermos } from "../lib/profissoes.js";
 import { comoPaga } from "../lib/insights.js";
+import { horariosFixos, semFuturas, soProxima } from "../lib/serie.js";
 import { HoraDoCliente } from "../components/Hora.jsx";
 
 export const CORES_CLIENTE = ["#F5A03A", "#5CCDC1", "#B9A2F2", "#FF7A66", "#84CC87", "#6FA8E8", "#E987C4", "#D9B44A"];
@@ -24,13 +25,16 @@ export function Clientes({ clientes, freelas, onNovo }) {
       )}
       <div className="grade-clientes">
         {clientes.map((c) => {
-          const itens = freelas.filter((f) => f.client_id === c.id);
+          const dele = freelas.filter((f) => f.client_id === c.id);
+          const itens = semFuturas(dele);
+          const fixos = horariosFixos(dele);
           const abertos = itens.filter((f) => !isConcluido(f)).length;
           const deve = soma(itens.filter((f) => !f.pago));
           return (
             <button key={c.id} type="button" className="cliente-cartao" style={{ "--cor": c.cor }} onClick={() => ir(`/cliente/${c.id}`)}>
               <h3>{c.nome}</h3>
               <p>{itens.length} {itens.length === 1 ? T.item : T.itens} · {abertos} em aberto</p>
+              {fixos.length > 0 && <p className="repete-texto"><Icone nome="repetir" /> {fixos.join(", ")}</p>}
               <div className="numeros">
                 <div><b>{brlCurto(soma(itens))}</b><span>Total</span></div>
                 <div><b className={deve ? "tom-cobrar" : ""}>{brlCurto(deve)}</b><span>A receber</span></div>
@@ -54,7 +58,9 @@ export function Cliente({ c, freelas, clientesPorId, onEditar, onPago, minimoHor
       </div>
     );
   }
-  const itens = freelas.filter((f) => f.client_id === c.id).sort((a, b) => (prazoEfetivo(b) || "").localeCompare(prazoEfetivo(a) || ""));
+  const dele = freelas.filter((f) => f.client_id === c.id);
+  const fixos = horariosFixos(dele);
+  const itens = soProxima(dele).sort((a, b) => (prazoEfetivo(b) || "").localeCompare(prazoEfetivo(a) || ""));
   const abertos = itens.filter((f) => !isConcluido(f));
   const fechados = itens.filter(isConcluido);
   const abrir = (f) => ir(`/projeto/${f.id}`);
@@ -64,6 +70,7 @@ export function Cliente({ c, freelas, clientesPorId, onEditar, onPago, minimoHor
       <header className="cabeca" style={{ borderTop: `6px solid ${c.cor}`, marginTop: "1rem", paddingTop: "1.2rem" }}>
         <p className="olho">{T.cliente}</p>
         <h1 className="titulo">{c.nome}</h1>
+        {fixos.length > 0 && <p className="repete-texto"><Icone nome="repetir" /> {cap(fixos.join(", "))}</p>}
         {c.obs && <p className="cliente-obs">{c.obs}</p>}
         {(paga.diasTipicos != null || paga.devendoHa) && (
           <p className="como-paga">
@@ -78,9 +85,9 @@ export function Cliente({ c, freelas, clientesPorId, onEditar, onPago, minimoHor
         </div>
       </header>
       <div className="placar">
-        <div><strong>{brlCurto(soma(itens))}</strong><span>Total</span></div>
+        <div><strong>{brlCurto(soma(semFuturas(itens)))}</strong><span>Total</span></div>
         <div><strong className="tom-feito">{brlCurto(soma(itens.filter((f) => f.pago)))}</strong><span>Recebido</span></div>
-        <div><strong className="tom-cobrar">{brlCurto(soma(itens.filter((f) => !f.pago)))}</strong><span>A receber</span></div>
+        <div><strong className="tom-cobrar">{brlCurto(soma(semFuturas(itens).filter((f) => !f.pago)))}</strong><span>A receber</span></div>
       </div>
       <section className="secao">
         <div className="secao-cabeca"><h2>Em aberto</h2><small>{abertos.length}</small></div>

@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState, useSyncE
 import { createPortal } from "react-dom";
 import { brlCurto, situacao } from "../lib/prazos.js";
 import { cap, useTermos } from "../lib/profissoes.js";
+import { textoRepete } from "../lib/serie.js";
 
 // ── Ícones (traço simples, herdam a cor do texto) ──────────────────────────
 const P = {
@@ -31,6 +32,7 @@ const P = {
   copiar: "M9 9h11v11H9zM5 15H4V4h11v1",
   camera: "M4 8h3l2-3h6l2 3h3v11H4zM12 10.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
   balao: "M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12h5",
+  repetir: "M4 11a8 8 0 0 1 14-4.5M18 2.5v4h-4M20 13a8 8 0 0 1-14 4.5M6 21.5v-4h4",
   painel: "M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z",
 };
 
@@ -124,6 +126,7 @@ export function CartaoProjeto({ f, cliente, onAbrir, onPago, onDuplicar, esmaeci
         <div className={`valor${f.pago ? " pago" : ""}`}>{brlCurto(f.valor)}</div>
         <div className="rodape">
           <span className={`sit tom-${sit.tom}`}>{sit.texto}{f.hora && f.status !== "Finalizado" ? ` · ${f.hora}` : ""}</span>
+          {f.serie_id && <span className="repete-texto"><Icone nome="repetir" /> {textoRepete(f)}</span>}
           {!semSelo && <Selo status={f.status} />}
           {f.nf === "A emitir" && <span className="tom-cobrar">{T.nota} a emitir</span>}
           <span className="acoes">

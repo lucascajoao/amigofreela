@@ -3,6 +3,8 @@ import { brl, fmtDate, proximosPassos, situacao } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
 import { cap, useTermos } from "../lib/profissoes.js";
 import { Chip, Folha, Icone, STATUS_COR } from "../components/ui.jsx";
+import { QuadroRepeticao } from "../components/Serie.jsx";
+import { ehSerie } from "../lib/serie.js";
 import { HoraDoTrabalho } from "../components/Hora.jsx";
 
 // Ao voltar para Ajustes, o prazo original já foi cumprido: pergunta o novo.
@@ -22,7 +24,7 @@ export function PedirPrazoAjuste({ projeto, atual, onConfirmar, onCancelar }) {
   );
 }
 
-export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onExcluir, onDuplicar, onCobrar, minimoHora, onHoras }) {
+export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onExcluir, onDuplicar, onCobrar, minimoHora, onHoras, freelas = [], onPararRepeticao }) {
   const T = useTermos();
   const [pedirAjuste, setPedirAjuste] = useState(false);
   // "Pago" comemora só quando o pagamento acabou de entrar, não ao abrir a tela.
@@ -107,12 +109,14 @@ export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onEx
           )}
         </section>
 
+        {T.agenda && ehSerie(f) && <QuadroRepeticao f={f} freelas={freelas} onParar={onPararRepeticao} />}
+
         {minimoHora > 0 && <HoraDoTrabalho f={f} minimo={minimoHora} onInformar={onHoras} />}
       </div>
 
       <div style={{ display: "grid", gap: "1.2rem", alignContent: "start" }}>
         <dl className="pares">
-          <div><dt>{T.prazo.split(" ")[0] === "Prazo" ? "Prazo" : "Data"}</dt><dd>{fmtDate(f.prazo)}</dd></div>
+          <div><dt>{T.prazo.split(" ")[0] === "Prazo" ? "Prazo" : "Data"}</dt><dd>{fmtDate(f.prazo)}{T.agenda && f.hora ? ` às ${f.hora}` : ""}</dd></div>
           {f.prazo_ajuste && <div><dt>Prazo do ajuste</dt><dd>{fmtDate(f.prazo_ajuste)}</dd></div>}
           <div><dt>Início</dt><dd>{fmtDate(f.inicio)}</dd></div>
           <div><dt>Status desde</dt><dd>{fmtDate(f.status_desde)}</dd></div>

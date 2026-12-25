@@ -54,7 +54,7 @@ export default function Semana({ freelas, clientesPorId }) {
                     style={{ "--cor": c?.cor || STATUS_COR[f.status] }} onClick={() => ir(`/projeto/${f.id}`)}>
                     <b>{f.hora || "sem horário"}</b>
                     <span>{c?.nome || `Sem ${T.cliente}`}</span>
-                    <small>{f.projeto}{f.status === "Finalizado" && !f.pago ? " · a receber" : ""}</small>
+                    <small>{f.serie_id ? "↻ " : ""}{f.projeto}{f.status === "Finalizado" && !f.pago ? " · a receber" : ""}</small>
                   </button>
                 );
               })}

@@ -148,12 +148,24 @@ export async function carregarTudo(sb, userId, aoDescartar) {
   return { ...(await montar(dados)), semConexao, pendentes: await offline.pendentes(userId), copiaDe: semConexao ? copia?.quando : null };
 }
 
+// O banco devolve no máximo 1000 linhas por consulta: busca página por página.
+const PAGINA = 1000;
+async function todas(consulta) {
+  const linhas = [];
+  for (let i = 0; ; i += PAGINA) {
+    const r = await consulta().range(i, i + PAGINA - 1);
+    if (r.error) return r;
+    linhas.push(...(r.data || []));
+    if ((r.data || []).length < PAGINA) return { data: linhas, error: null };
+  }
+}
+
 async function buscarNoBanco(sb, userId) {
   const [perfil, clientes, freelas, notas, pesquisas, admin] = await Promise.all([
     sb.from("profiles").select("*").eq("id", userId).maybeSingle(),
     sb.from("clients").select("*"),
-    sb.from("freelances").select("*").order("created_at", { ascending: false }),
-    sb.from("notas").select("*").order("emitida_em", { ascending: false }),
+    todas(() => sb.from("freelances").select("*").order("created_at", { ascending: false }).order("id")),
+    todas(() => sb.from("notas").select("*").order("emitida_em", { ascending: false }).order("id")),
     sb.from("pesquisas").select("rodada").eq("user_id", userId),
     sb.from("admins").select("user_id").eq("user_id", userId),
   ]);
@@ -205,6 +217,7 @@ export function normalizaFreela(f) {
     hora: f.hora ? String(f.hora).slice(0, 5) : "",
     horas: Number(f.horas_c) || 0, // quanto tempo o trabalho levou
     profissao: f.profissao || "",
+    ...(f.serie_id ? { serie_id: f.serie_id, serie_dia: f.serie_dia, serie_regra: f.serie_regra } : {}),
   };
 }
 
@@ -240,8 +253,11 @@ async function paraBanco(f) {
     obs: await cifrar((f.obs || "").slice(0, 5000)),
     hora: f.hora || null,
     horas_c: await cifrarHoras(f.horas),
+    ...daRepeticao(f),
   };
 }
+// Só vai para o banco quando o trabalho se repete (serie.js).
+const daRepeticao = (f) => (f.serie_id ? { serie_id: f.serie_id, serie_dia: f.serie_dia, serie_regra: f.serie_regra } : {});
 
 // Só manda os campos informados (nome, whatsapp, profissao, regime, foto, meta, tratamento, hora).
 export async function salvarPerfil(sb, userId, p) {
@@ -297,9 +313,34 @@ export async function salvarFreela(sb, f) {
 
 // Várias cópias de uma vez: vão juntas, então ou entram todas ou nenhuma.
 export async function criarFreelas(sb, itens) {
-  const rows = await Promise.all(itens.map(async (f) => ({ id: novoId(), ...(await paraBanco(f)) })));
+  const rows = await Promise.all(itens.map(async (f) => ({ id: f.id || novoId(), ...(await paraBanco(f)) })));
   await gravar(sb, "freelances", "insert", rows);
   return rows;
+}
+
+// ── Horários que se repetem ──────────────────────────────────────────────────
+// Completa a agenda. Se outro aparelho já criou a mesma aula, fica a que existe.
+export async function completarSerie(sb, itens) {
+  const rows = await Promise.all(itens.map(async (f) => ({ id: f.id, ...(await paraBanco(f)) })));
+  return offline.escrever(sb, { tabela: "freelances", acao: "upsert", row: rows, ignorar: true });
+}
+
+// Muda esta e as próximas. Das próximas vai só o combinado (nome, valor, dia, hora):
+// etapa, pagamento e nota ficam como estão no banco.
+export async function mudarSerie(sb, esta, outras) {
+  await salvarFreela(sb, esta);
+  if (!outras.length) return;
+  const rows = await Promise.all(outras.map(async (f) => {
+    const { client_id, projeto, valor, valor_c, obs, prazo, hora, serie_id, serie_dia, serie_regra } = await paraBanco(f);
+    return { id: f.id, client_id, projeto, valor, valor_c, obs, prazo, hora, serie_id, serie_dia, serie_regra };
+  }));
+  await offline.escrever(sb, { tabela: "freelances", acao: "upsert", row: rows });
+}
+
+// Apaga as próximas e anota, em quem fica, até quando a repetição valeu.
+export async function encerrarSerie(sb, ids, ficam) {
+  for (let i = 0; i < ids.length; i += 100) await gravar(sb, "freelances", "delete", null, emLista("id", ids.slice(i, i + 100)));
+  for (const { serie_id, serie_regra } of ficam) await gravar(sb, "freelances", "update", { serie_regra }, eq("serie_id", serie_id));
 }
 
 export async function excluirFreela(sb, id) {
@@ -315,6 +356,10 @@ export async function mudarStatus(sb, id, status, prazo_ajuste) {
   const row = { status, status_desde: hojeISO() };
   if (status === "Ajustes") row.prazo_ajuste = prazo_ajuste || null;
   return gravar(sb, "freelances", "update", row, eq("id", id));
+}
+
+export async function mudarStatusDeVarios(sb, ids, status) {
+  for (let i = 0; i < ids.length; i += 100) await gravar(sb, "freelances", "update", { status, status_desde: hojeISO() }, emLista("id", ids.slice(i, i + 100)));
 }
 
 export async function marcarNF(sb, id, nf) {
