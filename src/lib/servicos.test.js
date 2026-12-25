@@ -33,6 +33,7 @@ describe("etapas de quem presta serviços", () => {
     expect(diasRestantes(o, hoje)).toBeNull();
     expect(isAtrasado(o, hoje)).toBe(false);
     expect(situacao(o, hoje, T).texto).toBe("esperando resposta há 4 dias");
+    expect(situacao({ ...o, prazo: "2026-12-26", hora: "17:00" }, hoje, T).texto).toBe("visita amanhã · 17:00");
     expect(semOrcamentos([o, f()])).toHaveLength(1);
     expect(semFuturas([o, f()])).toHaveLength(1);
     expect(previsaoEntrada([o, f({ prazo: "2026-12-28" })], hoje).total).toBe(120);

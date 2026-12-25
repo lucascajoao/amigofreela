@@ -142,6 +142,9 @@ export function situacao(f, agora = new Date(), T = {}) {
     return f.pago ? { texto: "Concluído e pago", tom: "feito" } : { texto: T.feito || "Entregue · falta receber", tom: "cobrar" };
   }
   if (f.status === "Orçamento") {
+    // Com visita marcada, o que importa é o dia dela; depois, há quanto tempo o cliente não responde.
+    const visita = parseISODate(f.prazo) ? Math.round((parseISODate(f.prazo) - hojeLocal(agora)) / 86400000) : -1;
+    if (visita >= 0) return { texto: `visita ${visita === 0 ? "hoje" : visita === 1 ? "amanhã" : fmtCurto(f.prazo)}${f.hora ? ` · ${f.hora}` : ""}`, tom: "suspenso" };
     const n = diasDesde(f.status_desde, agora);
     return { texto: n > 0 ? `esperando resposta há ${plural(n, "dia", "dias")}` : "esperando resposta", tom: "suspenso" };
   }

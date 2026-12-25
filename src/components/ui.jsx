@@ -126,7 +126,7 @@ export function CartaoProjeto({ f, cliente, onAbrir, onPago, onDuplicar, esmaeci
         </div>
         <div className={`valor${f.pago ? " pago" : ""}`}>{brlCurto(f.valor)}</div>
         <div className="rodape">
-          <span className={`sit tom-${sit.tom}`}>{sit.texto}{f.hora && f.status !== "Finalizado" ? ` · ${f.hora}` : ""}</span>
+          <span className={`sit tom-${sit.tom}`}>{sit.texto}{f.hora && f.status !== "Finalizado" && f.status !== "Orçamento" ? ` · ${f.hora}` : ""}</span>
           {etiquetaRepete(f) && <span className="repete-texto"><Icone nome="repetir" /> {etiquetaRepete(f)}</span>}
           {!semSelo && <Selo status={f.status} />}
           {f.nf === "A emitir" && <span className="tom-cobrar">{T.nota} a emitir</span>}
@@ -213,7 +213,7 @@ export function Folha({ titulo, onFechar, children, className = "" }) {
   };
   useEffect(() => {
     const antes = document.activeElement;
-    const alvo = ref.current?.querySelector("input, select, textarea, button:not([data-fechar])");
+    const alvo = ref.current?.querySelector("[data-foco]") || ref.current?.querySelector("input, select, textarea, button:not([data-fechar])");
     alvo?.focus();
     const esc = (e) => e.key === "Escape" && pilhaStore.ler().at(-1) === camada && fechar.current();
     window.addEventListener("keydown", esc);

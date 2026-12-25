@@ -45,7 +45,10 @@ export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onEx
 
   const gratis = retornoGratis(T, f); // retorno sem valor: não entra em cobrança
   const sit = gratis && f.pago && f.status === "Finalizado" ? { texto: `${T.status.Finalizado}, sem cobrança`, tom: "feito" } : situacao(f, new Date(), T);
-  const etapas = T.etapas.includes(f.status) ? T.etapas : [...T.etapas.slice(0, -1), f.status, T.etapas.at(-1)];
+  // Etapa que só aparece de vez em quando entra antes da última. Em serviços, ela ocupa o
+  // lugar de Fazendo, para caber no celular.
+  const comuns = T.comOrcamento && !T.etapas.includes(f.status) ? T.etapas.filter((s) => s !== "Em processo") : T.etapas;
+  const etapas = T.etapas.includes(f.status) ? T.etapas : [...comuns.slice(0, -1), f.status, comuns.at(-1)];
   const idx = etapas.indexOf(f.status);
   const cor = STATUS_COR[f.status];
 
@@ -66,7 +69,7 @@ export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onEx
         </div>
       </header>
 
-      <ol className={`etapas${etapas.length > 4 ? " muitas" : ""}`} aria-label="Etapas" style={{ gridTemplateColumns: `repeat(${etapas.length}, 1fr)` }}>
+      <ol className="etapas" aria-label="Etapas" style={{ gridTemplateColumns: `repeat(${etapas.length}, 1fr)` }}>
         {etapas.map((s, i) => (
           <li key={s} className={`etapa${i === idx ? " agora" : i < idx ? " passou" : ""}`} aria-current={i === idx ? "step" : undefined}>
             {T.status[s]}
