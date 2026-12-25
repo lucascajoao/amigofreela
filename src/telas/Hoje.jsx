@@ -9,7 +9,7 @@ const MOSTRAR = 5; // aulas passadas sem marcar: as mais antigas primeiro
 
 const n = (q, um, varios) => `${q} ${q === 1 ? um : varios}`;
 
-export default function Hoje({ perfil, freelas, clientesPorId, onPago, onStatus, onConfirmarTodas, onImportar, destaque, semanas, diaAgenda }) {
+export default function Hoje({ perfil, freelas, clientesPorId, onPago, onStatus, onConfirmarTodas, onImportar, destaque, semanas }) {
   const T = useTermos();
   const comValidacao = T.etapas.includes("Validação");
   const nome = primeiroNome(perfil.nome);
@@ -27,24 +27,19 @@ export default function Hoje({ perfil, freelas, clientesPorId, onPago, onStatus,
   const aReceber = soma(semFuturas(freelas).filter((f) => !f.pago));
   const agora = [...atrasados, ...proximos];
 
-  // Resumo em uma frase, como um amigo contaria.
-  const partes = [];
-  if (atrasados.length) partes.push(<strong key="a" className="tom-atraso">{T.agenda ? `${n(atrasados.length, T.item, T.itens)} para confirmar` : n(atrasados.length, `${T.item} atrasad${T.g}`, `${T.itens} atrasad${T.g}s`)}</strong>);
-  if (proximos.length) partes.push(<strong key="s">{n(proximos.length, T.item, T.itens)} nos próximos 7 dias</strong>);
-  if (cobrar.length) partes.push(<strong key="c">{n(cobrar.length, T.item, T.itens)} para cobrar</strong>);
-  const frase = partes.length
-    ? <>Você tem {partes.reduce((acc, p, i) => [...acc, i === 0 ? "" : i === partes.length - 1 ? " e " : ", ", p], [])}.</>
-    : <>Nada apertando. Bom momento para respirar.</>;
+  // No topo, só o que pede ação. O resto a semana e as listas abaixo já mostram.
+  const aviso = atrasados.length > 0 && (T.agenda ? `${n(atrasados.length, T.item, T.itens)} para confirmar` : n(atrasados.length, `${T.item} atrasad${T.g}`, `${T.itens} atrasad${T.g}s`));
+  const livre = !agora.length && !comCliente.length && !cobrar.length;
 
   return (
     <>
-      <header className="cabeca">
-        <p className="olho">{dataLonga()}</p>
-        <h1 className="titulo">{saudacao().texto},<br /><em>{nome}</em></h1>
-        {freelas.length > 0 && <p className="lead">{frase}</p>}
-        {semanas || null}
+      <header className="cabeca inicio">
+        <div className="inicio-topo"><p className="olho">{dataLonga().replace("-feira", "")}</p>{semanas || null}</div>
+        <h1 className="titulo">{saudacao().texto}, <em>{nome}</em></h1>
+        {aviso && <button type="button" className="inicio-aviso" onClick={() => ir("/projetos?f=atrasados")}>{aviso} <Icone nome="seta" /></button>}
+        {freelas.length > 0 && livre && <p className="lead">Nada apertando. Bom momento para respirar.</p>}
       </header>
-      {freelas.length > 0 && <Agenda freelas={freelas} clientesPorId={clientesPorId} diaInicial={diaAgenda} onStatus={onStatus} onPago={onPago} />}
+      {freelas.length > 0 && <Agenda compacta freelas={freelas} clientesPorId={clientesPorId} onStatus={onStatus} onPago={onPago} />}
       {destaque}
 
       {freelas.length === 0 ? (
@@ -64,33 +59,23 @@ export default function Hoje({ perfil, freelas, clientesPorId, onPago, onStatus,
         </section>
       ) : (
         <>
-          <div className="placar">
-            <button type="button" onClick={() => ir("/dinheiro")}><strong className="tom-cobrar"><Contador valor={aReceber} formatar={brlCurto} /></strong><span>A receber</span></button>
-            <button type="button" onClick={() => ir("/projetos?f=atrasados")}><strong className={atrasados.length ? "tom-atraso" : ""}>{atrasados.length}</strong><span>{T.agenda ? "Para confirmar" : "Atrasados"}</span></button>
-            {comValidacao
-              ? <button type="button" onClick={() => ir("/projetos?f=Validação")}><strong className="tom-suspenso">{comCliente.length}</strong><span>Com o cliente</span></button>
-              : <button type="button" onClick={() => ir("/projetos")}><strong>{proximos.length}</strong><span>Em 7 dias</span></button>}
-          </div>
+          <button type="button" className="inicio-receber" onClick={() => ir("/dinheiro")}>
+            <span>A receber</span><strong><Contador valor={aReceber} formatar={brlCurto} /></strong><Icone nome="seta" />
+          </button>
 
           <div className="duas-colunas">
             <div>
-              {T.agenda ? (
+              {T.agenda ? atrasados.length > 0 && (
                 <section className="secao">
                   <div className="secao-cabeca">
                     <h2>Para confirmar</h2>
                     {atrasados.length > MOSTRAR && <button type="button" className="ligacao" onClick={() => ir("/projetos?f=atrasados")}>ver tod{T.g}s</button>}
                   </div>
-                  {atrasados.length === 0
-                    ? <p className="vazio">Tudo que já passou está marcado.</p>
-                    : (
-                      <>
-                        <p className="dica">{atrasados.length === 1 ? `Já passou da data. ${T.g === "a" ? "Foi dada" : "Aconteceu"}?` : `Já passaram da data. ${T.g === "a" ? "Foram dadas" : "Aconteceram"}?`} Marque para o app saber o que cobrar.</p>
-                        <div className="lista-projetos">{atrasados.slice(0, MOSTRAR).map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} semSelo />)}</div>
-                        <button type="button" className="botao linha pequeno confirmar-todas" onClick={() => onConfirmarTodas(atrasados)}>
-                          <Icone nome="check" /> {atrasados.length === 1 ? `Marcar como ${T.status.Finalizado.toLowerCase()}` : `Marcar ${atrasados.length} como ${T.status.Finalizado.toLowerCase()}s`}
-                        </button>
-                      </>
-                    )}
+                  <p className="dica">{atrasados.length === 1 ? `Já passou da data. ${T.g === "a" ? "Foi dada" : "Aconteceu"}?` : `Já passaram da data. ${T.g === "a" ? "Foram dadas" : "Aconteceram"}?`} Marque para o app saber o que cobrar.</p>
+                  <div className="lista-projetos">{atrasados.slice(0, MOSTRAR).map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} semSelo />)}</div>
+                  <button type="button" className="botao linha pequeno confirmar-todas" onClick={() => onConfirmarTodas(atrasados)}>
+                    <Icone nome="check" /> {atrasados.length === 1 ? `Marcar como ${T.status.Finalizado.toLowerCase()}` : `Marcar ${atrasados.length} como ${T.status.Finalizado.toLowerCase()}s`}
+                  </button>
                 </section>
               ) : <section className="secao">
                 <div className="secao-cabeca"><h2>{T.secaoAgora}</h2><button type="button" className="ligacao" onClick={() => ir("/projetos")}>ver tod{T.g}s</button></div>
@@ -108,12 +93,10 @@ export default function Hoje({ perfil, freelas, clientesPorId, onPago, onStatus,
             </div>
 
             <div>
-              <section className="secao">
+              {cobrar.length > 0 && <section className="secao">
                 <div className="secao-cabeca"><h2>Para cobrar</h2><small>{brlCurto(soma(cobrar))}</small></div>
-                {cobrar.length === 0
-                  ? <p className="vazio">Tudo que você entregou já foi pago.</p>
-                  : <div className="lista-projetos">{cobrar.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} onPago={onPago} semSelo />)}</div>}
-              </section>
+                <div className="lista-projetos">{cobrar.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} onPago={onPago} semSelo />)}</div>
+              </section>}
 
               {nf.length > 0 && (
                 <section className="secao">

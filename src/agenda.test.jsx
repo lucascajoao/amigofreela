@@ -219,9 +219,10 @@ describe("agenda na tela inicial", () => {
     const dia = maisDias(HOJE, 3);
     await abrir("#/hoje", { linhas: () => [{ id: "h1", prazo: dia }] });
     fireEvent.click(await screen.findByRole("button", { name: /^A próxima é/ }));
+    await screen.findByRole("button", { name: "Mês" });
     const agenda = screen.getByRole("region", { name: "Agenda" });
     expect(within(agenda).getByText("Ana")).toBeTruthy();
-    fireEvent.click(within(agenda).getByRole("button", { name: "Marcar aula" }));
+    fireEvent.click(document.querySelector(".navegacao .mais")); // o + já leva o dia aberto na agenda
     expect((await screen.findByLabelText("Data da aula")).value).toBe(dia);
   });
 
@@ -233,10 +234,10 @@ describe("agenda na tela inicial", () => {
     expect(linhas().every((f) => f.status === "Finalizado")).toBe(true);
   });
 
-  it("freelancer vê os prazos no mês e a lista continua", async () => {
+  it("freelancer vê a faixa da semana, sem repetir a lista de entregas", async () => {
     await abrir("#/hoje", { profissao: "freela", linhas: () => [{ id: "a", projeto: "Logo", prazo: HOJE, hora: "" }] });
     const agenda = await screen.findByRole("region", { name: "Agenda" });
-    expect(within(agenda).getByRole("button", { name: "Mês" }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(agenda).queryByText("Logo", { selector: "b" })).toBeNull();
     expect(within(agenda).getByRole("button", { name: /^hoje, .*: 1 prazo$/ })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Para entregar" })).toBeTruthy();
   });
@@ -247,10 +248,36 @@ describe("agenda na tela inicial", () => {
   }, 30000);
 });
 
-describe("resumo do topo", () => {
-  it.each([["aulas", "1 aula"], ["saude", "1 atendimento"]])("%s: diz o período e conta a de hoje uma vez só", async (profissao, texto) => {
-    await abrir("#/hoje", { profissao, linhas: () => serie(HOJE, 3) });
-    expect(await screen.findByText(`${texto} nos próximos 7 dias`)).toBeTruthy();
-    expect(within(screen.getByText("Em 7 dias").closest("button")).getByText("1")).toBeTruthy();
+describe("tela inicial leve", () => {
+  it.each([["aulas", "1 aula para confirmar"], ["saude", "1 atendimento para confirmar"], ["freela", "1 projeto atrasado"], ["servicos", "1 serviço atrasado"]])("%s: no topo só o que pede ação, sem repetir contagens", async (profissao, texto) => {
+    await abrir("#/hoje", { profissao, linhas: () => [{ id: "v", prazo: maisDias(HOJE, -1) }, { id: "h", prazo: HOJE }] });
+    fireEvent.click(await screen.findByRole("button", { name: texto }));
+    await waitFor(() => expect(window.location.hash).toBe("#/projetos?f=atrasados"));
+    cleanup();
+  });
+
+  it("sem nada para fazer some com os quadros vazios", async () => {
+    await abrir("#/hoje", { linhas: () => [{ id: "a", prazo: maisDias(HOJE, -1), status: "Finalizado", pago: true }] });
+    await screen.findByText("Nada apertando. Bom momento para respirar.");
+    for (const t of ["Para confirmar", "Para cobrar", "Marcar aula", "Mês"]) expect(screen.queryByText(t)).toBeNull();
+  });
+
+  it("o selo das semanas continua ali e abre a explicação", async () => {
+    await abrir("#/hoje", { linhas: () => [{ id: "a", prazo: HOJE }] });
+    fireEvent.click(await screen.findByRole("button", { name: /seguidas? usando o app/ }));
+    expect(await screen.findByRole("dialog", { name: "Semanas seguidas" })).toBeTruthy();
+  });
+
+  it("Ver agenda abre a agenda completa, e um dia da semana abre nele", async () => {
+    await abrir("#/hoje", { linhas: () => [{ id: "a", prazo: HOJE }] });
+    fireEvent.click(await screen.findByRole("button", { name: "Ver agenda" }));
+    expect((await screen.findByRole("button", { name: "Mês" })).getAttribute("aria-pressed")).toBe("true");
+    expect(window.location.hash).toBe(`#/agenda?dia=${HOJE}`);
+    fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
+    await screen.findByRole("button", { name: "Ver agenda" });
+    const outro = diasVisiveis(HOJE, "semana").find((d) => d !== HOJE);
+    const botoes = within(screen.getByRole("region", { name: "Agenda" })).getAllByRole("button").filter((b) => /: nada marcado$/.test(b.getAttribute("aria-label") || ""));
+    fireEvent.click(botoes[0]);
+    await waitFor(() => expect(window.location.hash).toBe(`#/agenda?dia=${outro}`));
   });
 });

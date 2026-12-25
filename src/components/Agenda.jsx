@@ -1,10 +1,11 @@
-// Agenda da tela inicial: a semana ou o mês, com uma marca para cada coisa marcada,
-// e embaixo o dia escolhido. Quem marca horário vê aulas ou atendimentos; os outros, prazos.
+// Agenda (#/agenda): a semana ou o mês, com uma marca para cada coisa marcada, e embaixo
+// o dia escolhido. Quem marca horário vê aulas ou atendimentos; os outros, prazos.
+// Com `compacta` é a faixa da tela inicial: a semana, o que há hoje e o botão da agenda.
 import { useState } from "react";
 import { fmtCurto, hojeISO, isoDe, nomeMes, parseISODate, prazoEfetivo } from "../lib/prazos.js";
 import { diaDaSemana, etiquetaRepete, maisDias } from "../lib/serie.js";
 import { ir } from "../lib/rota.js";
-import { cap, novo, useTermos } from "../lib/profissoes.js";
+import { cap, useTermos } from "../lib/profissoes.js";
 import { Icone, STATUS_COR } from "./ui.jsx";
 
 const CHAVE = "amigofreela-agenda";
@@ -31,9 +32,9 @@ export function porDia(freelas) {
   return dias;
 }
 
-function lerVista(T) {
+function lerVista() {
   try { const v = localStorage.getItem(CHAVE); if (v === "semana" || v === "mes") return v; } catch { /* segue */ }
-  return T.agenda ? "semana" : "mes"; // prazos são mais espalhados: o mês mostra melhor
+  return "mes"; // a semana já aparece na tela inicial
 }
 
 // Títulos curtos, para caber no celular: "21 a 27 dez", "Dezembro" (com o ano só se for outro).
@@ -43,17 +44,22 @@ export function tituloDaAgenda(dias, vista, mes, hoje) {
   return a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8))} a ${fmtCurto(b)}` : `${fmtCurto(a)} a ${fmtCurto(b)}`;
 }
 
-export default function Agenda({ freelas, clientesPorId, diaInicial, onStatus, onPago }) {
+export default function Agenda({ freelas, clientesPorId, diaInicial, onStatus, onPago, compacta = false }) {
   const T = useTermos();
   const hoje = hojeISO();
-  const [vista, setVista] = useState(() => lerVista(T));
-  const [dia, setDia] = useState(() => (parseISODate(diaInicial) ? diaInicial : hoje));
+  const [vista, setVista] = useState(() => (compacta ? "semana" : lerVista()));
+  const [dia, mudarDia] = useState(() => (parseISODate(diaInicial) ? diaInicial : hoje));
+  // O dia escolhido fica no endereço: voltar de uma aula cai no mesmo dia, e o + já leva a data.
+  function setDia(d) {
+    if (compacta) return ir(`/agenda?dia=${d}`);
+    mudarDia(d);
+    window.history.replaceState(window.history.state, "", `#/agenda?dia=${d}`);
+  }
   const dias = diasVisiveis(dia, vista);
   const itens = porDia(freelas);
   const doDia = itens[dia] || [];
   const conta = (n) => (T.agenda ? `${n} ${n === 1 ? T.item : T.itens}` : `${n} ${n === 1 ? "prazo" : "prazos"}`);
   const mes = dia.slice(0, 7);
-  const total = dias.filter((d) => vista === "semana" || d.startsWith(mes)).reduce((a, d) => a + (itens[d]?.length || 0), 0);
 
   function mudarVista(v) { setVista(v); try { localStorage.setItem(CHAVE, v); } catch { /* ok */ } }
   function andar(n) {
@@ -68,18 +74,17 @@ export default function Agenda({ freelas, clientesPorId, diaInicial, onStatus, o
   const seguinte = proxima && itens[proxima].find((f) => f.status !== "Finalizado");
 
   return (
-    <section className={`agenda ${vista}`} aria-label="Agenda">
+    <section className={`agenda ${compacta ? "compacta" : vista}`} aria-label="Agenda">
       <div className="agenda-topo">
         <h2>{tituloDaAgenda(dias, vista, mes, hoje)}</h2>
-        <small>{conta(total)}</small>
-        <div className="agenda-botoes">
+        {compacta ? <button type="button" className="botao pequeno linha" onClick={() => setDia(hoje)}><Icone nome="semana" /> Ver agenda</button> : <div className="agenda-botoes">
           <button type="button" className="botao-icone" aria-label={vista === "mes" ? "Mês anterior" : "Semana anterior"} onClick={() => andar(-1)}><Icone nome="voltar" /></button>
           <button type="button" className="botao-icone" aria-label={vista === "mes" ? "Próximo mês" : "Próxima semana"} onClick={() => andar(1)}><Icone nome="seta" /></button>
           <div className="alternar" role="group" aria-label="Ver a agenda por">
             <button type="button" aria-pressed={vista === "semana"} onClick={() => mudarVista("semana")}>Semana</button>
             <button type="button" aria-pressed={vista === "mes"} onClick={() => mudarVista("mes")}>Mês</button>
           </div>
-        </div>
+        </div>}
       </div>
 
       <div className="agenda-grade">
@@ -87,7 +92,7 @@ export default function Agenda({ freelas, clientesPorId, diaInicial, onStatus, o
         {dias.map((d) => {
           const l = itens[d] || [];
           return (
-            <button key={d} type="button" aria-pressed={d === dia} aria-current={d === hoje ? "date" : undefined}
+            <button key={d} type="button" aria-pressed={compacta ? undefined : d === dia} aria-current={d === hoje ? "date" : undefined}
               aria-label={`${d === hoje ? "hoje, " : ""}${nomeDoDia(d)}: ${l.length ? conta(l.length) : "nada marcado"}`}
               className={`agenda-dia${d === hoje ? " hoje" : ""}${vista === "mes" && !d.startsWith(mes) ? " fora" : ""}`} onClick={() => setDia(d)}>
               <b>{Number(d.slice(8))}</b>
@@ -103,11 +108,10 @@ export default function Agenda({ freelas, clientesPorId, diaInicial, onStatus, o
         })}
       </div>
 
-      <div className="agenda-lista">
+      {(!compacta || T.agenda) && <div className="agenda-lista">
         <div className="agenda-lista-cabeca">
           <h3>{dia === hoje ? "Hoje" : dia === maisDias(hoje, 1) ? "Amanhã" : cap(LONGOS[diaDaSemana(dia)])}<span>{fmtCurto(dia)}</span></h3>
           {dia !== hoje && <button type="button" className="ligacao" onClick={() => setDia(hoje)}>Ir para hoje</button>}
-          <button type="button" className="botao pequeno linha" onClick={() => ir(`/novo?data=${dia}`)}><Icone nome="mais" /> {T.agenda ? `Marcar ${T.item}` : novo(T)}</button>
         </div>
         {doDia.length === 0 && (
           <p className="agenda-vazia">
@@ -135,7 +139,7 @@ export default function Agenda({ freelas, clientesPorId, diaInicial, onStatus, o
             </div>
           );
         })}
-      </div>
+      </div>}
     </section>
   );
 }

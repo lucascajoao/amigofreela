@@ -448,9 +448,11 @@ export function Contador({ valor, formatar = (v) => String(Math.round(v)), durac
 }
 
 // Semanas seguidas usando o app: o número e as últimas 8 semanas em quadradinhos.
-export function SemanasSeguidas({ seq, onAbrir }) {
+// `selo`: versão pequena da tela inicial; os quadradinhos e a regra ficam na folha que ela abre.
+export function SemanasSeguidas({ seq, onAbrir, selo = false }) {
   if (!seq) return null;
   const rotulo = seq.seguidas === 1 ? "1 semana seguida" : `${seq.seguidas} semanas seguidas`;
+  if (selo) return <button type="button" className="semanas-selo" onClick={onAbrir} aria-label={`${rotulo} usando o app. Saiba como funciona.`}><b>{seq.seguidas}</b> {seq.seguidas === 1 ? "semana seguida" : "semanas seguidas"}</button>;
   return (
     <button type="button" className="semanas" onClick={onAbrir} aria-label={`${rotulo} usando o app${seq.folga ? ", com uma folga guardada" : ""}. Saiba como funciona.`}>
       <span className="semanas-numero"><Contador valor={seq.seguidas} /></span>

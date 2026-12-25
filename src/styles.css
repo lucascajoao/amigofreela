@@ -1011,3 +1011,33 @@ html.com-folha body { background: var(--veu); }
 .escolha small { color: var(--tinta-2); font-size: 0.88rem; }
 /* O número que corre (A receber) herda o tamanho do placar, não o do rótulo. */
 .placar strong span { font: inherit; color: inherit; letter-spacing: inherit; }
+
+/* Tela inicial leve: saudação numa linha, selo das semanas, semana compacta e o A receber */
+.inicio { padding: 1.1rem 0 1rem; gap: 0.25rem; }
+.inicio .titulo { font-size: clamp(2.5rem, 11vw, 4.6rem); }
+.inicio-topo { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; }
+.semanas-selo { flex: none; display: inline-flex; align-items: baseline; gap: 0.35rem; min-height: 2.5rem; padding: 0.5rem 0.7rem; background: var(--fundo-2); border: 0; color: var(--tinta-2); font-size: 0.8rem; font-weight: 600; }
+.semanas-selo b { font-family: var(--display); font-weight: 400; font-size: 1.35rem; line-height: 1; color: var(--acento); }
+.semanas-selo:hover { background: var(--fundo-3); }
+.inicio-aviso { justify-self: start; display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.75rem; padding: 0.3rem 0; background: none; border: 0; color: var(--atraso); font-size: 1.08rem; font-weight: 600; text-align: left; }
+.inicio-aviso svg { flex: none; width: 1.1rem; height: 1.1rem; }
+.agenda.compacta { gap: 0.6rem; margin-bottom: 1.2rem; }
+.compacta .agenda-topo { align-items: center; }
+.compacta .agenda-topo h2 { font-size: 1.6rem; }
+.compacta .agenda-grade { border-left: 0; border-bottom: 1px solid var(--linha); padding-bottom: 0.3rem; }
+.compacta .agenda-cab { border: 0; padding-bottom: 0; }
+.compacta .agenda-dia { align-items: center; min-height: 3.2rem; padding: 0.3rem 0; border: 0; text-align: center; }
+.compacta .agenda-dia.hoje { background: var(--fundo-3); }
+.compacta .agenda-dia.hoje b { text-decoration: none; }
+.compacta .agenda-marcas { display: flex; justify-content: center; align-items: center; }
+.compacta .agenda-marcas i { width: 7px; height: 7px; padding: 0; border-left: 0; background: var(--cor, var(--acento)); }
+.compacta .agenda-marcas i.suspenso { background: none; border: 1.5px solid var(--cor); }
+.compacta .agenda-marcas em { display: none; }
+.compacta .agenda-lista-cabeca { padding: 0.2rem 0 0.4rem; }
+.compacta .agenda-lista-cabeca h3 { font-size: 1.4rem; }
+.inicio-receber { width: 100%; display: flex; align-items: center; gap: 0.7rem; min-height: 3.4rem; padding: 0.4rem 0; background: none; border: 0; border-top: 2px solid var(--linha-forte); border-bottom: 1px solid var(--linha); color: inherit; text-align: left; }
+.inicio-receber > span { margin-right: auto; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--tinta-2); }
+.inicio-receber strong { font-family: var(--display); font-weight: 400; font-size: 2rem; line-height: 1; padding-top: 0.15rem; color: var(--acento); }
+.inicio-receber svg { flex: none; width: 1.1rem; height: 1.1rem; color: var(--tinta-3); }
+.inicio-receber:hover svg { color: var(--acento); }
+.conteudo[data-tela="agenda"] { padding-top: 1.2rem; }

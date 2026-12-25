@@ -3,7 +3,7 @@ import { supabase as clientePadrao } from "./lib/supabase.js";
 import * as api from "./lib/api.js";
 import { gerarCSV, lerCSV, linhasParaFreelas } from "./lib/csv.js";
 import { diasDeTeste, hojeISO } from "./lib/prazos.js";
-import { ir, useRota, voltar } from "./lib/rota.js";
+import { ir, lerRota, useRota, voltar } from "./lib/rota.js";
 import { useTema } from "./lib/tema.js";
 import { problemaSenha } from "./lib/validacao.js";
 import { TermosProvider, cap, daProfissao, novo, termos, termosDoPerfil, trocaLiberadaEm } from "./lib/profissoes.js";
@@ -16,6 +16,7 @@ import { juntarSemanas, lerSemanas, registrarSemana } from "./lib/semanas.js";
 import Auth from "./components/Auth.jsx";
 import Onboarding from "./components/Onboarding.jsx";
 import Hoje from "./telas/Hoje.jsx";
+import Agenda from "./components/Agenda.jsx";
 import Projetos from "./telas/Projetos.jsx";
 import Projeto from "./telas/Projeto.jsx";
 import FormProjeto from "./telas/FormProjeto.jsx";
@@ -512,7 +513,7 @@ function Principal({ sb, sessao, tema, onTema }) {
     }, repeticao.fim === "sem" ? `Pronto: marcad${T.g} e se repetindo` : `${linhas.length} ${T.itens} na agenda`);
     if (!r) return false;
     if (primeiro) setPrimeiroFeito(true);
-    ir(`/hoje?dia=${f.prazo}`, { substituir: true });
+    ir(`/agenda?dia=${f.prazo}`, { substituir: true });
     return true;
   }
 
@@ -581,9 +582,9 @@ function Principal({ sb, sessao, tema, onTema }) {
 
   // ── Qual tela mostrar ───────────────────────────────────────────────────
   const [tela = "hoje", id, acao] = rota.partes;
-  const abaAtiva = { projeto: "projetos", novo: "projetos", cliente: "clientes", nota: "notas", hora: "dinheiro", perfil: "" }[tela] ?? tela;
+  const abaAtiva = { projeto: "projetos", novo: "projetos", cliente: "clientes", nota: "notas", hora: "dinheiro", agenda: "hoje", perfil: "" }[tela] ?? tela;
   const abaCelular = abaAtiva === "notas" ? "dinheiro" : abaAtiva;
-  const subtela = ["projeto", "novo", "cliente", "perfil", "nota", "painel", "hora"].includes(tela);
+  const subtela = ["projeto", "novo", "cliente", "perfil", "nota", "painel", "hora", "agenda"].includes(tela);
   const freela = id ? freelas.find((f) => f.id === id) : null;
   const dias = diasDeTeste(perfil.trial_ends_at);
   const ABAS = admin ? [...abasDe(T), ["painel", "Painel beta", "painel"]] : abasDe(T);
@@ -612,6 +613,7 @@ function Principal({ sb, sessao, tema, onTema }) {
     meta={perfil.meta} onMeta={(meta) => executar(() => api.salvarPerfil(sb, userId, { meta }), meta ? "Meta salva" : "Meta tirada")} />;
   else if (tela === "hora") conteudo = <Hora hora={perfil.hora} freelas={freelas} todosFreelas={todosFreelas} clientesPorId={clientesPorId} onInformar={setPedindoHoras}
     onSalvar={(hora) => salvarModoHora(hora, "Conta feita")} />;
+  else if (tela === "agenda") conteudo = <Agenda key={T.id} freelas={freelas} clientesPorId={clientesPorId} diaInicial={rota.params.dia} onStatus={onStatus} onPago={onPago} />;
   else if (tela === "clientes") conteudo = <Clientes clientes={clientes} freelas={freelas} onNovo={() => setFolhaCliente({})} />;
   else if (tela === "cliente") conteudo = <Cliente c={clientesPorId[id]} freelas={freelas} clientesPorId={clientesPorId} onEditar={(c) => setFolhaCliente(c)} onPago={onPago} minimoHora={minimoHora} />;
   else if (tela === "painel" && admin) conteudo = <Painel sb={sb} perfil={perfil} onAviso={avisar} />;
@@ -633,12 +635,15 @@ function Principal({ sb, sessao, tema, onTema }) {
       const dispensar = () => { try { localStorage.setItem(chaveRetro, "1"); } catch { /* segue */ } setRetroVista((n) => n + 1); };
       cartaoRetro = <CartaoRetrospectiva ano={anoRetro} onAbrir={() => { dispensar(); setRetroAno(anoRetro); }} onDispensar={dispensar} />;
     }
-    conteudo = <Hoje key={`${T.id}:${rota.params.dia || ""}`} diaAgenda={rota.params.dia} onStatus={onStatus} onConfirmarTodas={confirmarTodas} perfil={perfil} freelas={freelas} clientesPorId={clientesPorId} onPago={onPago} onImportar={() => arquivo.current?.click()}
-      semanas={freelas.length > 0 && <SemanasSeguidas seq={semanas} onAbrir={() => setVerSemanas(true)} />}
+    conteudo = <Hoje key={T.id} onStatus={onStatus} onConfirmarTodas={confirmarTodas} perfil={perfil} freelas={freelas} clientesPorId={clientesPorId} onPago={onPago} onImportar={() => arquivo.current?.click()}
+      semanas={freelas.length > 0 && <SemanasSeguidas selo seq={semanas} onAbrir={() => setVerSemanas(true)} />}
       destaque={cartaoPesquisa || cartaoRetro || <CartaoInstalar />} />;
   }
 
-  const reserva = tela === "cliente" ? "/clientes" : tela === "perfil" || tela === "painel" ? "/hoje" : tela === "nota" ? "/notas" : tela === "hora" ? "/dinheiro" : acao === "editar" ? `/projeto/${id}` : "/projetos";
+  const reserva = tela === "cliente" ? "/clientes" : ["perfil", "painel", "agenda"].includes(tela) ? "/hoje" : tela === "nota" ? "/notas" : tela === "hora" ? "/dinheiro" : acao === "editar" ? `/projeto/${id}` : "/projetos";
+
+  // Na agenda, o + já leva o dia escolhido.
+  const rotaNovo = () => { const d = tela === "agenda" && lerRota().params.dia; return d ? `/novo?data=${d}` : "/novo"; };
 
   const gestos = { onPago, onAvancar: (f, status) => onStatus(f, status), onCobrar: setCobrando };
 
@@ -648,7 +653,7 @@ function Principal({ sb, sessao, tema, onTema }) {
     <div className="app">
       <aside className="lateral">
         <Marca onClick={() => ir("/hoje")} />
-        <button type="button" className="botao" onClick={() => ir("/novo")}><Icone nome="mais" /> {novo(T)}</button>
+        <button type="button" className="botao" onClick={() => ir(rotaNovo())}><Icone nome="mais" /> {novo(T)}</button>
         <nav aria-label="Seções">
           {ABAS.map(([k, rotulo, icone]) => (
             <a key={k} href={`#/${k}`} aria-current={abaAtiva === k ? "page" : undefined} onClick={(e) => { e.preventDefault(); ir(`/${k}`); }}>
@@ -697,7 +702,7 @@ function Principal({ sb, sessao, tema, onTema }) {
             <Icone nome={icone} /><span>{rotulo}</span>
           </a>
         ))}
-        <button type="button" className="mais" aria-label={novo(T)} onClick={(e) => { crescerDoBotao(e.currentTarget); ir("/novo"); }}><Icone nome="mais" /></button>
+        <button type="button" className="mais" aria-label={novo(T)} onClick={(e) => { crescerDoBotao(e.currentTarget); ir(rotaNovo()); }}><Icone nome="mais" /></button>
         {ABAS_CELULAR.slice(2).map(([k, rotulo, icone]) => (
           <a key={k} href={`#/${k}`} aria-current={abaCelular === k ? "page" : undefined} onClick={(e) => { e.preventDefault(); ir(`/${k}`); }}>
             <Icone nome={icone} /><span>{rotulo}</span>
