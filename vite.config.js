@@ -10,11 +10,13 @@ export default defineConfig({
   plugins: [react()],
   define: { __VERSAO__: JSON.stringify(version) },
   build: {
+    target: "esnext",
     rollupOptions: {
       input: {
         site: resolve(import.meta.dirname, "index.html"),
         app: resolve(import.meta.dirname, "app/index.html"),
         seguranca: resolve(import.meta.dirname, "seguranca/index.html"),
+        demo: resolve(import.meta.dirname, "dev/demo.html"),
       },
     },
   },
