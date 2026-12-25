@@ -6,7 +6,7 @@ import { decifrar } from "./lib/cofre.js";
 import * as offline from "./lib/offline.js";
 import { hojeISO } from "./lib/prazos.js";
 import { diaDaSemana, idDaOcorrencia, maisDias } from "./lib/serie.js";
-import { diasVisiveis } from "./components/Agenda.jsx";
+import { diasVisiveis, tituloDaAgenda } from "./components/Agenda.jsx";
 
 const conexao = (on, sb) => {
   Object.defineProperty(navigator, "onLine", { configurable: true, get: () => on });
@@ -201,6 +201,8 @@ describe("agenda na tela inicial", () => {
     expect([d[0], d.at(-1), d.length]).toEqual(["2027-02-01", "2027-02-28", 28]);
     expect(diasVisiveis("2027-05-10", "mes")).toHaveLength(42);
     expect(diasVisiveis("2027-01-03", "semana")[0]).toBe("2026-12-28");
+    const t = (d, v) => tituloDaAgenda(diasVisiveis(d, v), v, d.slice(0, 7), "2026-12-25");
+    expect([t("2026-12-25", "semana"), t("2027-01-01", "semana"), t("2026-12-25", "mes"), t("2027-01-10", "mes")]).toEqual(["21 a 27 dez", "28 dez a 3 jan", "Dezembro", "Janeiro 2027"]);
   });
 
   it("mostra o dia, marca como dada e recebe ali mesmo", async () => {

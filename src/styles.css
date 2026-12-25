@@ -947,7 +947,7 @@ html.com-folha body { background: var(--veu); }
 /* Agenda da tela inicial: semana ou mês, e o dia escolhido embaixo */
 .agenda { display: grid; gap: 0.7rem; margin-bottom: 1.6rem; }
 .agenda-topo { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 0.1rem 0.6rem; }
-.agenda-topo h2 { font-size: 1.9rem; }
+.agenda-topo h2 { font-size: 1.8rem; }
 .agenda-topo small { grid-row: 2; color: var(--tinta-3); }
 .agenda-botoes { grid-row: 1 / 3; grid-column: 2; display: flex; align-items: center; gap: 0.3rem; }
 .agenda-botoes .alternar button { font-size: 0.85rem; font-weight: 600; min-height: 2.5rem; padding: 0 0.6rem; }
@@ -1009,3 +1009,5 @@ html.com-folha body { background: var(--veu); }
 .escolha.perigo { border-left-color: var(--atraso); }
 .escolha b { font-weight: 600; }
 .escolha small { color: var(--tinta-2); font-size: 0.88rem; }
+/* O número que corre (A receber) herda o tamanho do placar, não o do rótulo. */
+.placar strong span { font: inherit; color: inherit; letter-spacing: inherit; }

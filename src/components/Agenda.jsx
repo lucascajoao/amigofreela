@@ -36,6 +36,13 @@ function lerVista(T) {
   return T.agenda ? "semana" : "mes"; // prazos são mais espalhados: o mês mostra melhor
 }
 
+// Títulos curtos, para caber no celular: "21 a 27 dez", "Dezembro" (com o ano só se for outro).
+export function tituloDaAgenda(dias, vista, mes, hoje) {
+  if (vista === "mes") { const [nome, ano] = nomeMes(mes).split(" de "); return ano === hoje.slice(0, 4) ? nome : `${nome} ${ano}`; }
+  const [a, b] = [dias[0], dias[6]];
+  return a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8))} a ${fmtCurto(b)}` : `${fmtCurto(a)} a ${fmtCurto(b)}`;
+}
+
 export default function Agenda({ freelas, clientesPorId, diaInicial, onStatus, onPago }) {
   const T = useTermos();
   const hoje = hojeISO();
@@ -63,7 +70,7 @@ export default function Agenda({ freelas, clientesPorId, diaInicial, onStatus, o
   return (
     <section className={`agenda ${vista}`} aria-label="Agenda">
       <div className="agenda-topo">
-        <h2>{vista === "mes" ? nomeMes(mes) : `${fmtCurto(dias[0])} a ${fmtCurto(dias[6])}`}</h2>
+        <h2>{tituloDaAgenda(dias, vista, mes, hoje)}</h2>
         <small>{conta(total)}</small>
         <div className="agenda-botoes">
           <button type="button" className="botao-icone" aria-label={vista === "mes" ? "Mês anterior" : "Semana anterior"} onClick={() => andar(-1)}><Icone nome="voltar" /></button>
