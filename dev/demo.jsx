@@ -95,6 +95,8 @@ if (!params.has("vazio")) {
     const horas = psi ? { 4: "1.5", 5: "1.5" } : { 8: "14", 9: "12.5", 10: "9" };
     for (const x of sb.db.tables.freelances) if (horas[x.id]) x.horas_c = horas[x.id];
   }
+  // ?limpo: sem convites e cartões de época, para fotografar as telas.
+  if (params.has("limpo")) { sb.db.tables.profiles[0].hora_c = JSON.stringify({ ativo: false }); try { localStorage.setItem(`amigofreela-retro-visto:${u}:${new Date().getMonth() === 0 ? new Date().getFullYear() - 1 : new Date().getFullYear()}`, "1"); } catch { /* ok */ } }
   // Beta: ?dias=8 mostra a pesquisa; ?admin mostra o painel com exemplos.
   Object.assign(sb.db.tables.profiles[0], { plano: "beta", created_at: new Date(Date.now() - Number(params.get("dias") || 2) * 86400000).toISOString() });
   if (params.has("admin")) {
@@ -123,3 +125,5 @@ if (!params.has("vazio")) {
 }
 
 ReactDOM.createRoot(document.getElementById("root")).render(<App sb={sb} />);
+// ?w=390: limita a largura, para conferir em celular estreito.
+if (params.has("w")) { const s = document.createElement("style"); s.textContent = `body,.navegacao{width:${Number(params.get("w"))}px}`; document.head.append(s); }
