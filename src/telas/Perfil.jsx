@@ -11,7 +11,7 @@ const TEMAS = [
   ["noite", "Escuro", "#15110d", "#f6eee3", "#f5a03a"],
 ];
 
-export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAviso, onExportarPeriodo, onSalvar, onTrocarProfissao, onExportar, onImportar, onApagarDados, onExcluirConta, onSair, onFeedback, admin, cofre, lembretes, emails, nomes, hora }) {
+export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAviso, onExportarPeriodo, onSalvar, onTrocarProfissao, onExportar, onImportar, onApagarDados, onExcluirConta, onSair, onFeedback, admin, cofre, lembretes, agenda, emails, nomes, hora }) {
   const [nome, setNome] = useState(perfil?.nome || "");
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -126,6 +126,7 @@ export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAvis
         </div>
       </section>
 
+      {agenda}
       {lembretes}
       {emails}
       {cofre}

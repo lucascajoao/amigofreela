@@ -1076,3 +1076,7 @@ html.com-folha body { background: var(--veu); }
 .parcela-abrir:hover b { color: var(--acento); }
 .parcela-abrir small { font-size: 0.85rem; }
 .parcelas-texto { color: var(--tinta-2); }
+
+/* Perfil → Agenda no celular */
+.agenda-endereco { width: 100%; font-size: 0.85rem; }
+.lembretes .alternar { justify-self: start; }

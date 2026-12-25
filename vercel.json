@@ -28,6 +28,21 @@
           "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
         }
       ]
+    },
+    {
+      "source": "/agenda/:arquivo",
+      "headers": [
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "0"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/agenda/:arquivo",
+      "destination": "https://jpgrtvdwxphmwxzqvpqb.supabase.co/functions/v1/agenda?c=:arquivo"
     }
   ],
   "redirects": [

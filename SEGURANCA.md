@@ -60,6 +60,15 @@ Pronto: o botão "Entrar com Google" do app passa a funcionar. Antes disso, ele 
 - [ ] O arquivo `vercel.json` já liga os cabeçalhos de segurança: ninguém consegue embutir o app em outro site, nem rodar scripts de fora. Não precisa fazer nada. Depois de publicar, dá para conferir a nota em securityheaders.com.
 - [ ] Domínio próprio com HTTPS: a Vercel faz sozinha quando você aponta o domínio.
 
+### Agenda no calendário do celular
+
+A função `agenda` do Supabase responde sem login, porque calendário não faz login: o segredo no endereço é a única credencial. Por isso:
+
+- Ela lê só a função `agenda_do_endereco` do banco (`migracao-v21.sql`), que devolve dias, horários e etapa. Nada cifrado sai dali, nem o nome da pessoa.
+- Cada um liga no Perfil; ninguém começa ligado. Desligar apaga o segredo e trocar cria outro.
+- O endereço passa pelos registros de acesso da Vercel e do Supabase. **Não copie um endereço `/agenda/…` para mensagens, prints ou relatos de erro.**
+- Na Vercel, `/agenda/…` não pode ficar em cache (`x-vercel-enable-rewrite-caching: 0`), senão um endereço desligado continuaria respondendo.
+
 ## 6. LGPD (com o seu advogado ou contador)
 
 O app já tem: exportar os próprios dados (planilha), apagar projetos e clientes, e **excluir a conta inteira** (Perfil → Excluir minha conta). Falta o que é jurídico:
