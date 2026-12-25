@@ -69,7 +69,7 @@ export function FolhaSaude({ pref, onSalvar, onPular, onFechar }) {
   return (
     <Folha titulo="O app do seu jeito" onFechar={onFechar}>
       <form className="form" onSubmit={salvar}>
-        <p>Três perguntas para o app usar as suas palavras. Dá para mudar depois no Perfil.</p>
+        <p data-foco tabIndex={-1} style={{ outline: "none" }}>Três perguntas para o app usar as suas palavras. Dá para mudar depois no Perfil.</p>
         <PerguntasSaude r={r} onMudar={setR} />
         <div className="botoes pilha">
           <button type="submit" className="botao" disabled={vazio || salvando}>{salvando ? <><Girando /> Salvando…</> : "Usar assim"}</button>

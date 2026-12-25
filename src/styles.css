@@ -308,7 +308,6 @@ input[type="date"] { min-height: 3rem; }
 .etapas { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 2px solid var(--linha-forte); }
 .etapa { padding: 0.6rem 0.3rem 0.5rem; font-family: var(--display); font-size: 1.05rem; letter-spacing: 0.04em; line-height: 1.05; color: var(--tinta-3); border-right: 1px solid var(--linha); text-align: center; }
 .etapa:last-child { border-right: 0; }
-.etapas.muitas .etapa { font-size: clamp(0.82rem, 3.7vw, 1.05rem); letter-spacing: 0.02em; padding-inline: 0.1rem; }
 .etapa.passou { color: var(--tinta-2); }
 .etapa.agora { background: var(--cor); color: var(--sobre-acento); transform: rotate(-2deg) scale(1.04); box-shadow: var(--sombra); }
 .etapa i { display: block; font-style: normal; font-size: 0.75rem; font-family: var(--texto); letter-spacing: 0; margin-top: 0.15rem; opacity: 0.85; }
