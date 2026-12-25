@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState, useSyncE
 import { createPortal } from "react-dom";
 import { brlCurto, situacao } from "../lib/prazos.js";
 import { cap, useTermos } from "../lib/profissoes.js";
-import { textoRepete } from "../lib/serie.js";
+import { etiquetaRepete } from "../lib/serie.js";
 
 // ── Ícones (traço simples, herdam a cor do texto) ──────────────────────────
 const P = {
@@ -126,7 +126,7 @@ export function CartaoProjeto({ f, cliente, onAbrir, onPago, onDuplicar, esmaeci
         <div className={`valor${f.pago ? " pago" : ""}`}>{brlCurto(f.valor)}</div>
         <div className="rodape">
           <span className={`sit tom-${sit.tom}`}>{sit.texto}{f.hora && f.status !== "Finalizado" ? ` · ${f.hora}` : ""}</span>
-          {f.serie_id && <span className="repete-texto"><Icone nome="repetir" /> {textoRepete(f)}</span>}
+          {etiquetaRepete(f) && <span className="repete-texto"><Icone nome="repetir" /> {etiquetaRepete(f)}</span>}
           {!semSelo && <Selo status={f.status} />}
           {f.nf === "A emitir" && <span className="tom-cobrar">{T.nota} a emitir</span>}
           <span className="acoes">

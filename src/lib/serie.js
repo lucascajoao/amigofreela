@@ -233,6 +233,11 @@ export function textoRepete(f) {
   if (r.cada === "quinzena") return `${nome}, a cada 15 dias`;
   return `${d === 0 || d === 6 ? "todo" : "toda"} ${nome}`;
 }
+// Etiqueta nos cartões: some quando a repetição já acabou ou esta é a última.
+export function etiquetaRepete(f, hoje = hojeISO()) {
+  const ate = f?.serie_regra?.ate;
+  return ate && (ate <= hoje || f.serie_dia >= ate) ? "" : textoRepete(f);
+}
 export function textoFim(regra) {
   return regra?.ate ? `até ${fmtCurto(regra.ate)}${regra.ate.slice(0, 4) !== hojeISO().slice(0, 4) ? ` de ${regra.ate.slice(0, 4)}` : ""}` : "sem data para acabar";
 }

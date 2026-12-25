@@ -151,3 +151,15 @@ describe("muitas aulas futuras não inflam o app", () => {
     expect(textoRepete((await criar("2027-01-05", { cada: "quinzena" }))[0])).toBe("terça, a cada 15 dias");
   });
 });
+
+describe("etiquetaRepete", () => {
+  const f = (serie_dia, ate) => ({ serie_id: "x", serie_dia, serie_regra: { cada: "semana", ate, hora: "", v: 1 } });
+  it("mostra o dia enquanto repete e some quando acabou ou é a última", async () => {
+    const { etiquetaRepete } = await import("./serie.js");
+    expect(etiquetaRepete(f("2026-12-25", ""), "2026-12-25")).toBe("toda sexta");
+    expect(etiquetaRepete(f("2026-12-25", "2027-01-08"), "2026-12-25")).toBe("toda sexta");
+    expect(etiquetaRepete(f("2027-01-08", "2027-01-08"), "2026-12-25")).toBe("");
+    expect(etiquetaRepete(f("2026-12-18", "2026-12-25"), "2026-12-25")).toBe("");
+    expect(etiquetaRepete({}, "2026-12-25")).toBe("");
+  });
+});

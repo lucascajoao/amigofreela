@@ -2,7 +2,7 @@
 // e embaixo o dia escolhido. Quem marca horário vê aulas ou atendimentos; os outros, prazos.
 import { useState } from "react";
 import { fmtCurto, hojeISO, isoDe, nomeMes, parseISODate, prazoEfetivo } from "../lib/prazos.js";
-import { diaDaSemana, maisDias, textoRepete } from "../lib/serie.js";
+import { diaDaSemana, etiquetaRepete, maisDias } from "../lib/serie.js";
 import { ir } from "../lib/rota.js";
 import { cap, novo, useTermos } from "../lib/profissoes.js";
 import { Icone, STATUS_COR } from "./ui.jsx";
@@ -124,7 +124,7 @@ export default function Agenda({ freelas, clientesPorId, diaInicial, onStatus, o
                 {T.agenda && <span className="agenda-hora">{f.hora || "—"}</span>}
                 <span className="agenda-quem">
                   <b>{T.agenda ? c?.nome || `Sem ${T.cliente}` : f.projeto}</b>
-                  <small>{[T.agenda ? f.projeto : c?.nome || `Sem ${T.cliente}`, !T.agenda || feito ? T.status[f.status] : "", textoRepete(f)].filter(Boolean).join(" · ")}</small>
+                  <small>{[T.agenda ? f.projeto : c?.nome || `Sem ${T.cliente}`, !T.agenda || feito ? T.status[f.status] : "", etiquetaRepete(f)].filter(Boolean).join(" · ")}</small>
                 </span>
               </button>
               {T.agenda && !feito && f.prazo <= hoje && (

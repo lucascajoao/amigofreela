@@ -166,7 +166,7 @@ describe("mudar, desmarcar e encerrar", () => {
     const { linhas } = await abrir("#/projeto/f0", { linhas: () => serie(AMANHA, 4) });
     fireEvent.click(await screen.findByRole("button", { name: "Parar de repetir" }));
     fireEvent.click(within(await screen.findByRole("dialog", { name: "Parar de repetir?" })).getByRole("button", { name: "Parar de repetir" }));
-    await screen.findByText("Não repete mais");
+    await screen.findByRole("heading", { name: "Não repete mais" });
     window.dispatchEvent(new Event("pagehide"));
     await waitFor(() => expect(linhas().map((f) => f.id)).toEqual(["f0"]));
     await waitFor(() => expect(linhas()[0].serie_regra.ate).toBe(AMANHA));

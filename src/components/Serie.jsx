@@ -119,9 +119,9 @@ export function QuadroRepeticao({ f, freelas, onParar }) {
   const ativa = repeteAinda(freelas, f);
   return (
     <section className="passo-box repete-box">
-      <h2>Repete {textoRepete(f)}</h2>
+      <h2>{ativa ? `Repete ${textoRepete(f)}` : "Não repete mais"}</h2>
       <p>
-        {ativa ? `${cap(textoFim(f.serie_regra))}.` : `A repetição acabou ${f.serie_regra.ate ? `em ${fmtCurto(f.serie_regra.ate)}` : ""}.`}
+        {ativa ? `${cap(textoFim(f.serie_regra))}.` : `Era ${textoRepete(f)}, até ${fmtCurto(f.serie_regra.ate)}.`}
         {frente.length > 0 && ` ${a ? "A próxima é" : "O próximo é"} ${fmtCurto(frente[0].prazo)}${frente[0].hora ? ` às ${frente[0].hora}` : ""}.`}
       </p>
       {f.prazo !== f.serie_dia && <p>Est{a ? "a" : "e"} foi remarcad{T.g}: seria em {fmtCurto(f.serie_dia)}.</p>}
