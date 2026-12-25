@@ -109,6 +109,10 @@ class Query {
       }
       if (!this.db.auth.session) return { data: null, error: { code: "42501", message: "permission denied" } };
       const userId = this.db.auth.session.user.id;
+      if (this.table === "agenda_assinaturas") { // uma por conta, com o segredo sorteado pelo banco
+        if (rows.some((r) => r.user_id === userId)) return { data: null, error: { code: "23505", message: "duplicate key value" } };
+        this.payload = { token: `${crypto.randomUUID()}${crypto.randomUUID()}`.replaceAll("-", ""), ...this.payload };
+      }
       const list = (Array.isArray(this.payload) ? this.payload : [this.payload])
         .map((p) => ({ id: uid(), user_id: userId, created_at: new Date().toISOString(), ...p }));
       rows.push(...list);
@@ -135,7 +139,7 @@ class Query {
 }
 
 export function criarFakeSupabase({ cofreAutomatico = true } = {}) {
-  const db = { cofreAutomatico, chaves: {}, users: {}, tables: { cofres: [], profiles: [], clients: [], freelances: [], notas: [], feedbacks: [], pesquisas: [], erros: [], admins: [], beta_pedidos: [], levas: [], site_eventos: [], email_avisos: [], uso_dias: [], emails_auto: [], emails_auto_envios: [] } };
+  const db = { cofreAutomatico, chaves: {}, users: {}, tables: { cofres: [], profiles: [], clients: [], freelances: [], notas: [], feedbacks: [], pesquisas: [], erros: [], admins: [], beta_pedidos: [], levas: [], site_eventos: [], email_avisos: [], agenda_assinaturas: [], uso_dias: [], emails_auto: [], emails_auto_envios: [] } };
   db.auth = new FakeAuth(db);
   const levaAtual = () => {
     const l = db.tables.levas[db.tables.levas.length - 1];

@@ -10,6 +10,7 @@ describe("página de segurança", () => {
     expect(texto).toMatch(/AES-256-GCM/);
     expect(texto).toMatch(/Supabase Vault/);
     expect(texto).toMatch(/não é prontuário/);
+    expect(texto).toMatch(/quem tiver o endereço, sem precisar de login/);
     expect(texto).not.toMatch(/nem nós conseguimos ler/i);
   });
 });

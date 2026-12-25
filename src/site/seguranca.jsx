@@ -22,7 +22,7 @@ export function Seguranca() {
 
         <nav className="seguranca-indice" aria-label="Nesta página">
           <a href="#resumo">Resumo</a><a href="#criptografia">Criptografia</a><a href="#chaves">Chaves</a><a href="#infra">Infraestrutura</a>
-          <a href="#acesso">Quem acessa</a><a href="#fora">O que não é cifrado</a><a href="#uso">Uso dos dados</a><a href="#saude">Saúde</a>
+          <a href="#acesso">Quem acessa</a><a href="#fora">O que não é cifrado</a><a href="#agenda">Agenda no celular</a><a href="#uso">Uso dos dados</a><a href="#saude">Saúde</a>
           <a href="#direitos">Seus direitos</a><a href="#incidentes">Incidentes</a><a href="#aceite">Aceite</a>
         </nav>
 
@@ -68,7 +68,7 @@ export function Seguranca() {
         </section>
 
         <section id="acesso"><h2>Quem acessa</h2>
-          <p>Seus dados existem para você. Dentro do app, só a sua conta vê o que você cadastra.</p>
+          <p>Seus dados existem para você. Dentro do app, só a sua conta vê o que você cadastra. A única exceção é escolha sua: a <a href="#agenda">agenda no calendário do celular</a>.</p>
           <p>Como em qualquer serviço que permite recuperar o acesso pelo email, o sistema precisa conseguir entregar a chave à sua conta. Por isso o acesso administrativo à infraestrutura é restrito ao responsável pelo AmigoFreela, protegido por login próprio, e usado só para manter o serviço funcionando. Nunca abrimos dados de usuários para ler o conteúdo. Para suporte, pedimos que você nos mostre o que for preciso.</p>
           <p>Só fornecemos informações a autoridades diante de ordem judicial válida, nos limites da lei.</p>
         </section>
@@ -79,9 +79,19 @@ export function Seguranca() {
             <li>email de login e dados do perfil (nome, como o app te chama, WhatsApp, foto e profissão);</li>
             <li>datas, horários e situação dos trabalhos (em aberto, entregue, pago), sem nomes nem valores;</li>
             <li>cores escolhidas para clientes e tipo das notas (NFS-e, recibo…);</li>
+            <li>se você ligar a <b>Agenda no celular</b> (ela começa desligada), os ajustes dela e o endereço secreto da sua agenda, explicado abaixo;</li>
             <li>o que você nos envia de propósito: feedbacks, respostas de pesquisas e relatórios automáticos de erro;</li>
             <li>do formulário do beta: nome, email, WhatsApp e respostas, usados para liberar seu acesso e falar com você;</li>
             <li>no site e no app, contagens de visitas e cliques por dia, sem cookies e sem identificar ninguém. Parte dessa contagem é feita pela Vercel Web Analytics, que registra a página visitada (sem nomes, valores ou números de projetos), o país, o navegador e o tipo de aparelho. Para separar visitantes, ela usa um código que muda todo dia e não permite saber quem é a pessoa.</li>
+          </ul>
+        </section>
+
+        <section id="agenda"><h2>Agenda no calendário do celular</h2>
+          <p>É opcional e começa desligada. Ao ligar, em Perfil, você recebe um endereço secreto para colar no Calendário do iPhone, no Google Agenda ou em outro calendário.</p>
+          <ul>
+            <li><b>O que aparece:</b> dias, horários e uma palavra genérica, como “Aula” ou “Entrega” (ou o nome que você deu a ela no Perfil). Você pode trocar por “Ocupado”, que já vem escolhido para profissionais da saúde. Nomes, valores e observações não saem por ali, porque o servidor não consegue lê-los.</li>
+            <li><b>Quem vê:</b> quem tiver o endereço, sem precisar de login. O segredo tem 64 caracteres sorteados, então não dá para adivinhar, mas não o compartilhe. A empresa do calendário que você escolher (Apple, Google…) também recebe esses horários, pelas regras dela.</li>
+            <li><b>Como parar:</b> em Perfil, “Desligar” ou “Trocar endereço” faz o endereço antigo parar na hora. Os horários somem do calendário quando ele se atualizar.</li>
           </ul>
         </section>
 

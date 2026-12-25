@@ -61,6 +61,20 @@ npm run build     # build de produção
 - **Profissional da saúde:** área, paciente ou cliente, e se tem retorno. As respostas ficam em `profiles.termos.saude` e só mudam palavras. Com retorno, o atendimento realizado ganha "Marcar retorno"; retorno sem valor não entra em cobrança.
 - `src/lib/profissoes.js`, `src/components/Quando.jsx`, `src/components/PerguntasSaude.jsx` e `supabase/migracao-v20.sql` (rodar antes de publicar; depois republicar a função `emails`).
 
+## Agenda no calendário do celular
+
+Em Perfil → Agenda no celular, a pessoa liga, copia um endereço secreto e cola no Calendário do iPhone ou no Google Agenda. O widget do calendário passa a mostrar os horários.
+
+- Aparece "Aula", "Serviço", "Entrega" (ou o nome que a pessoa deu ao item) ou só "Ocupado", que é o padrão na saúde. Nunca nome, valor ou observação: são cifrados e o servidor não lê.
+- Com hora: evento com a duração escolhida (padrão 1 hora). Sem hora: dia inteiro, somados ("3 entregas"). Remarcou, muda; excluiu, some. Ficam de fora o que está com o cliente, a entrega já feita e as outras profissões.
+- O fuso é o do aparelho em que a pessoa ligou. Trocar o endereço pega o fuso de novo.
+- Quem decide quando atualizar é o calendário: não prometer na hora.
+- Não usar link `webcal://`: o iPhone o abre sem conexão segura, com o segredo à vista na rede.
+
+Peças: `src/components/AgendaCelular.jsx`, `supabase/functions/_shared/agenda.js` (o arquivo do calendário, com testes), `supabase/functions/agenda/`, `supabase/migracao-v21.sql` e a regra `/agenda/…` em `vercel.json`.
+
+Para pôr no ar, nesta ordem: 1. rodar `migracao-v21.sql`; 2. `supabase functions deploy agenda --no-verify-jwt`; 3. publicar o app.
+
 ## E-mails automáticos (branch `email-diario`, ainda não publicado)
 
 Quem envia é o servidor, pelo Resend, a partir de `avisos@amigofreela.com.br`. Os e-mails mostram só quantidades e datas ("Hoje: 2 entregas", "1 projeto com atraso"), porque nomes e valores chegam cifrados e o servidor não consegue abrir. Todo e-mail tem o link "Parar de receber".

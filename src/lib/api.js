@@ -592,3 +592,34 @@ export async function salvarEmails(sb, userId, { resumo, prazos, lancamentos, ja
     ? await sb.from("email_avisos").update(campos).eq("user_id", userId)
     : await sb.from("email_avisos").insert(campos));
 }
+
+// ── Agenda no calendário do celular (quem entrega é a função "agenda"; ver migração v21) ──
+const CAMPOS_AGENDA = "token, discreta, duracao, fuso";
+export const enderecoAgenda = (token) => `${SITE}/agenda/${token}.ics`;
+const fusoDoAparelho = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo"; } catch { return "America/Sao_Paulo"; } };
+// null: desligada, que é como todo mundo começa.
+export async function carregarAgenda(sb) {
+  return check(await sb.from("agenda_assinaturas").select(CAMPOS_AGENDA).maybeSingle());
+}
+// O segredo do endereço é sorteado pelo banco; o app só o recebe de volta.
+export async function ligarAgenda(sb, { discreta = null, duracao = 60 } = {}) {
+  precisaInternet();
+  const { error } = await sb.from("agenda_assinaturas").insert({ discreta, duracao, fuso: fusoDoAparelho() });
+  if (error && error.code !== "23505") throw error; // 23505: já foi ligada em outro aparelho
+  const a = await carregarAgenda(sb);
+  if (!a) throw new Error("Não deu para ligar a agenda. Tente de novo.");
+  return a;
+}
+export async function ajustarAgenda(sb, userId, { discreta, duracao }) {
+  precisaInternet();
+  return check(await sb.from("agenda_assinaturas").update({ discreta, duracao }).eq("user_id", userId));
+}
+export async function desligarAgenda(sb, userId) {
+  precisaInternet();
+  return check(await sb.from("agenda_assinaturas").delete().eq("user_id", userId));
+}
+// Apaga antes de criar: se a internet cair no meio, fica desligada, nunca com o endereço antigo valendo.
+export async function trocarEnderecoAgenda(sb, userId, atual) {
+  await desligarAgenda(sb, userId);
+  return ligarAgenda(sb, atual);
+}

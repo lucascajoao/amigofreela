@@ -33,6 +33,7 @@ import { lerPrefs, planejarLembretes, salvarPrefs } from "./lib/lembretes.js";
 import { agendarLembretes, cancelarLembretes, permissaoLembretes, prepararLembretes } from "./lib/lembretesCelular.js";
 import CartaoLembretes, { mostrarLembretes } from "./components/Lembretes.jsx";
 import CartaoEmails from "./components/EmailAvisos.jsx";
+import CartaoAgendaCelular from "./components/AgendaCelular.jsx";
 import JanelaNovidades from "./components/Novidades.jsx";
 import { marcarNovidades, mostrarNovidades } from "./lib/novidades.js";
 import { FolhaSaude, juntarSaude } from "./components/PerguntasSaude.jsx";
@@ -634,6 +635,7 @@ function Principal({ sb, sessao, tema, onTema }) {
       onSalvar={(p) => executar(() => api.salvarPerfil(sb, userId, p), "Perfil salvo")} onTrocarProfissao={trocarProfissao}
       onExportar={exportar} onImportar={() => arquivo.current?.click()} onApagarDados={apagarDados} onExcluirConta={excluirConta} onSair={sairDaConta} onFeedback={abrirFeedback} admin={admin}
       cofre={<CartaoSeguranca />}
+      agenda={<CartaoAgendaCelular sb={sb} userId={userId} nomes={prefDe(perfil)?.nomes} onAviso={avisar} confirmar={confirmar} />}
       emails={<CartaoEmails sb={sb} userId={userId} email={sessao.user.email} onAviso={avisar} />}
       hora={<AjusteHora hora={perfil.hora} onMudar={salvarModoHora} />}
       nomes={<CartaoNomes perfil={perfil} onSalvar={(t, aviso) => executar(() => api.salvarPerfil(sb, userId, { termos: t }), aviso)} />}

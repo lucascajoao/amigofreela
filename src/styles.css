@@ -1011,3 +1011,7 @@ html.com-folha body { background: var(--veu); }
 .escolha small { color: var(--tinta-2); font-size: 0.88rem; }
 /* O número que corre (A receber) herda o tamanho do placar, não o do rótulo. */
 .placar strong span { font: inherit; color: inherit; letter-spacing: inherit; }
+
+/* Perfil → Agenda no celular */
+.agenda-endereco { width: 100%; font-size: 0.85rem; }
+.lembretes .alternar { justify-self: start; }
