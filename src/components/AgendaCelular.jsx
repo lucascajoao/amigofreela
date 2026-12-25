@@ -16,7 +16,7 @@ const ADICIONAR_GOOGLE = "https://calendar.google.com/calendar/u/0/r/settings/ad
 function PassosIphone() {
   return (
     <ol className="passos-instalar">
-      <li>Copie o endereço aqui.</li>
+      <li>Toque em <b>Copiar endereço</b>, aqui em cima.</li>
       <li>Abra o app <b>Calendário</b> do iPhone e toque em <b>Calendários</b>.</li>
       <li>Toque em <b>Adicionar Calendário</b> e em <b>Adicionar Assinatura de Calendário</b>.</li>
       <li>Cole o endereço, toque em <b>Buscar</b> (ou <b>Assinar</b>) e confirme.</li>
