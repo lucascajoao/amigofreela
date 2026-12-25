@@ -120,9 +120,10 @@ export function daProfissao(atual) {
 }
 
 // Duas trocas livres; depois, uma a cada 15 dias. Devolve a data em que libera, ou null.
+// Quem administra troca sem limite, para testar todas as profissões (v18).
 export const DIAS_ENTRE_TROCAS = 15;
-export function trocaLiberadaEm(perfil, agora = Date.now()) {
-  if (!perfil || (perfil.trocas_profissao || 0) < 2 || !perfil.profissao_trocada_em) return null;
+export function trocaLiberadaEm(perfil, agora = Date.now(), admin = false) {
+  if (admin || !perfil || (perfil.trocas_profissao || 0) < 2 || !perfil.profissao_trocada_em) return null;
   const libera = new Date(perfil.profissao_trocada_em).getTime() + DIAS_ENTRE_TROCAS * 86400000;
   return libera > agora ? new Date(libera) : null;
 }

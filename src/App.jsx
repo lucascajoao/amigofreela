@@ -425,11 +425,13 @@ function Principal({ sb, sessao, tema, onTema }) {
 
   async function trocarProfissao(id) {
     if (id === (perfil.profissao || "freela")) return;
-    const libera = trocaLiberadaEm(perfil);
+    const libera = trocaLiberadaEm(perfil, Date.now(), admin);
     if (libera) return avisar(`Você já trocou de profissão duas vezes. A próxima troca fica liberada em ${libera.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}.`, true);
     const nova = termos(id);
     const trocas = perfil.trocas_profissao || 0;
-    const limite = trocas === 0
+    const limite = admin
+      ? "Como você administra o app, pode trocar quantas vezes quiser."
+      : trocas === 0
       ? "Depois desta, você ainda tem mais uma troca livre. A partir da terceira, dá para trocar uma vez a cada 15 dias."
       : trocas === 1
         ? "Esta é a última troca livre. Depois dela, a próxima só fica liberada 15 dias depois."

@@ -17,7 +17,7 @@ export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAvis
   const [salvando, setSalvando] = useState(false);
   const dias = diasDeTeste(perfil?.trial_ends_at);
   const T = useTermos();
-  const liberaEm = trocaLiberadaEm(perfil);
+  const liberaEm = trocaLiberadaEm(perfil, Date.now(), admin);
   const arquivoFoto = useRef(null);
   const [enviandoFoto, setEnviandoFoto] = useState(false);
 

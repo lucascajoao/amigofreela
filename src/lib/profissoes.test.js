@@ -22,6 +22,11 @@ describe("limite de trocas de profissão", () => {
     expect(libera?.toISOString()).toBe("2026-12-25T12:00:00.000Z");
     expect(trocaLiberadaEm({ trocas_profissao: 3, profissao_trocada_em: "2026-11-30T12:00:00Z" }, agora)).toBeNull();
   });
+  it("quem administra troca sem limite, e só quem administra", () => {
+    const perfil = { trocas_profissao: 5, profissao_trocada_em: "2026-12-16T11:00:00Z" };
+    expect(trocaLiberadaEm(perfil, agora, true)).toBeNull();
+    expect(trocaLiberadaEm(perfil, agora, false)?.toISOString()).toBe("2026-12-31T11:00:00.000Z");
+  });
 });
 
 describe("instalar", () => {
