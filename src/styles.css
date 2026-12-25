@@ -764,6 +764,7 @@ html.com-folha body { background: var(--veu); }
 
 /* ── Retrospectiva ─────────────────────────────────────────────────────── */
 .cartao-retro { margin-top: 0.8rem; padding: 1.2rem; display: grid; gap: 0.7rem; background: var(--acento); color: var(--sobre-acento); position: relative; overflow: hidden; }
+.cartao-retro + .inicio-receber { margin-top: 1.2rem; }
 .cartao-retro .olho, .cartao-retro p { color: var(--sobre-acento); opacity: 0.85; }
 .cartao-retro h2 { font-size: 2.4rem; color: var(--sobre-acento); }
 .cartao-retro .botao { background: var(--sobre-acento); border-color: var(--sobre-acento); color: var(--acento); }
