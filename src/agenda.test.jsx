@@ -246,3 +246,11 @@ describe("agenda na tela inicial", () => {
     expect(await screen.findByText("1005 projetos no total", {}, { timeout: 15000 })).toBeTruthy();
   }, 30000);
 });
+
+describe("resumo do topo", () => {
+  it.each([["aulas", "1 aula"], ["saude", "1 atendimento"]])("%s: diz o período e conta a de hoje uma vez só", async (profissao, texto) => {
+    await abrir("#/hoje", { profissao, linhas: () => serie(HOJE, 3) });
+    expect(await screen.findByText(`${texto} nos próximos 7 dias`)).toBeTruthy();
+    expect(within(screen.getByText("Em 7 dias").closest("button")).getByText("1")).toBeTruthy();
+  });
+});

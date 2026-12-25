@@ -16,19 +16,21 @@ export default function Hoje({ perfil, freelas, clientesPorId, onPago, onStatus,
   const abrir = (f) => ir(`/projeto/${f.id}`);
 
   const atrasados = T.agenda ? paraConfirmar(freelas) : freelas.filter((f) => isAtrasado(f));
-  const semana = freelas
-    .filter((f) => { const d = diasRestantes(f); return d !== null && d >= 0 && d <= 7; })
+  // Quem marca horário: 7 dias contando hoje, senão a aula fixa de hoje entra duas vezes.
+  const ate = T.agenda ? 6 : 7;
+  const proximos = freelas
+    .filter((f) => { const d = diasRestantes(f); return d !== null && d >= 0 && d <= ate; })
     .sort((a, b) => diasRestantes(a) - diasRestantes(b) || compararPorNome(a, b));
   const comCliente = freelas.filter((f) => f.status === "Validação");
   const cobrar = freelas.filter((f) => f.status === "Finalizado" && !f.pago);
   const nf = freelas.filter((f) => f.nf === "A emitir");
   const aReceber = soma(semFuturas(freelas).filter((f) => !f.pago));
-  const agora = [...atrasados, ...semana];
+  const agora = [...atrasados, ...proximos];
 
   // Resumo em uma frase, como um amigo contaria.
   const partes = [];
   if (atrasados.length) partes.push(<strong key="a" className="tom-atraso">{T.agenda ? `${n(atrasados.length, T.item, T.itens)} para confirmar` : n(atrasados.length, `${T.item} atrasad${T.g}`, `${T.itens} atrasad${T.g}s`)}</strong>);
-  if (semana.length) partes.push(<strong key="s">{n(semana.length, T.item, T.itens)} nesta semana</strong>);
+  if (proximos.length) partes.push(<strong key="s">{n(proximos.length, T.item, T.itens)} nos próximos 7 dias</strong>);
   if (cobrar.length) partes.push(<strong key="c">{n(cobrar.length, T.item, T.itens)} para cobrar</strong>);
   const frase = partes.length
     ? <>Você tem {partes.reduce((acc, p, i) => [...acc, i === 0 ? "" : i === partes.length - 1 ? " e " : ", ", p], [])}.</>
@@ -67,7 +69,7 @@ export default function Hoje({ perfil, freelas, clientesPorId, onPago, onStatus,
             <button type="button" onClick={() => ir("/projetos?f=atrasados")}><strong className={atrasados.length ? "tom-atraso" : ""}>{atrasados.length}</strong><span>{T.agenda ? "Para confirmar" : "Atrasados"}</span></button>
             {comValidacao
               ? <button type="button" onClick={() => ir("/projetos?f=Validação")}><strong className="tom-suspenso">{comCliente.length}</strong><span>Com o cliente</span></button>
-              : <button type="button" onClick={() => ir("/projetos")}><strong>{semana.length}</strong><span>Nesta semana</span></button>}
+              : <button type="button" onClick={() => ir("/projetos")}><strong>{proximos.length}</strong><span>Em 7 dias</span></button>}
           </div>
 
           <div className="duas-colunas">
