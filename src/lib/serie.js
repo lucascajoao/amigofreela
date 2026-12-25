@@ -10,7 +10,7 @@
 //
 // As linhas nascem no aparelho, porque nome e valor são cifrados aqui. O app deixa
 // uns seis meses marcados e vai completando quando a pessoa abre.
-import { diasRestantes, fmtCurto, hojeISO, isoDe, parseISODate } from "./prazos.js";
+import { diasRestantes, ehOrcamento, fmtCurto, hojeISO, isoDe, parseISODate } from "./prazos.js";
 
 export const HORIZONTE = 182; // dias marcados para a frente
 const REFAZER = 154; // completa quando sobra menos que isso (em lotes, não todo dia)
@@ -57,7 +57,8 @@ export const ehSerie = (f) => !!(f?.serie_id && f.serie_dia && f.serie_regra);
 export const feita = (f) => f.status === "Finalizado" || !!f.pago || !!f.nota_id;
 // Marcada para depois de hoje por repetição: ainda não é trabalho feito nem dinheiro a cobrar.
 export const aindaVem = (f, hoje = hojeISO()) => ehSerie(f) && !feita(f) && f.prazo > hoje;
-export const semFuturas = (lista, hoje = hojeISO()) => lista.filter((f) => !aindaVem(f, hoje));
+// O que já conta como dinheiro: fora as futuras da repetição e os orçamentos não aprovados.
+export const semFuturas = (lista, hoje = hojeISO()) => lista.filter((f) => !aindaVem(f, hoje) && !ehOrcamento(f));
 
 // Nas listas, cada horário fixo mostra só a próxima vez; a agenda mostra todas.
 export function soProxima(lista, hoje = hojeISO()) {
@@ -100,22 +101,24 @@ export function montarRepeticao(inicio, hora, r, hoje = hojeISO()) {
 }
 
 // Linhas novas a partir de um modelo, uma série por horário.
-export async function linhasDaRepeticao(modelo, horarios, novoId = () => crypto.randomUUID()) {
+export async function linhasDaRepeticao(modelo, horarios, novoId = () => crypto.randomUUID(), nasce = NASCE) {
   const linhas = [];
   for (const { regra, datas } of horarios) {
     const serie_id = novoId();
     for (const dia of datas) {
-      linhas.push({ ...copiaLimpa(modelo), id: await idDaOcorrencia(serie_id, regra.v, dia), prazo: dia, hora: regra.hora, serie_id, serie_dia: dia, serie_regra: regra });
+      linhas.push({ ...copiaLimpa(modelo, nasce), id: await idDaOcorrencia(serie_id, regra.v, dia), prazo: dia, hora: regra.hora, serie_id, serie_dia: dia, serie_regra: regra });
     }
   }
   return linhas.sort((a, b) => a.prazo.localeCompare(b.prazo));
 }
 
 // Nome, cliente, valor e observações vão junto; pagamento, nota e etapa começam do zero.
-function copiaLimpa(f) {
+// nasce: a etapa em que começa ("Marcado" para quem presta serviços).
+const NASCE = "Em processo";
+function copiaLimpa(f, nasce) {
   return {
     client_id: f.client_id, projeto: f.projeto, valor: f.valor, obs: f.obs,
-    nf: f.nf === "Não se aplica" ? f.nf : "", status: "Em processo",
+    nf: f.nf === "Não se aplica" ? f.nf : "", status: nasce,
     inicio: hojeISO(), status_desde: hojeISO(), prazo_ajuste: "", pago: false, pago_em: "",
   };
 }
@@ -130,29 +133,29 @@ export const daSerie = (freelas, f) => (ehSerie(f) ? porSerie(freelas)[f.serie_i
 
 // O que falta marcar para a agenda continuar cheia. Parte sempre da última marcada,
 // então uma aula desmarcada no meio não volta.
-export async function completar(freelas, hoje = hojeISO()) {
+export async function completar(freelas, hoje = hojeISO(), nasce = NASCE) {
   const novas = [];
   for (const linhas of Object.values(porSerie(freelas))) {
     const ultima = linhas.at(-1);
     if (ultima.serie_dia >= maisDias(hoje, REFAZER)) continue;
-    novas.push(...(await seguintes(ultima, maisDias(hoje, HORIZONTE))));
+    novas.push(...(await seguintes(ultima, maisDias(hoje, HORIZONTE), MAX_LINHAS, nasce)));
   }
   return novas.slice(0, MAX_LINHAS);
 }
-async function seguintes(ultima, limite, max = MAX_LINHAS) {
+async function seguintes(ultima, limite, max = MAX_LINHAS, nasce = NASCE) {
   const regra = ultima.serie_regra;
   const saida = [];
   for (let i = 1; saida.length < max; i++) {
     const dia = avancar(ultima.serie_dia, regra, i);
     if (dia > limite || (regra.ate && dia > regra.ate)) break;
-    saida.push({ ...copiaLimpa(ultima), id: await idDaOcorrencia(ultima.serie_id, regra.v, dia), prazo: dia, hora: regra.hora, serie_id: ultima.serie_id, serie_dia: dia, serie_regra: regra });
+    saida.push({ ...copiaLimpa(ultima, nasce), id: await idDaOcorrencia(ultima.serie_id, regra.v, dia), prazo: dia, hora: regra.hora, serie_id: ultima.serie_id, serie_dia: dia, serie_regra: regra });
   }
   return saida;
 }
 // Antes de tirar só a última da fila, marca a seguinte; senão ela seria remarcada depois.
-export async function reporUltima(freelas, f) {
+export async function reporUltima(freelas, f, nasce = NASCE) {
   const linhas = daSerie(freelas, f);
-  return linhas.at(-1)?.id === f.id ? seguintes(f, "9999-12-31", 1) : [];
+  return linhas.at(-1)?.id === f.id ? seguintes(f, "9999-12-31", 1, nasce) : [];
 }
 
 // Outros horários fixos do mesmo aluno com o mesmo nome (ex.: terça e quinta).

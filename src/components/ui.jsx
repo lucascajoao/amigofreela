@@ -2,7 +2,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { brlCurto, situacao } from "../lib/prazos.js";
-import { cap, useTermos } from "../lib/profissoes.js";
+import { cap, retornoGratis, useTermos } from "../lib/profissoes.js";
 import { etiquetaRepete } from "../lib/serie.js";
 
 // ── Ícones (traço simples, herdam a cor do texto) ──────────────────────────
@@ -45,9 +45,9 @@ export function Icone({ nome, ...resto }) {
 }
 
 // ── Status ──────────────────────────────────────────────────────────────────
-export const STATUS_CLASSE = { "Em processo": "processo", "Validação": "validacao", "Ajustes": "ajustes", "Finalizado": "finalizado" };
-export const STATUS_COR = { "Em processo": "var(--acento)", "Validação": "var(--suspenso)", "Ajustes": "var(--ajustes)", "Finalizado": "var(--feito)" };
-export const STATUS_CURTO = { "Em processo": "Fazendo", "Validação": "Com o cliente", "Ajustes": "Ajustes", "Finalizado": "Finalizado" };
+export const STATUS_CLASSE = { "Orçamento": "validacao", "Marcado": "processo", "Em processo": "processo", "Validação": "validacao", "Ajustes": "ajustes", "Finalizado": "finalizado" };
+export const STATUS_COR = { "Orçamento": "var(--suspenso)", "Marcado": "var(--perto)", "Em processo": "var(--acento)", "Validação": "var(--suspenso)", "Ajustes": "var(--ajustes)", "Finalizado": "var(--feito)" };
+export const STATUS_CURTO = { "Orçamento": "Orçamento", "Marcado": "Marcado", "Em processo": "Fazendo", "Validação": "Com o cliente", "Ajustes": "Ajustes", "Finalizado": "Finalizado" };
 
 export function Selo({ status }) {
   const T = useTermos();
@@ -63,7 +63,7 @@ const LIMIAR = 90;
 export function proximaEtapa(f, T) {
   if (!f || f.status === "Finalizado") return null;
   const passo = T.passos?.[f.status]?.[0];
-  return passo && passo[0] !== "Ajustes" ? passo[0] : null;
+  return passo && passo[0] !== "Ajustes" && !passo[2] ? passo[0] : null; // passo[2]: precisa perguntar a data
 }
 
 function useDeslize(onEsquerda, onDireita) {
@@ -100,14 +100,15 @@ function useDeslize(onEsquerda, onDireita) {
 export function CartaoProjeto({ f, cliente, onAbrir, onPago, onDuplicar, esmaecido, semSelo }) {
   const T = useTermos();
   const gestos = useContext(GestosContext);
-  const sit = situacao(f, new Date(), T);
+  const gratis = retornoGratis(T, f);
+  const sit = gratis && f.pago && f.status === "Finalizado" ? { texto: `${T.status.Finalizado}, sem cobrança`, tom: "feito" } : situacao(f, new Date(), T);
   const proxima = gestos?.onAvancar ? proximaEtapa(f, T) : null;
   // Quando o pagamento entra (de não pago para pago), o botão comemora.
   const pagoAntes = useRef(f.pago);
   const [festa, setFesta] = useState(0);
   useEffect(() => { if (f.pago && !pagoAntes.current) setFesta((n) => n + 1); pagoAntes.current = f.pago; }, [f.pago]);
   const { dx, handlers } = useDeslize(
-    gestos?.onPago ? () => gestos.onPago(f) : null,
+    gestos?.onPago && !gratis && f.status !== "Orçamento" ? () => gestos.onPago(f) : null,
     proxima ? () => gestos.onAvancar(f, proxima) : null,
   );
   return (
@@ -125,17 +126,17 @@ export function CartaoProjeto({ f, cliente, onAbrir, onPago, onDuplicar, esmaeci
         </div>
         <div className={`valor${f.pago ? " pago" : ""}`}>{brlCurto(f.valor)}</div>
         <div className="rodape">
-          <span className={`sit tom-${sit.tom}`}>{sit.texto}{f.hora && f.status !== "Finalizado" ? ` · ${f.hora}` : ""}</span>
+          <span className={`sit tom-${sit.tom}`}>{sit.texto}{f.hora && f.status !== "Finalizado" && f.status !== "Orçamento" ? ` · ${f.hora}` : ""}</span>
           {etiquetaRepete(f) && <span className="repete-texto"><Icone nome="repetir" /> {etiquetaRepete(f)}</span>}
           {!semSelo && <Selo status={f.status} />}
           {f.nf === "A emitir" && <span className="tom-cobrar">{T.nota} a emitir</span>}
           <span className="acoes">
-            {onPago && !f.pago && f.status === "Finalizado" && gestos?.onCobrar && (
+            {onPago && !gratis && !f.pago && f.status === "Finalizado" && gestos?.onCobrar && (
               <button type="button" className="rapido cobrar" onClick={(e) => { e.stopPropagation(); gestos.onCobrar(f); }} aria-label={`Cobrar ${f.projeto}`}>
                 Cobrar
               </button>
             )}
-            {onPago && (
+            {onPago && !gratis && (
               <button type="button" key={festa} className={`rapido${f.pago ? " feito" : ""}${festa && f.pago ? " estoura" : ""}`} onClick={(e) => { e.stopPropagation(); onPago(f); }}
                 aria-label={f.pago ? `Desmarcar pagamento de ${f.projeto}` : `Marcar ${f.projeto} como pago`}>
                 {festa > 0 && f.pago && <span className="raios" aria-hidden="true">{[0, 1, 2, 3, 4, 5, 6, 7].map((n) => <i key={n} style={{ "--n": n }} />)}</span>}
@@ -212,7 +213,7 @@ export function Folha({ titulo, onFechar, children, className = "" }) {
   };
   useEffect(() => {
     const antes = document.activeElement;
-    const alvo = ref.current?.querySelector("input, select, textarea, button:not([data-fechar])");
+    const alvo = ref.current?.querySelector("[data-foco]") || ref.current?.querySelector("input, select, textarea, button:not([data-fechar])");
     alvo?.focus();
     const esc = (e) => e.key === "Escape" && pilhaStore.ler().at(-1) === camada && fechar.current();
     window.addEventListener("keydown", esc);

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { fmtCurto, hojeISO, isoDe, nomeMes, parseISODate, prazoEfetivo } from "../lib/prazos.js";
 import { diaDaSemana, etiquetaRepete, maisDias } from "../lib/serie.js";
 import { ir } from "../lib/rota.js";
-import { cap, useTermos } from "../lib/profissoes.js";
+import { cap, retornoGratis, useTermos } from "../lib/profissoes.js";
 import { Icone, STATUS_COR } from "./ui.jsx";
 
 const CHAVE = "amigofreela-agenda";
@@ -99,7 +99,7 @@ export default function Agenda({ freelas, clientesPorId, diaInicial, onStatus, o
               <span className="agenda-marcas">
                 {l.slice(0, 4).map((f) => {
                   const c = clientesPorId[f.client_id];
-                  return <i key={f.id} className={f.status === "Finalizado" ? "feito" : f.status === "Validação" ? "suspenso" : ""} style={{ "--cor": c?.cor || STATUS_COR[f.status] }}><em>{f.hora ? `${f.hora} ` : ""}{T.agenda ? c?.nome || f.projeto : f.projeto}</em></i>;
+                  return <i key={f.id} className={f.status === "Finalizado" ? "feito" : f.status === "Validação" || f.status === "Orçamento" ? "suspenso" : ""} style={{ "--cor": c?.cor || STATUS_COR[f.status] }}><em>{f.hora ? `${f.hora} ` : ""}{T.agenda ? c?.nome || f.projeto : f.projeto}</em></i>;
                 })}
                 {l.length > 4 && <small>+{l.length - 4}</small>}
               </span>
@@ -128,14 +128,14 @@ export default function Agenda({ freelas, clientesPorId, diaInicial, onStatus, o
                 {T.agenda && <span className="agenda-hora">{f.hora || "—"}</span>}
                 <span className="agenda-quem">
                   <b>{T.agenda ? c?.nome || `Sem ${T.cliente}` : f.projeto}</b>
-                  <small>{[T.agenda ? f.projeto : c?.nome || `Sem ${T.cliente}`, !T.agenda || feito ? T.status[f.status] : "", etiquetaRepete(f)].filter(Boolean).join(" · ")}</small>
+                  <small>{[T.agenda ? f.projeto : c?.nome || `Sem ${T.cliente}`, !T.agenda || feito || f.status !== (T.inicial || "Em processo") ? T.status[f.status] : "", etiquetaRepete(f)].filter(Boolean).join(" · ")}</small>
                 </span>
               </button>
-              {T.agenda && !feito && f.prazo <= hoje && (
+              {T.agenda && !feito && f.status !== "Orçamento" && prazoEfetivo(f) <= hoje && (
                 <button type="button" className="rapido" aria-label={`${T.status.Finalizado}: ${c?.nome || f.projeto}`} onClick={() => onStatus(f, "Finalizado")}><Icone nome="check" /> {T.status.Finalizado}</button>
               )}
-              {T.agenda && feito && !f.pago && <button type="button" className="rapido" aria-label={`Recebi: ${c?.nome || f.projeto}`} onClick={() => onPago(f)}>Recebi</button>}
-              {f.pago && <span className="agenda-pago"><Icone nome="check" /> Pago</span>}
+              {T.agenda && feito && !f.pago && !retornoGratis(T, f) && <button type="button" className="rapido" aria-label={`Recebi: ${c?.nome || f.projeto}`} onClick={() => onPago(f)}>Recebi</button>}
+              {f.pago && !retornoGratis(T, f) && <span className="agenda-pago"><Icone nome="check" /> Pago</span>}
             </div>
           );
         })}

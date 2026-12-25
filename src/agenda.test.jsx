@@ -249,7 +249,7 @@ describe("agenda na tela inicial", () => {
 });
 
 describe("tela inicial leve", () => {
-  it.each([["aulas", "1 aula para confirmar"], ["saude", "1 atendimento para confirmar"], ["freela", "1 projeto atrasado"], ["servicos", "1 serviço atrasado"]])("%s: no topo só o que pede ação, sem repetir contagens", async (profissao, texto) => {
+  it.each([["aulas", "1 aula para confirmar"], ["saude", "1 atendimento para confirmar"], ["freela", "1 projeto atrasado"], ["servicos", "1 serviço para confirmar"]])("%s: no topo só o que pede ação, sem repetir contagens", async (profissao, texto) => {
     await abrir("#/hoje", { profissao, linhas: () => [{ id: "v", prazo: maisDias(HOJE, -1) }, { id: "h", prazo: HOJE }] });
     fireEvent.click(await screen.findByRole("button", { name: texto }));
     await waitFor(() => expect(window.location.hash).toBe("#/projetos?f=atrasados"));

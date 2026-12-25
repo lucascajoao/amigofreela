@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { brl, fmtDate, proximosPassos, situacao } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
-import { cap, useTermos } from "../lib/profissoes.js";
+import { cap, retornoGratis, useTermos } from "../lib/profissoes.js";
 import { Chip, Folha, Icone, STATUS_COR } from "../components/ui.jsx";
 import { QuadroRepeticao } from "../components/Serie.jsx";
 import { ehSerie } from "../lib/serie.js";
+import Quando from "../components/Quando.jsx";
 import { HoraDoTrabalho } from "../components/Hora.jsx";
 
 // Ao voltar para Ajustes, o prazo original já foi cumprido: pergunta o novo.
@@ -27,6 +28,7 @@ export function PedirPrazoAjuste({ projeto, atual, onConfirmar, onCancelar }) {
 export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onExcluir, onDuplicar, onCobrar, minimoHora, onHoras, freelas = [], onPararRepeticao }) {
   const T = useTermos();
   const [pedirAjuste, setPedirAjuste] = useState(false);
+  const [perguntando, setPerguntando] = useState(null); // [etapa, pergunta]
   // "Pago" comemora só quando o pagamento acabou de entrar, não ao abrir a tela.
   const pagoAntes = useRef(f?.pago);
   const [pagouAgora, setPagouAgora] = useState(false);
@@ -41,12 +43,17 @@ export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onEx
     );
   }
 
-  const sit = situacao(f, new Date(), T);
-  const etapas = T.etapas.includes(f.status) ? T.etapas : [...T.etapas.slice(0, -1), f.status, T.etapas.at(-1)];
+  const gratis = retornoGratis(T, f); // retorno sem valor: não entra em cobrança
+  const sit = gratis && f.pago && f.status === "Finalizado" ? { texto: `${T.status.Finalizado}, sem cobrança`, tom: "feito" } : situacao(f, new Date(), T);
+  // Etapa que só aparece de vez em quando entra antes da última. Em serviços, ela ocupa o
+  // lugar de Fazendo, para caber no celular.
+  const comuns = T.comOrcamento && !T.etapas.includes(f.status) ? T.etapas.filter((s) => s !== "Em processo") : T.etapas;
+  const etapas = T.etapas.includes(f.status) ? T.etapas : [...comuns.slice(0, -1), f.status, comuns.at(-1)];
   const idx = etapas.indexOf(f.status);
   const cor = STATUS_COR[f.status];
 
-  function passo(status) {
+  function passo(status, pergunta) {
+    if (T.perguntas?.[pergunta]) return setPerguntando([status, pergunta]);
     if (status === "Ajustes") return setPedirAjuste(true);
     onStatus(f, status);
   }
@@ -67,7 +74,7 @@ export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onEx
           <li key={s} className={`etapa${i === idx ? " agora" : i < idx ? " passou" : ""}`} aria-current={i === idx ? "step" : undefined}>
             {T.status[s]}
             {s === "Validação" && <i>prazo pausa</i>}
-            {s === "Ajustes" && f.prazo_ajuste && <i>até {fmtDate(f.prazo_ajuste).slice(0, 5)}</i>}
+            {s === "Ajustes" && f.prazo_ajuste && <i>{T.comOrcamento ? "" : "até "}{fmtDate(f.prazo_ajuste).slice(0, 5)}</i>}
           </li>
         ))}
       </ol>
@@ -77,16 +84,21 @@ export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onEx
           <h2>E agora?</h2>
           <p>{T.explica[f.status]}</p>
           <div className="botoes pilha">
-            {proximosPassos(f, T).map(([status, rotulo], i) => (
-              <button key={status} type="button" className={`botao${i ? " linha" : ""}`} onClick={() => passo(status)}>
+            {T.temRetorno && f.status === "Finalizado" && (
+              <button type="button" className="botao" onClick={() => ir(`/novo?retorno=1${f.client_id ? `&cliente=${f.client_id}` : ""}`)}><Icone nome="repetir" /> Marcar retorno</button>
+            )}
+            {proximosPassos(f, T).map(([status, rotulo, pergunta], i) => (
+              <button key={status} type="button" className={`botao${i || ((T.comOrcamento || T.temRetorno) && f.status === "Finalizado") ? " linha" : ""}`} onClick={() => passo(status, pergunta)}>
                 {rotulo} <Icone nome="seta" />
               </button>
             ))}
+            {f.status === "Orçamento" && <button type="button" className="botao linha" onClick={() => onExcluir(f)}>Não fechou: tirar da lista</button>}
           </div>
         </section>
 
-        <section className="passo-box" style={{ "--cor": f.pago ? "var(--feito)" : "var(--acento)" }}>
-          <h2 key={f.pago ? "pago" : "aberto"} className={f.pago && pagouAgora ? "pago-pop" : undefined}>{f.pago ? "Pago" : "Pagamento"}</h2>
+        {f.status !== "Orçamento" && <section className="passo-box" style={{ "--cor": f.pago ? "var(--feito)" : "var(--acento)" }}>
+          <h2 key={f.pago ? "pago" : "aberto"} className={f.pago && pagouAgora ? "pago-pop" : undefined}>{gratis ? "Sem cobrança" : f.pago ? "Pago" : "Pagamento"}</h2>
+          {gratis ? <p>Este retorno está sem valor. Se for cobrar, toque em Editar e ponha o valor.</p> : <>
           <p>{f.pago ? `Recebido${f.pago_em ? ` em ${fmtDate(f.pago_em)}` : ""}.` : "Quando o dinheiro cair, marque aqui."}</p>
           <button type="button" className={`botao${f.pago ? " fantasma" : ""}`} onClick={() => onPago(f)}>
             {f.pago ? "Desfazer: ainda não recebi" : <><Icone nome="check" /> Recebi o pagamento</>}
@@ -94,6 +106,7 @@ export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onEx
           {!f.pago && f.status === "Finalizado" && onCobrar && (
             <button type="button" className="botao linha" onClick={() => onCobrar(f)}><Icone nome="balao" /> Cobrar {cliente?.nome || "o pagamento"}</button>
           )}
+          </>}
           <span className="rotulo" style={{ marginTop: ".3rem" }}>{T.nota}</span>
           {nota ? (
             <button type="button" className="ligacao" style={{ justifySelf: "start" }} onClick={() => ir(`/nota/${nota.id}`)}>
@@ -107,7 +120,7 @@ export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onEx
               {f.pago && <Chip onClick={() => ir(`/nota/nova${f.client_id ? `?cliente=${f.client_id}` : ""}`)}><Icone nome="mais" width="16" height="16" /> Cadastrar</Chip>}
             </div>
           )}
-        </section>
+        </section>}
 
         {T.agenda && ehSerie(f) && <QuadroRepeticao f={f} freelas={freelas} onParar={onPararRepeticao} />}
 
@@ -116,8 +129,8 @@ export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onEx
 
       <div style={{ display: "grid", gap: "1.2rem", alignContent: "start" }}>
         <dl className="pares">
-          <div><dt>{T.prazo.split(" ")[0] === "Prazo" ? "Prazo" : "Data"}</dt><dd>{fmtDate(f.prazo)}{T.agenda && f.hora ? ` às ${f.hora}` : ""}</dd></div>
-          {f.prazo_ajuste && <div><dt>Prazo do ajuste</dt><dd>{fmtDate(f.prazo_ajuste)}</dd></div>}
+          <div><dt>{T.prazos?.[f.status]?.split(",")[0] || (T.prazo.split(" ")[0] === "Prazo" ? "Prazo" : "Data")}</dt><dd>{fmtDate(f.prazo)}{T.agenda && f.hora && !f.prazo_ajuste ? ` às ${f.hora}` : ""}</dd></div>
+          {f.prazo_ajuste && <div><dt>{T.comOrcamento ? "Retorno" : "Prazo do ajuste"}</dt><dd>{fmtDate(f.prazo_ajuste)}{T.agenda && f.hora ? ` às ${f.hora}` : ""}</dd></div>}
           <div><dt>Início</dt><dd>{fmtDate(f.inicio)}</dd></div>
           <div><dt>Status desde</dt><dd>{fmtDate(f.status_desde)}</dd></div>
           {f.obs && <div><dt>Observações</dt><dd>{f.obs}</dd></div>}
@@ -130,6 +143,10 @@ export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onEx
         </div>
       </div>
 
+      {perguntando && (
+        <Quando qual={perguntando[1]} pergunta={T.perguntas[perguntando[1]]} f={f} onCancelar={() => setPerguntando(null)}
+          onConfirmar={({ prazo_ajuste, ...junto }) => { setPerguntando(null); onStatus(f, perguntando[0], prazo_ajuste, junto); }} />
+      )}
       {pedirAjuste && (
         <PedirPrazoAjuste projeto={f.projeto} atual={f.prazo_ajuste}
           onConfirmar={(data) => { setPedirAjuste(false); onStatus(f, "Ajustes", data); }}

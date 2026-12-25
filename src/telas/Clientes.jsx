@@ -74,8 +74,8 @@ export function Cliente({ c, freelas, clientesPorId, onEditar, onPago, minimoHor
         {c.obs && <p className="cliente-obs">{c.obs}</p>}
         {(paga.diasTipicos != null || paga.devendoHa) && (
           <p className="como-paga">
-            {paga.diasTipicos != null && <>Costuma pagar {paga.diasTipicos === 0 ? "no dia da entrega" : <>uns <b>{paga.diasTipicos} dias</b> depois da entrega</>}. </>}
-            {paga.devendoHa ? <>Tem {T.item} entregue há <b className="tom-cobrar">{paga.devendoHa} {paga.devendoHa === 1 ? "dia" : "dias"}</b> sem pagamento.</> : null}
+            {paga.diasTipicos != null && <>Costuma pagar {paga.diasTipicos === 0 ? `no dia ${T.daEntrega}` : <>uns <b>{paga.diasTipicos} dias</b> depois {T.daEntrega}</>}. </>}
+            {paga.devendoHa ? <>Tem {T.item} {T.entregue} há <b className="tom-cobrar">{paga.devendoHa} {paga.devendoHa === 1 ? "dia" : "dias"}</b> sem pagamento.</> : null}
           </p>
         )}
         {minimoHora > 0 && <HoraDoCliente freelas={itens} minimo={minimoHora} />}

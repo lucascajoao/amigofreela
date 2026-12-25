@@ -26,7 +26,7 @@ export function FolhaDuplicar({ f, freelas, onCriar, onFechar }) {
     e.preventDefault();
     if (vazio >= 0 || salvando) return;
     setSalvando(true);
-    const ok = await onCriar(nomes.map((projeto) => copiaDe(f, { projeto, prazo, hoje: hojeISO(), status: T.etapas[0] })));
+    const ok = await onCriar(nomes.map((projeto) => copiaDe(f, { projeto, prazo, hoje: hojeISO(), status: T.inicial || T.etapas[0] })));
     if (!ok) setSalvando(false);
   }
 

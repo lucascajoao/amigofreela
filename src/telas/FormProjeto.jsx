@@ -6,17 +6,18 @@ import { BotaoQueExplica, Campo, Chip, Girando, Icone, STATUS_COR } from "../com
 import { horasParaTexto, lerHoras } from "../lib/hora.js";
 import { EscolherRepeticao, SEM_REPETIR, faltaNaRepeticao } from "../components/Serie.jsx";
 import { textoFim, textoRepete } from "../lib/serie.js";
+import Quando from "../components/Quando.jsx";
 import { PedirPrazoAjuste } from "./Projeto.jsx";
 
 const NF = ["A emitir", "Emitida", "Não se aplica"];
 
-export default function FormProjeto({ inicial, clientes, clienteSugerido, dataSugerida = "", repetindo = false, primeiro = false, comHoras = false, onNovoCliente, onSalvar }) {
+export default function FormProjeto({ inicial, clientes, clienteSugerido, dataSugerida = "", nomeSugerido = "", repetindo = false, primeiro = false, comHoras = false, onNovoCliente, onSalvar }) {
   const T = useTermos();
   const editando = !!inicial?.id;
   const [f, setF] = useState(() => ({
     client_id: clienteSugerido || (clientes.length === 1 ? clientes[0].id : ""),
-    projeto: "", inicio: editando ? "" : hojeISO(), prazo: dataSugerida, prazo_ajuste: "",
-    status: "Em processo", pago: false, nf: "", obs: "", hora: "", ...inicial,
+    projeto: nomeSugerido, inicio: editando ? "" : hojeISO(), prazo: dataSugerida, prazo_ajuste: "",
+    status: T.inicial || "Em processo", pago: false, nf: "", obs: "", hora: "", ...inicial,
   }));
   const [valorTexto, setValorTexto] = useState(() => valorParaTexto(inicial?.valor));
   const [horasTexto, setHorasTexto] = useState(() => horasParaTexto(inicial?.horas));
@@ -29,7 +30,9 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, dataSu
   const u = (k, v) => setF((p) => ({ ...p, [k]: v }));
   const temNome = f.projeto.trim().length > 0;
   // Horário fixo: só para quem trabalha com hora marcada, e se já não estiver se repetindo.
-  const podeRepetir = T.agenda && !repetindo;
+  // Orçamento, retorno e o que já está em andamento não se repetem.
+  const podeRepetir = T.agenda && !repetindo && (!T.inicial || f.status === T.inicial);
+  const etapas = T.comOrcamento && !T.etapas.includes(f.status) ? [...T.etapas.slice(0, -1), f.status, T.etapas.at(-1)] : T.etapas;
   const faltaRepetir = podeRepetir ? faltaNaRepeticao(repete, f.prazo, T) : "";
   const valido = temNome && !faltaRepetir;
 
@@ -48,6 +51,17 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, dataSu
     const ok = await onSalvar({ ...f, valor: lerValor(valorTexto), ...(mostraHoras ? { horas: lerHoras(horasTexto) } : {}), status_desde: mudouStatus ? hojeISO() : f.status_desde }, podeRepetir && repete.cada ? repete : null);
     if (!ok) setSalvando(false);
   }
+
+  const escolhaDaEtapa = (
+    <div className="campo">
+      <span>Em que pé está</span>
+      <div className="chips">
+        {etapas.map((s) => <Chip key={s} cor={STATUS_COR[s]} ativo={f.status === s} onClick={() => escolherStatus(s)}>{T.status[s]}</Chip>)}
+      </div>
+      {f.status === "Validação" && <small>Com o cliente: o prazo fica suspenso e não conta como atraso.</small>}
+      {f.status === "Orçamento" && <small>O valor só entra em “a receber” depois que o {T.cliente} aprovar.</small>}
+    </div>
+  );
 
   return (
     <form className="form" onSubmit={salvar} style={{ maxWidth: "40rem", paddingBottom: "1rem" }}>
@@ -70,21 +84,23 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, dataSu
         </div>
       </div>
 
-      <Campo rotulo="Valor">
+      <Campo rotulo="Valor" dica={T.temRetorno && /^retorno/i.test(f.projeto.trim()) ? "Se o retorno não for cobrado, deixe em branco." : undefined}>
         <div className="dinheiro">
           <input inputMode="decimal" value={valorTexto} onChange={(e) => setValorTexto(e.target.value.replace(/[^\d.,]/g, ""))} placeholder="0" aria-label="Valor em reais" />
         </div>
       </Campo>
 
+      {T.comOrcamento && escolhaDaEtapa}
+
       {T.agenda ? (
         <>
         <div className="duas">
-          <Campo rotulo={T.prazo}><input type="date" value={f.prazo} onChange={(e) => u("prazo", e.target.value)} /></Campo>
-          <Campo rotulo="Horário"><input type="time" value={f.hora} onChange={(e) => u("hora", e.target.value)} /></Campo>
+          <Campo rotulo={T.prazos?.[f.status] || T.prazo}><input type="date" value={f.prazo} onChange={(e) => u("prazo", e.target.value)} /></Campo>
+          <Campo rotulo={T.comOrcamento && f.status === "Ajustes" ? "Horário do retorno" : "Horário"}><input type="time" value={f.hora} onChange={(e) => u("hora", e.target.value)} /></Campo>
         </div>
         {podeRepetir
           ? <EscolherRepeticao r={repete} prazo={f.prazo} hora={f.hora} onMudar={setRepete} />
-          : <p className="repetir-resumo"><Icone nome="repetir" /><span>Repete {textoRepete(inicial)}, {textoFim(inicial.serie_regra)}. Ao salvar, você escolhe se muda só {T.g === "a" ? "esta ou as próximas" : "este ou os próximos"} também.</span></p>}
+          : repetindo && <p className="repetir-resumo"><Icone nome="repetir" /><span>Repete {textoRepete(inicial)}, {textoFim(inicial.serie_regra)}. Ao salvar, você escolhe se muda só {T.g === "a" ? "esta ou as próximas" : "este ou os próximos"} também.</span></p>}
         </>
       ) : editando ? (
         <div className="duas">
@@ -95,21 +111,15 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, dataSu
         <Campo rotulo={T.prazo}><input type="date" value={f.prazo} onChange={(e) => u("prazo", e.target.value)} /></Campo>
       )}
 
-      <Detalhes aberto={editando}>
+      <Detalhes aberto={editando} semEtapa={T.comOrcamento}>
       {!editando && !T.agenda && (
         <Campo rotulo="Início"><input type="date" value={f.inicio} onChange={(e) => u("inicio", e.target.value)} /></Campo>
       )}
 
-      <div className="campo">
-        <span>Em que pé está</span>
-        <div className="chips">
-          {T.etapas.map((s) => <Chip key={s} cor={STATUS_COR[s]} ativo={f.status === s} onClick={() => escolherStatus(s)}>{T.status[s]}</Chip>)}
-        </div>
-        {f.status === "Validação" && <small>Com o cliente: o prazo fica suspenso e não conta como atraso.</small>}
-      </div>
+      {!T.comOrcamento && escolhaDaEtapa}
 
       {f.status === "Ajustes" && (
-        <Campo rotulo="Prazo do ajuste"><input type="date" value={f.prazo_ajuste} onChange={(e) => u("prazo_ajuste", e.target.value)} /></Campo>
+        <Campo rotulo={T.comOrcamento ? "Data do retorno" : "Prazo do ajuste"}><input type="date" value={f.prazo_ajuste} onChange={(e) => u("prazo_ajuste", e.target.value)} /></Campo>
       )}
 
       {mostraHoras && (
@@ -151,20 +161,24 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, dataSu
           : <button type="button" className="botao fantasma" onClick={() => voltar("/projetos")}>Cancelar</button>}
       </div>
 
-      {pedirAjuste && (
+      {pedirAjuste && !T.perguntas?.retorno && (
         <PedirPrazoAjuste projeto={f.projeto} atual={f.prazo_ajuste}
           onConfirmar={(data) => { setF((p) => ({ ...p, status: "Ajustes", prazo_ajuste: data })); setPedirAjuste(false); }}
           onCancelar={() => setPedirAjuste(false)} />
+      )}
+      {pedirAjuste && T.perguntas?.retorno && (
+        <Quando qual="retorno" pergunta={T.perguntas.retorno} f={f} onCancelar={() => setPedirAjuste(false)}
+          onConfirmar={(m) => { setF((p) => ({ ...p, status: "Ajustes", ...m })); setPedirAjuste(false); }} />
       )}
     </form>
   );
 }
 
-function Detalhes({ aberto, children }) {
+function Detalhes({ aberto, semEtapa, children }) {
   if (aberto) return children;
   return (
     <details className="mais-detalhes">
-      <summary>Mais detalhes <small>etapa, pagamento, nota e observações</small></summary>
+      <summary>Mais detalhes <small>{semEtapa ? "" : "etapa, "}pagamento, nota e observações</small></summary>
       <div className="mais-detalhes-corpo">{children}</div>
     </details>
   );

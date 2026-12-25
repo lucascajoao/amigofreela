@@ -6,7 +6,7 @@ import { diasDeTeste, hojeISO } from "./lib/prazos.js";
 import { ir, lerRota, useRota, voltar } from "./lib/rota.js";
 import { useTema } from "./lib/tema.js";
 import { problemaSenha } from "./lib/validacao.js";
-import { TermosProvider, cap, daProfissao, novo, termos, termosDoPerfil, trocaLiberadaEm } from "./lib/profissoes.js";
+import { TermosProvider, cap, comPref, daProfissao, faltaPerguntarSaude, novo, prefDe, retornoGratis, termos, termosDoPerfil, trocaLiberadaEm } from "./lib/profissoes.js";
 import CartaoNomes from "./components/Nomes.jsx";
 import { Avatar, Carregando, Esqueleto, Folha, FolhaSemanas, GestosContext, Icone, Marca, SemanasSeguidas, Toast, querMovimento, useConfirmar } from "./components/ui.jsx";
 import { FolhaCobrar } from "./components/Cobrar.jsx";
@@ -36,6 +36,7 @@ import CartaoLembretes, { mostrarLembretes } from "./components/Lembretes.jsx";
 import CartaoEmails from "./components/EmailAvisos.jsx";
 import JanelaNovidades from "./components/Novidades.jsx";
 import { marcarNovidades, mostrarNovidades } from "./lib/novidades.js";
+import { FolhaSaude, juntarSaude } from "./components/PerguntasSaude.jsx";
 import { FolhaDuplicar } from "./components/Duplicar.jsx";
 import { AjusteHora, ConviteHora, FolhaHoras } from "./components/Hora.jsx";
 import Hora from "./telas/Hora.jsx";
@@ -142,6 +143,7 @@ function Principal({ sb, sessao, tema, onTema }) {
   const [duplicando, setDuplicando] = useState(null);
   const fecharDuplicar = useCallback(() => setDuplicando(null), []);
   // Modo "Quanto vale a sua hora?": convite (uma vez) e a pergunta das horas ao finalizar.
+  const [saudeVista, setSaudeVista] = useState(false); // fechou as perguntas da saúde nesta visita
   const [conviteRespondido, setConviteRespondido] = useState(false);
   const instalarJaVista = useRef(janelaJaMostrada());
   const [pedindoHoras, setPedindoHoras] = useState(null);
@@ -227,7 +229,7 @@ function Principal({ sb, sessao, tema, onTema }) {
     if (!dados?.perfil?.nome || dados.semConexao || dados.pendentes || completando.current) return;
     completando.current = true;
     (async () => {
-      const novas = await completar(dados.freelas.filter(daProfissao(dados.perfil.profissao)));
+      const novas = await completar(dados.freelas.filter(daProfissao(dados.perfil.profissao)), undefined, termos(dados.perfil.profissao).inicial);
       if (!novas.length) { completando.current = false; return; }
       await api.completarSerie(sb, novas);
       await carregar();
@@ -319,8 +321,8 @@ function Principal({ sb, sessao, tema, onTema }) {
 
   if (!perfil?.nome) {
     return (
-      <Onboarding nomeSugerido={sessao.user.user_metadata?.full_name || sessao.user.user_metadata?.name || ""} onConcluir={async ({ nome, tratamento, profissao, regime, clientes: novos }) => {
-        await api.salvarPerfil(sb, userId, { nome, profissao, regime, ...(tratamento ? { tratamento } : {}) });
+      <Onboarding nomeSugerido={sessao.user.user_metadata?.full_name || sessao.user.user_metadata?.name || ""} onConcluir={async ({ nome, tratamento, profissao, regime, termos: nomes, clientes: novos }) => {
+        await api.salvarPerfil(sb, userId, { nome, profissao, regime, ...(tratamento ? { tratamento } : {}), ...(nomes ? { termos: nomes } : {}) });
         for (const c of novos) await api.salvarCliente(sb, c);
         marcarNovidades();
         await carregar();
@@ -349,12 +351,19 @@ function Principal({ sb, sessao, tema, onTema }) {
   }
   const onPago = (f) => otimista(f, { pago: !f.pago, pago_em: f.pago ? null : hojeISO() }, () => api.marcarPago(sb, f.id, !f.pago),
     () => (f.pago ? avisar("Pagamento desmarcado") : comemorar("Pagamento registrado")));
-  const onStatus = (f, status, prazoAjuste) => otimista(f, { status, status_desde: hojeISO(), ...(prazoAjuste ? { prazo_ajuste: prazoAjuste } : {}) },
-    () => api.mudarStatus(sb, f.id, status, prazoAjuste),
+  // Retorno sem valor não tem o que cobrar: realizado, já fica resolvido (e volta atrás junto).
+  const pagoDoGratis = (f, status) => (!retornoGratis(T, f) || !!f.pago === (status === "Finalizado") ? {}
+    : status === "Finalizado" ? { pago: true, pago_em: hojeISO() } : { pago: false, pago_em: "" });
+  // junto: o que mais muda com a etapa (data, horário e início de um serviço).
+  function onStatus(f, status, prazoAjuste, junto = {}) {
+    const extra = { ...junto, ...pagoDoGratis(f, status) };
+    return otimista(f, { status, status_desde: hojeISO(), ...(prazoAjuste ? { prazo_ajuste: prazoAjuste } : {}), ...extra },
+    () => api.mudarStatus(sb, f.id, status, prazoAjuste, extra),
     () => {
       (status === "Finalizado" ? comemorar : avisar)(`Agora: ${T.status[status]}`);
       if (status === "Finalizado" && minimoHora && f.valor > 0 && !f.horas) setPedindoHoras(f);
     });
+  }
   async function salvarHoras(f, horas) {
     const ok = await otimista(f, { horas }, () => api.salvarHoras(sb, f.id, horas), () => avisar(horas ? `Anotado: ${fmtHoras(horas)}` : "Horas tiradas"));
     if (ok) setPedindoHoras(null);
@@ -377,7 +386,9 @@ function Principal({ sb, sessao, tema, onTema }) {
       ? "Elas vão para a lista de cobrança, menos as que já foram pagas. Se alguma não aconteceu, exclua antes."
       : "Eles vão para a lista de cobrança, menos os que já foram pagos. Se algum não aconteceu, exclua antes.", sim: "Marcar" });
     if (!sim) return;
-    await executar(async () => { await api.mudarStatusDeVarios(sb, lista.map((f) => f.id), "Finalizado"); return true; }, `${n} ${n === 1 ? T.item : T.itens}: ${feito}${n === 1 ? "" : "s"}`);
+    await executar(async () => { await api.mudarStatusDeVarios(sb, lista.map((f) => f.id), "Finalizado");
+      for (const f of lista) if (retornoGratis(T, f) && !f.pago) await api.marcarPago(sb, f.id, true);
+      return true; }, `${n} ${n === 1 ? T.item : T.itens}: ${feito}${n === 1 ? "" : "s"}`);
   }
 
   // Pergunta se a mudança vale só para esta ou também para as próximas. null = desistiu.
@@ -418,7 +429,7 @@ function Principal({ sb, sessao, tema, onTema }) {
     ir(ehSerie(f) ? "/hoje" : "/projetos", { substituir: true });
     if (alcance === "uma") {
       return excluirComDesfazer(f.id, `${cap(T.item)} excluíd${T.g}`, async () => {
-        const seguinte = aberta ? await reporUltima(freelas, f) : [];
+        const seguinte = aberta ? await reporUltima(freelas, f, T.inicial) : [];
         if (seguinte.length) await api.completarSerie(sb, seguinte);
         await api.excluirFreela(sb, f.id);
       });
@@ -432,7 +443,7 @@ function Principal({ sb, sessao, tema, onTema }) {
   async function onPararRepeticao(f) {
     const saem = proximas(freelas, f);
     const a = T.g === "a";
-    const sim = await confirmar({ titulo: "Parar de repetir?", texto: `${saem.length ? `${a ? "As próximas" : "Os próximos"} (${saem.length}) saem da agenda. ` : ""}${a ? "Esta fica, e as que já foram dadas ou pagas também." : "Este fica, e os que já foram realizados ou pagos também."}`, sim: "Parar de repetir", nao: "Voltar" });
+    const sim = await confirmar({ titulo: "Parar de repetir?", texto: `${saem.length ? `${a ? "As próximas" : "Os próximos"} (${saem.length}) saem da agenda. ` : ""}${a ? `Esta fica, e as que já foram ${T.status.Finalizado.toLowerCase()}s ou pagas também.` : `Este fica, e os que já foram ${T.status.Finalizado.toLowerCase()}s ou pagos também.`}`, sim: "Parar de repetir", nao: "Voltar" });
     if (!sim) return;
     const acao = () => api.encerrarSerie(sb, saem.map((x) => x.id), encerrar(freelas, saem, new Set([f.serie_id])));
     if (!saem.length) return executar(async () => { await acao(); return true; }, "Não repete mais");
@@ -480,6 +491,9 @@ function Principal({ sb, sessao, tema, onTema }) {
 
   async function salvarProjeto(f, repeticao) {
     const primeiro = !f.id && todosFreelas.length === 0;
+    // Um retorno que era sem cobrança e ganhou valor volta a ter o que receber.
+    const era = f.id && freelas.find((x) => x.id === f.id);
+    if (era && era.pago && f.pago && retornoGratis(T, era) && !retornoGratis(T, f)) f = { ...f, pago: false, pago_em: "" };
     if (repeticao) return salvarRepetindo(f, repeticao, primeiro);
     const antes = f.id && ehSerie(f) ? freelas.find((x) => x.id === f.id) : null;
     if (antes && oQueMudou(antes, f).algo) {
@@ -502,7 +516,7 @@ function Principal({ sb, sessao, tema, onTema }) {
 
   // Marca uma vez e o app marca as outras. Se a aula já existe, ela vira a primeira.
   async function salvarRepetindo(f, repeticao, primeiro) {
-    const linhas = await linhasDaRepeticao(f, montarRepeticao(f.prazo, f.hora, repeticao));
+    const linhas = await linhasDaRepeticao(f, montarRepeticao(f.prazo, f.hora, repeticao), undefined, T.inicial);
     if (!linhas.length) return false;
     const { serie_id, serie_dia, serie_regra } = linhas[0];
     const esta = { ...f, serie_id, serie_dia, serie_regra };
@@ -558,7 +572,7 @@ function Principal({ sb, sessao, tema, onTema }) {
 
   async function importar(file) {
     let itens;
-    try { itens = linhasParaFreelas(lerCSV(await file.text())); }
+    try { itens = linhasParaFreelas(lerCSV(await file.text()), T.inicial); }
     catch (err) { return avisar(err.message, true); }
     if (!itens.length) return avisar("Nenhum projeto encontrado na planilha.", true);
     const sim = await confirmar({ titulo: `Importar ${itens.length} ${itens.length === 1 ? T.item : T.itens}?`, texto: `Os ${T.clientes} que ainda não existem são criados automaticamente.`, sim: "Importar" });
@@ -602,7 +616,7 @@ function Principal({ sb, sessao, tema, onTema }) {
     ? <FormProjeto key={freela.id} inicial={freela} comHoras={!!minimoHora} clientes={clientes} onNovoCliente={novoCliente} onSalvar={salvarProjeto} repetindo={ehSerie(freela) && repeteAinda(freelas, freela)} />
     : <Projeto f={null} />;
   else if (tela === "projeto") conteudo = <Projeto f={freela} cliente={clientesPorId[freela?.client_id]} nota={notasPorId[freela?.nota_id]} onStatus={onStatus} onPago={onPago} onNF={onNF} onExcluir={onExcluirProjeto} onDuplicar={setDuplicando} onCobrar={setCobrando} minimoHora={minimoHora} onHoras={setPedindoHoras} freelas={freelas} onPararRepeticao={onPararRepeticao} />;
-  else if (tela === "novo") conteudo = <FormProjeto key={rota.params.primeiro ? "primeiro" : "novo"} primeiro={!!rota.params.primeiro} comHoras={!!minimoHora} clientes={clientes} clienteSugerido={rota.params.cliente} dataSugerida={rota.params.data} onNovoCliente={novoCliente} onSalvar={salvarProjeto} />;
+  else if (tela === "novo") conteudo = <FormProjeto key={rota.params.primeiro ? "primeiro" : rota.params.retorno ? "retorno" : "novo"} primeiro={!!rota.params.primeiro} comHoras={!!minimoHora} clientes={clientes} clienteSugerido={rota.params.cliente} dataSugerida={rota.params.data} nomeSugerido={rota.params.retorno && T.temRetorno ? "Retorno" : ""} onNovoCliente={novoCliente} onSalvar={salvarProjeto} />;
   else if (tela === "notas") conteudo = <Notas notas={notas} freelas={freelas} clientesPorId={clientesPorId} onExportar={() => setExportando(true)} />;
   else if (tela === "nota") conteudo = id === "nova" || notasPorId[id]
     ? <FormNota key={id} nota={notasPorId[id]} freelas={freelas} clientes={clientes} clientesPorId={clientesPorId} clienteSugerido={rota.params.cliente} onSalvar={salvarNota} onExcluir={excluirNota} />
@@ -638,6 +652,17 @@ function Principal({ sb, sessao, tema, onTema }) {
     conteudo = <Hoje key={T.id} onStatus={onStatus} onConfirmarTodas={confirmarTodas} perfil={perfil} freelas={freelas} clientesPorId={clientesPorId} onPago={onPago} onImportar={() => arquivo.current?.click()}
       semanas={freelas.length > 0 && <SemanasSeguidas selo seq={semanas} onAbrir={() => setVerSemanas(true)} />}
       destaque={cartaoPesquisa || cartaoRetro || <CartaoInstalar />} />;
+  }
+
+  // Quem é da saúde e ainda não respondeu: pergunta uma vez, em Hoje ou logo depois de trocar no Perfil.
+  const perguntarSaude = novidades === "nao" && !saudeVista && (tela === "hoje" || tela === "perfil") && !pesquisaAberta && !feedbackAberto && faltaPerguntarSaude(perfil);
+  function pularSaude() {
+    setSaudeVista(true);
+    executar(async () => { await api.salvarPerfil(sb, userId, { termos: comPref(perfil, (p) => ({ ...p, perguntou: true })) }); return true; });
+  }
+  async function salvarSaude(r) {
+    const ok = await executar(async () => { await api.salvarPerfil(sb, userId, { termos: comPref(perfil, (p) => juntarSaude(p, r)) }); return true; }, "Pronto, do seu jeito");
+    if (ok) setSaudeVista(true);
   }
 
   const reserva = tela === "cliente" ? "/clientes" : ["perfil", "painel", "agenda"].includes(tela) ? "/hoje" : tela === "nota" ? "/notas" : tela === "hora" ? "/dinheiro" : acao === "editar" ? `/projeto/${id}` : "/projetos";
@@ -724,8 +749,11 @@ function Principal({ sb, sessao, tema, onTema }) {
       {novidades === true && !pesquisaAberta && !feedbackAberto && (
         <JanelaNovidades regime={perfil.regime} onFechar={fecharNovidades} onVerEmails={() => ir("/perfil")} onFeedback={abrirFeedback} />
       )}
-      {novidades === "nao" && !pesquisaAberta && !feedbackAberto && <JanelaInstalar />}
-      {novidades === "nao" && !conviteRespondido && tela === "hoje" && !pesquisaAberta && !feedbackAberto && mostrarConviteHora(perfil) && (
+      {perguntarSaude && (
+        <FolhaSaude pref={prefDe(perfil)} onFechar={pularSaude} onPular={pularSaude} onSalvar={salvarSaude} />
+      )}
+      {novidades === "nao" && !perguntarSaude && !pesquisaAberta && !feedbackAberto && <JanelaInstalar />}
+      {novidades === "nao" && !perguntarSaude && !conviteRespondido && tela === "hoje" && !pesquisaAberta && !feedbackAberto && mostrarConviteHora(perfil) && (
         <ConviteHora tratamento={perfil.tratamento} instalarJaVista={instalarJaVista.current} onAceitar={() => responderConvite(true)} onRecusar={() => responderConvite(false)} />
       )}
       {pedindoHoras && minimoHora > 0 && (
@@ -742,8 +770,8 @@ function Principal({ sb, sessao, tema, onTema }) {
         <Folha titulo="Pronto, está anotado" onFechar={() => setPrimeiroFeito(false)}>
           <p>Daqui para frente o app cuida disso com você:</p>
           <ul className="lista-aha">
-            <li><b>Perto do prazo,</b> {T.g === "a" ? "ela" : "ele"} aparece em Hoje para você não esquecer.</li>
-            <li><b>Quando entregar,</b> arraste o cartão para o lado ou toque nele para avançar a etapa.</li>
+            <li><b>{T.comOrcamento ? "Perto do dia," : "Perto do prazo,"}</b> {T.g === "a" ? "ela" : "ele"} aparece em Hoje para você não esquecer.</li>
+            <li><b>{T.comOrcamento ? "Quando concluir," : "Quando entregar,"}</b> arraste o cartão para o lado ou toque nele para avançar a etapa.</li>
             <li><b>Quando o dinheiro cair,</b> toque em “Recebi” e o app soma tudo para você.</li>
           </ul>
           <div className="botoes pilha"><button type="button" className="botao" data-fechar onClick={() => setPrimeiroFeito(false)}>Entendi</button></div>

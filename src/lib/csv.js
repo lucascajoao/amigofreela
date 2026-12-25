@@ -1,5 +1,5 @@
 // Exportação e importação em CSV, no mesmo formato nos dois sentidos.
-import { STATUSES } from "./prazos.js";
+import { STATUSES, STATUSES_SERVICO } from "./prazos.js";
 import { lerHoras } from "./hora.js";
 
 export const CABECALHO = ["Cliente", "Projeto", "Início", "Prazo", "Prazo ajuste", "Valor", "Status", "Pago", "Pago em", "NF", "Obs", "Horas"];
@@ -79,7 +79,9 @@ export function normalizarNF(v) {
 }
 
 // Converte as linhas em projetos { cliente, projeto, ... } prontos para salvar.
-export function linhasParaFreelas(linhas) {
+// inicial: etapa de quem não diz a sua. As etapas de serviço só valem para quem presta serviços.
+export function linhasParaFreelas(linhas, inicial = "Em processo") {
+  const aceitas = STATUSES_SERVICO.includes(inicial) ? [...STATUSES, ...STATUSES_SERVICO] : STATUSES;
   const [cab, ...resto] = linhas;
   const idx = (nome) => cab.findIndex((c) => c.trim().toLowerCase() === nome.toLowerCase());
   const col = Object.fromEntries(CABECALHO.map((c) => [c, idx(c)]));
@@ -96,7 +98,7 @@ export function linhasParaFreelas(linhas) {
         prazo: dataISO(get(l, "Prazo")),
         prazo_ajuste: dataISO(get(l, "Prazo ajuste")),
         valor: numero(get(l, "Valor")),
-        status: STATUSES.includes(st) ? st : st === "Finalizado" ? "Finalizado" : "Em processo",
+        status: aceitas.includes(st) ? st : inicial,
         pago: /^(sim|s|true|1|pago)$/i.test(get(l, "Pago")),
         pago_em: dataISO(get(l, "Pago em")),
         nf: normalizarNF(get(l, "NF")),
