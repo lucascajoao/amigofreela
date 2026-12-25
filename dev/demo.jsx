@@ -60,6 +60,7 @@ if (!params.has("vazio")) {
     await fixo("c", "Sessão", 200, 5, "11:00", false); await fixo("d", "Sessão", 220, 4, "18:00", true, "quinzena");
     await fixo("b", "Supervisão", 180, 5, "14:00", true);
   } else if (psi) {
+    const nomeSaude = params.get("espec") === "medicina" ? "Consulta" : "Sessão semanal";
     sb.db.tables.clients.push(cli("a", "M. S.", "#F5A03A"), cli("b", "J. R.", "#B9A2F2"), cli("c", "L. C.", "#5CCDC1"));
     sb.db.tables.freelances.push(
       f("1", "a", "Sessão semanal", 220, "Em processo", dia(1), { hora: "09:00" }),
