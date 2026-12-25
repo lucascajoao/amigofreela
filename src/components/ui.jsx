@@ -434,7 +434,7 @@ export function Contador({ valor, formatar = (v) => String(Math.round(v)), durac
     const ini = performance.now();
     let quadro;
     const passo = (t) => {
-      const p = Math.min(1, (t - ini) / duracao);
+      const p = Math.max(0, Math.min(1, (t - ini) / duracao));
       const suave = 1 - (1 - p) ** 3;
       setMostrado(de + (valor - de) * suave);
       if (p < 1) quadro = requestAnimationFrame(passo);

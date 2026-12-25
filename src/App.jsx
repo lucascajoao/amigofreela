@@ -386,7 +386,7 @@ function Principal({ sb, sessao, tema, onTema }) {
     if (!frente.length && !irmaos.length) return Promise.resolve("uma");
     const a = T.g === "a";
     const opcoes = [{ id: "uma", rotulo: a ? "Só esta" : "Só este", dica: a ? "As outras continuam como estão." : "Os outros continuam como estão." }];
-    if (frente.length) opcoes.push({ id: "proximas", rotulo: a ? "Esta e as próximas" : "Este e os próximos", dica: `${cap(textoRepete(f))}. O que já foi ${T.status.Finalizado.toLowerCase()} ou pago não muda.` });
+    if (frente.length) opcoes.push({ id: "proximas", rotulo: a ? "Esta e as próximas" : "Este e os próximos", dica: `${cap(textoRepete(f))}. ${a ? "As passadas e as já pagas não mudam." : "Os passados e os já pagos não mudam."}` });
     if (irmaos.length) opcoes.push({ id: "todas", rotulo: a ? "Esta e as próximas, nos outros dias também" : "Este e os próximos, nos outros dias também", dica: `Todos os horários fixos de ${clientesPorId[f.client_id]?.nome || T.cliente}.` });
     return new Promise((resolve) => setEscolha({ titulo, texto, perigo, opcoes, resolve }));
   }
