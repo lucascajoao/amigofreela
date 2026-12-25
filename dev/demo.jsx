@@ -106,3 +106,5 @@ if (!params.has("vazio")) {
 }
 
 ReactDOM.createRoot(document.getElementById("root")).render(<App sb={sb} />);
+// ?w=390: limita a largura, para conferir em celular estreito.
+if (params.has("w")) { const s = document.createElement("style"); s.textContent = `body,.navegacao{width:${Number(params.get("w"))}px}`; document.head.append(s); }
