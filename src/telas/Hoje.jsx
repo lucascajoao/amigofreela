@@ -42,6 +42,7 @@ export default function Hoje({ perfil, freelas, clientesPorId, onPago, onStatus,
         {freelas.length > 0 && <p className="lead">{frase}</p>}
         {semanas || null}
       </header>
+      {freelas.length > 0 && <Agenda freelas={freelas} clientesPorId={clientesPorId} diaInicial={diaAgenda} onStatus={onStatus} onPago={onPago} />}
       {destaque}
 
       {freelas.length === 0 ? (
@@ -61,8 +62,6 @@ export default function Hoje({ perfil, freelas, clientesPorId, onPago, onStatus,
         </section>
       ) : (
         <>
-          <Agenda freelas={freelas} clientesPorId={clientesPorId} diaInicial={diaAgenda} onStatus={onStatus} onPago={onPago} />
-
           <div className="placar">
             <button type="button" onClick={() => ir("/dinheiro")}><strong className="tom-cobrar"><Contador valor={aReceber} formatar={brlCurto} /></strong><span>A receber</span></button>
             <button type="button" onClick={() => ir("/projetos?f=atrasados")}><strong className={atrasados.length ? "tom-atraso" : ""}>{atrasados.length}</strong><span>{T.agenda ? "Para confirmar" : "Atrasados"}</span></button>
@@ -83,7 +82,7 @@ export default function Hoje({ perfil, freelas, clientesPorId, onPago, onStatus,
                     ? <p className="vazio">Tudo que já passou está marcado.</p>
                     : (
                       <>
-                        <p className="dica">Já {atrasados.length === 1 ? "passou" : "passaram"} da data. {T.g === "a" ? "Foram dadas" : "Aconteceram"}? Marque para o app saber o que cobrar.</p>
+                        <p className="dica">{atrasados.length === 1 ? `Já passou da data. ${T.g === "a" ? "Foi dada" : "Aconteceu"}?` : `Já passaram da data. ${T.g === "a" ? "Foram dadas" : "Aconteceram"}?`} Marque para o app saber o que cobrar.</p>
                         <div className="lista-projetos">{atrasados.slice(0, MOSTRAR).map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} semSelo />)}</div>
                         <button type="button" className="botao linha pequeno confirmar-todas" onClick={() => onConfirmarTodas(atrasados)}>
                           <Icone nome="check" /> {atrasados.length === 1 ? `Marcar como ${T.status.Finalizado.toLowerCase()}` : `Marcar ${atrasados.length} como ${T.status.Finalizado.toLowerCase()}s`}
