@@ -1015,3 +1015,5 @@ html.com-folha body { background: var(--veu); }
 /* Perfil → Agenda no celular */
 .agenda-endereco { width: 100%; font-size: 0.85rem; }
 .lembretes .alternar { justify-self: start; }
+.lembretes .passos-instalar { list-style: decimal; margin: 0 0 0.3rem 1.3rem; font-size: 0.95rem; line-height: 1.45; }
+.lembretes .passos-instalar a { color: var(--acento); }
