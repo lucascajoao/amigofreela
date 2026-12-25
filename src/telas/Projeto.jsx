@@ -84,15 +84,15 @@ export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onEx
           <h2>E agora?</h2>
           <p>{T.explica[f.status]}</p>
           <div className="botoes pilha">
+            {T.temRetorno && f.status === "Finalizado" && (
+              <button type="button" className="botao" onClick={() => ir(`/novo?retorno=1${f.client_id ? `&cliente=${f.client_id}` : ""}`)}><Icone nome="repetir" /> Marcar retorno</button>
+            )}
             {proximosPassos(f, T).map(([status, rotulo, pergunta], i) => (
-              <button key={status} type="button" className={`botao${i || (T.comOrcamento && f.status === "Finalizado") ? " linha" : ""}`} onClick={() => passo(status, pergunta)}>
+              <button key={status} type="button" className={`botao${i || ((T.comOrcamento || T.temRetorno) && f.status === "Finalizado") ? " linha" : ""}`} onClick={() => passo(status, pergunta)}>
                 {rotulo} <Icone nome="seta" />
               </button>
             ))}
             {f.status === "Orçamento" && <button type="button" className="botao linha" onClick={() => onExcluir(f)}>Não fechou: tirar da lista</button>}
-            {T.temRetorno && f.status === "Finalizado" && (
-              <button type="button" className="botao linha" onClick={() => ir(`/novo?retorno=1${f.client_id ? `&cliente=${f.client_id}` : ""}`)}><Icone nome="repetir" /> Marcar retorno</button>
-            )}
           </div>
         </section>
 
