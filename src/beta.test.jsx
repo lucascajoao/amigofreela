@@ -52,7 +52,7 @@ describe("v8: pesquisa", () => {
     const sb = await entrar({ diasDeUso: 8 });
     fireEvent.click(await screen.findByRole("button", { name: "Responder" }));
     await screen.findByRole("dialog", { name: "Pesquisa rápida" });
-    expect(screen.queryByText(/R\$ 16,90/)).toBeNull(); // pergunta de preço só no 21º dia
+    expect(screen.queryByText(/R\$/)).toBeNull(); // nenhum preço aparece até a cobrança ser definida
     fireEvent.click(screen.getByRole("button", { name: "Muito desapontado" }));
     fireEvent.click(screen.getByRole("button", { name: "9" }));
     fireEvent.click(screen.getByRole("button", { name: "Enviar respostas" }));
