@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import "@fontsource/bebas-neue";
 import "@fontsource-variable/archivo";
 import "./styles.css";
+import "./acabamento.css";
 import App from "./App.jsx";
 import { instalarRelatoErros } from "./lib/erros.js";
 import { prepararInstalacao } from "./lib/instalar.js";

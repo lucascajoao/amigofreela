@@ -24,6 +24,23 @@ allprojects {
     }
 }
 
+// O plugin de lembretes pede um Java 21 instalado. Se o Java em uso for mais novo
+// (o Android Studio traz o 25), compila com ele, gerando código para o 21.
+allprojects { p ->
+    if (p.name == 'capacitor-local-notifications') {
+        p.afterEvaluate {
+            def javaEmUso = JavaVersion.current().majorVersion as int
+            if (javaEmUso > 21) {
+                p.extensions.getByName('kotlin').jvmToolchain(javaEmUso)
+                p.tasks.matching { it.name.startsWith('compile') && it.name.endsWith('Kotlin') }.configureEach { t ->
+                    def tipo = t.class.classLoader.loadClass('org.jetbrains.kotlin.gradle.dsl.JvmTarget')
+                    t.compilerOptions.jvmTarget.set(tipo.getField('JVM_21').get(null))
+                }
+            }
+        }
+    }
+}
+
 task clean(type: Delete) {
     delete rootProject.buildDir
 }

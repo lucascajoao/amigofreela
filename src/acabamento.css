@@ -1,0 +1,54 @@
+/* Acabamento do app (só do app: o site de divulgação não carrega este arquivo).
+   Vem depois de styles.css e suaviza o visual da v6: cantos levemente redondos,
+   cartões claros e nada torto. As cores por cliente e a Bebas Neue continuam.
+   Etapa do projeto é só a palavra colorida, sem etiqueta em volta. */
+:root { --r: 12px; --r2: 9px; --t: 5px; --barra: 4.7rem; --suave: 0 1px 2px rgba(60,35,10,.07); }
+:root[data-tema="papel"] { --cartao: #fcf7ee; --linha-forte: rgba(43,29,18,.22); --tinta-3: rgba(43,29,18,.62); }
+:root[data-tema="noite"] { --cartao: #1f1812; --linha-forte: rgba(246,238,227,.24); --tinta-3: rgba(246,238,227,.58); --suave: none; }
+h1,h2,h3,h4 { letter-spacing: .015em; line-height: 1; }
+.olho { font-family: var(--texto); font-size: .92rem; } .vazio,.vitrine .lead,.painel-texto,.cartao-pesquisa p:last-child { font-family: var(--texto); font-size: 1rem; }
+.titulo,.inicio .titulo { font-size: clamp(2.4rem, 10.5vw, 3.4rem); } .titulo.pequeno,.detalhe .titulo { font-size: clamp(2.1rem, 9vw, 3rem); }
+.secao { margin-top: 1.9rem; } .secao-cabeca { border: 0; padding: 0; margin-bottom: .65rem; } .secao-cabeca h2,.agenda-topo h2,.compacta .agenda-topo h2 { font-size: 1.55rem; } .ligacao { text-decoration: none; }
+/* topo e barra */
+.topo { border: 0; top: env(safe-area-inset-top); padding-top: .65rem; } .faixa-teste { border: 0; }
+/* Relógio e bateria do celular ficam sobre uma tira lisa, nunca sobre o conteúdo. */
+.principal { padding-top: env(safe-area-inset-top); }
+.app::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top); background: var(--fundo); z-index: 25; }
+.vitrine { padding-top: calc(2rem + env(safe-area-inset-top)); } .passos-tela { padding-top: calc(1.4rem + env(safe-area-inset-top)); }
+.avatar { border: 0; border-radius: 10px; }
+.navegacao { background: var(--cartao); box-shadow: 0 -4px 18px rgba(60,35,10,.06); padding: 0 .4rem calc(.45rem + env(safe-area-inset-bottom)); align-items: center; }
+.navegacao a { position: relative; padding: .75rem 0 .2rem; gap: .25rem; font-size: 1rem; }
+.navegacao a[aria-current="page"] { color: var(--acento); } .navegacao a[aria-current="page"] span { background: none; color: inherit; padding: 0; transform: none; } .navegacao a[aria-current="page"]::before { content: ""; position: absolute; top: 0; left: 50%; width: 2.2rem; height: 3px; margin-left: -1.1rem; background: var(--acento); border-radius: 0 0 3px 3px; }
+.navegacao .mais,.navegacao .mais:active { transform: none; } .navegacao .mais { width: 3.2rem; height: 3.2rem; margin: .35rem 0 0; border-radius: 14px; box-shadow: none; }
+/* controles */
+.botao { border-radius: var(--r2); border-width: 1.5px; } .botao.linha { border-color: var(--linha-forte); } .botao.pequeno { min-height: 2.75rem; }
+.icone-botao,.rapido,.seletor,.quantas,.alternar,.troca,.chip,.entrada,.campo input,.campo select,.campo textarea { border-radius: var(--r2); } .alternar,.troca,.quantas { overflow: hidden; } .rapido { min-height: 2.4rem; }
+.entrada,.campo input,.campo select,.campo textarea,.seletor,.chip { background: var(--cartao); } .chip[aria-pressed="true"] { background: var(--cor, var(--acento)); }
+.abas-entrada { border-bottom-width: 1px; } .abas-entrada button[aria-pressed="true"] { box-shadow: inset 0 -3px 0 var(--acento); }
+/* cor do cliente continua mandando */
+main .lista-projetos { gap: .55rem; border-top: 0 !important; } .deslize,.deslize-fundo { border-radius: var(--r); }
+.cartao { background: var(--cartao); border: 0; border-radius: var(--r); padding: .95rem 1rem .95rem 1.25rem; box-shadow: var(--suave); overflow: hidden; } .cartao:hover,.deslize.ativo .cartao { background: var(--cartao); } .cartao::before { top: 0; bottom: 0; width: 6px; }
+.cartao .cliente { font-size: .76rem; } .cartao .valor { font-size: 1.5rem; }
+/* situacao: palavra na cor da etapa, sem etiqueta em volta */
+.selo { border: 0; padding: 0; font-size: .76rem; } .cartao .rodape .selo { padding-left: .8rem; border-left: 1px solid var(--linha-forte); border-color: var(--linha-forte); } .cartao .rodape .selo:first-child { padding-left: 0; border-left: 0; }
+.cliente-cartao { background: var(--cartao); border-radius: var(--r); box-shadow: var(--suave); overflow: hidden; position: relative; border-top: 0; padding: 1.25rem 1.1rem 1rem; } .cliente-cartao::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; background: var(--cor); } .cliente-cartao h3 { font-size: 1.75rem; } .cliente-novo { border-radius: var(--r); border-width: 1.5px; }
+/* blocos */
+.inicio-receber { background: var(--cartao); border: 0; border-radius: var(--r); box-shadow: var(--suave); padding: .7rem 1rem; } .semanas-selo { border-radius: var(--r2); background: var(--cartao); box-shadow: var(--suave); }
+.agenda-grade,.compacta .agenda-grade { border: 0; background: var(--cartao); border-radius: var(--r); box-shadow: var(--suave); padding: .5rem .35rem; } .agenda-cab { border: 0; } .agenda-dia,.compacta .agenda-dia { border: 0; border-radius: 8px; } .agenda-dia[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--acento); } .agenda-dia.hoje b { text-decoration: none; } .agenda-marcas i { border-radius: 2px; }
+.agenda-lista { gap: .45rem; } .agenda-item,.agenda-item:last-child { border: 0; border-left: 6px solid var(--cor, var(--acento)); background: var(--cartao); border-radius: var(--r2); box-shadow: var(--suave); padding-right: .6rem; }
+.boas-vindas,.passo-box,.plano-box,.cartao-pesquisa,.previsao,.aviso,.total-nota,.painel-leva { background: var(--cartao); border-radius: var(--r); box-shadow: var(--suave); transform: none; overflow: hidden; }
+.previsao { border-left: 0; margin-bottom: 1.6rem; } .passo-box { border-left-width: 6px; } .placar,.pares { border-width: 1px; border-color: var(--linha-forte); }
+.etapas { border: 0; background: var(--cartao); border-radius: var(--r2); overflow: hidden; box-shadow: var(--suave); } .etapa.agora { transform: none; box-shadow: none; }
+.grafico { border-bottom-width: 1px; } .barra-mes .pilha > * { border-radius: 4px; } .barra-mes[aria-pressed="true"] .mes { transform: none; border-radius: var(--t); }
+.devedores li { background: var(--cartao); border: 0; border-radius: var(--r2); overflow: hidden; margin-bottom: .45rem; padding: .8rem 1rem .8rem 1.25rem; box-shadow: var(--suave); } .devedores li::before { top: 0; bottom: 0; width: 6px; }
+.profissoes button,.temas button { border-radius: var(--r2); background-clip: padding-box; } .profissoes button { background: var(--cartao); } .cores button { border-radius: var(--r2); } .cores button[aria-pressed="true"] { transform: none; }
+.folha { border-top: 0; border-radius: 18px 18px 0 0; } .folha h2 { font-size: 1.9rem; } .toast { border-radius: var(--r2); } .vitrine h1 em.carimbo { border-radius: 6px; transform: none; }
+.semana-dia,.semana-item { border-radius: var(--r2); }
+.cartao-retro { border-radius: var(--r); }
+.coluna { border-radius: var(--r); overflow: hidden; } .coluna .cartao { border: 0; }
+@media (min-width: 700px) { .folha { border-radius: 18px; } }
+@media (min-width: 900px) {
+  .topo { top: 0; padding-top: .8rem; } .vitrine { padding-top: 3.5rem; }
+  .lateral nav a { border-radius: var(--r2); } .lateral nav a[aria-current="page"] { transform: none; }
+  .agenda-marcas i { border-radius: 0; }
+}

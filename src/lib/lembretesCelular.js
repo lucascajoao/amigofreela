@@ -54,6 +54,9 @@ export async function agendarLembretes(lista) {
       title: l.titulo,
       body: l.texto,
       schedule: { at: l.quando, allowWhileIdle: true },
+      // Sem hora cravada: pedir hora exata faz o Android tirar a pessoa do app e
+      // abrir "Alarmes e lembretes" nas configurações. O aviso pode atrasar um pouco.
+      isExactNotification: false,
       extra: { rota: l.rota, freelaId: l.freelaId || null },
       ...(l.acao ? { actionTypeId: l.acao } : {}),
     })),
