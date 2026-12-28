@@ -66,7 +66,8 @@ npm run build     # build de produção
 Quem envia é o servidor, pelo Resend, a partir de `avisos@amigofreela.com.br`. Os e-mails mostram só quantidades e datas ("Hoje: 2 entregas", "1 projeto com atraso"), porque nomes e valores chegam cifrados e o servidor não consegue abrir. Todo e-mail tem o link "Parar de receber".
 
 Para quem usa o app (no máximo um por dia; cada um liga e desliga em Perfil → E-mails, todos começam ligados):
-- **Resumo** a cada 2 ou 3 dias, num horário sorteado dentro da faixa da pessoa (padrão 8h às 20h, fuso de São Paulo).
+- **Intervalo:** pelo menos 3 dias entre um e-mail automático e outro (v23). O aviso de prazo não espera.
+- **Resumo** a cada 3 dias ou mais, num horário sorteado dentro da faixa da pessoa (padrão 8h às 20h, fuso de São Paulo).
 - **Aviso de prazo** quando um prazo cai hoje ou amanhã, logo no começo da faixa. Cada prazo avisa uma vez. Se cai no dia do resumo, o resumo sai mais cedo e já fala do prazo.
 - **Lembrete de lançar**, simpático, quando passa uma semana sem nada novo (ou 3 dias depois de criar a conta sem nada lançado). Vai no lugar do resumo, no máximo uma vez por semana.
 
@@ -76,6 +77,7 @@ Para quem pediu o beta (das 9h às 20h):
 
 Peças:
 - `supabase/migracao-emails.sql` — tabelas `email_avisos` e `email_prazos_avisados`, colunas novas em `beta_pedidos`, as regras de quem recebe o quê e a senha do relógio (criada no cofre, ninguém copia).
+- `supabase/migracao-v23.sql` — o intervalo mínimo de 3 dias. Rodar depois de qualquer migração anterior que recrie `pegar_emails_auto` ou `pegar_emails_do_momento`.
 - `supabase/functions/emails/` — manda os e-mails e atende o link "Parar de receber" (abrir mostra um botão de confirmar).
 - `supabase/functions/_shared/emails.js` — o que cada e-mail diz (lógica pura, testada em `src/lib/emails.test.js`).
 - `supabase/agendar-emails.sql` — liga o relógio que chama a função a cada 15 minutos.
