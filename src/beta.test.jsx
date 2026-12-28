@@ -52,7 +52,7 @@ describe("v8: pesquisa", () => {
     const sb = await entrar({ diasDeUso: 8 });
     fireEvent.click(await screen.findByRole("button", { name: "Responder" }));
     await screen.findByRole("dialog", { name: "Pesquisa rápida" });
-    expect(screen.queryByText(/R\$ 16,90/)).toBeNull(); // pergunta de preço só no 21º dia
+    expect(screen.queryByText(/se custasse/)).toBeNull(); // pergunta de preço só no 21º dia
     fireEvent.click(screen.getByRole("button", { name: "Muito desapontado" }));
     fireEvent.click(screen.getByRole("button", { name: "9" }));
     fireEvent.click(screen.getByRole("button", { name: "Enviar respostas" }));
@@ -246,6 +246,21 @@ describe("v10: saúde, semana e fechamento do ano", () => {
     expect(r.meses[2]).toBe(1500);
     expect(r.total).toBe(1500);
     expect(r.anos).toContain("2024");
+  });
+});
+
+describe("preços", () => {
+  it("o Perfil mostra os três planos e a devolução em 7 dias a quem está no teste", async () => {
+    const { default: Perfil } = await import("./telas/Perfil.jsx");
+    render(<Perfil perfil={{ nome: "Ana", plano: "trial", termos: {}, trial_ends_at: new Date(Date.now() + 5 * DIA).toISOString() }} email="a@b.com" ir={() => {}} />);
+    const texto = screen.getByText(/Depois do teste/).textContent;
+    for (const p of ["R$ 22,90 por mês", "R$ 59,90 por trimestre (ou 3x de R$ 20,86, total de R$ 62,58)", "R$ 199,90 por ano (ou 12x de R$ 17,40, total de R$ 208,80)", "7 dias depois de pagar"]) expect(texto).toContain(p);
+  });
+
+  it("a pesquisa do 21º dia pergunta pelo preço novo", async () => {
+    await entrar({ diasDeUso: 22 });
+    fireEvent.click(await screen.findByRole("button", { name: "Responder" }));
+    expect(await screen.findByText(/se custasse R\$ 22,90 por mês/)).toBeTruthy();
   });
 });
 
