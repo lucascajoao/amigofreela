@@ -333,7 +333,7 @@ function Novidades({ sb, dados, agir }) {
 
   return (
     <section className="painel-secao" aria-label="Novidades por profissão">
-      <h2>Novidades por profissão</h2>
+      <h2 className="painel-titulo">Novidades por profissão</h2>
       <p className="painel-dica">Cada pessoa recebe um e-mail só, o da profissão dela. Conta parada é a que está há mais de 7 dias sem abrir o app. Nada sai sem você tocar em Enviar.</p>
       <div className="botoes">
         <button type="button" className="botao" disabled={!vao.length || ocupado || !!editando} onClick={enviar}>{vao.length ? `Enviar para ${gente(vao.length)}` : "Ninguém para enviar agora"}</button>
