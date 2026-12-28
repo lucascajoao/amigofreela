@@ -73,6 +73,7 @@ export default function Painel({ sb, perfil, onAviso }) {
         {ABAS.map(([k, r, n]) => <Chip key={k} ativo={aba === k} onClick={() => setAba(k)}>{r}{n ? <b> {n}</b> : null}</Chip>)}
       </div>
       {aba === "contas" && <ContasBeta contas={dados.contas} />}
+      {aba === "emails" && dados.novidades && <Novidades sb={sb} dados={dados.novidades} agir={agir} />}
       {aba === "emails" && <EmailsAuto sb={sb} dados={dados.emailsAuto} agir={agir} />}
       {aba === "espera" && <ListaEspera sb={sb} leva={dados.leva} pedidos={dados.pedidos} comConta={dados.resumo.emails_com_conta || []} remetente={primeiroNome(perfil.nome)} agir={agir} />}
       {aba === "feedbacks" && <Feedbacks feedbacks={dados.feedbacks} agir={agir} sb={sb} />}
@@ -248,6 +249,98 @@ function ContasBeta({ contas }) {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+// ── Novidades por profissão: quem administra revisa e manda ───────────────────
+const PUBLICOS = {
+  freela: "Freelancer", servicos: "Serviços", aulas: "Aulas", saude: "Saúde (geral)", psicologia: "Psicologia", medicina: "Medicina",
+  odontologia: "Odontologia", nutricao: "Nutrição", fisioterapia: "Fisioterapia", fonoaudiologia: "Fonoaudiologia",
+};
+const SITUACAO_ENVIO = { fila: "Na fila", enviado: "Enviado", falhou: "Não saiu" };
+
+// Junta cada texto com quem recebe; os que têm gente vêm primeiro.
+export function gruposDeNovidades({ textos = [], pessoas = [] }) {
+  return textos
+    .map((t) => ({ t, pessoas: pessoas.filter((p) => p.publico === t.publico && p.parada === t.parada) }))
+    .sort((a, b) => b.pessoas.length - a.pessoas.length || a.t.publico.localeCompare(b.t.publico) || Number(a.t.parada) - Number(b.t.parada));
+}
+export const podeReceber = (p) => p.recebe && (!p.situacao || p.situacao === "falhou");
+
+function Novidades({ sb, dados, agir }) {
+  const [editando, setEditando] = useState(null);
+  const [erro, setErro] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const grupos = gruposDeNovidades(dados);
+  const comGente = grupos.filter((g) => g.pessoas.length);
+  const semGente = grupos.filter((g) => !g.pessoas.length);
+  const vao = comGente.flatMap((g) => g.pessoas).filter(podeReceber);
+  const naFila = dados.pessoas.filter((p) => p.situacao === "fila").length;
+  const gente = (n) => `${n} ${n === 1 ? "pessoa" : "pessoas"}`;
+
+  async function fazer(fn, ok) {
+    if (ocupado) return;
+    setOcupado(true);
+    try { await agir(fn, ok); } finally { setOcupado(false); }
+  }
+  async function salvar(ev) {
+    ev.preventDefault();
+    const e = { ...editando, assunto: editando.assunto.trim(), corpo: editando.corpo.trim(), botao: editando.botao.trim() || "Abrir o AmigoFreela" };
+    if (!e.assunto || !e.corpo) { setErro("Preencha assunto e texto."); return; }
+    setErro("");
+    await fazer(() => api.salvarNovidade(sb, e), "Texto salvo");
+    setEditando(null);
+  }
+  function enviar() {
+    if (!window.confirm(`Enviar as novidades para ${gente(vao.length)}?\n\n${vao.map((p) => p.email).join("\n")}`)) return;
+    fazer(() => api.enviarNovidades(sb, dados.edicao, vao.map((p) => p.id)), "Na fila. Os e-mails saem em até 15 minutos, das 9h às 20h.");
+  }
+
+  const cartao = ({ t, pessoas }) => (
+    <li key={t.id} className="painel-item">
+      <div className="painel-topo">
+        <strong>{PUBLICOS[t.publico] || t.publico}</strong>
+        <span className="selo-simples">{t.parada ? "Conta parada" : "Usando"}</span>
+        <small>{gente(pessoas.length)}</small>
+      </div>
+      {editando?.id === t.id ? (
+        <form className="form-email-auto" onSubmit={salvar}>
+          <label>Assunto<input value={editando.assunto} maxLength={150} onChange={(e) => setEditando({ ...editando, assunto: e.target.value })} /></label>
+          <label>Texto (deixe uma linha em branco entre os parágrafos)<textarea rows={14} value={editando.corpo} maxLength={4000} onChange={(e) => setEditando({ ...editando, corpo: e.target.value })} /></label>
+          <label>Texto do botão<input value={editando.botao} maxLength={40} onChange={(e) => setEditando({ ...editando, botao: e.target.value })} /></label>
+          {erro && <p className="aviso" role="alert">{erro}</p>}
+          <div className="botoes">
+            <button type="submit" className="botao pequeno" disabled={ocupado}>Salvar texto</button>
+            <button type="button" className="botao pequeno linha" onClick={() => { setEditando(null); setErro(""); }}>Cancelar</button>
+          </div>
+        </form>
+      ) : (
+        <>
+          {pessoas.map((p) => (
+            <p key={p.id} className="painel-contato">{primeiroNome(p.nome)} · {p.email}{p.recebe ? "" : " · desligou as novidades, não recebe"}{p.situacao ? ` · ${SITUACAO_ENVIO[p.situacao]}` : ""}</p>
+          ))}
+          <p><b>Assunto:</b> {t.assunto}</p>
+          <p className="painel-corpo-email">{t.corpo}</p>
+          <div className="botoes">
+            <button type="button" className="botao pequeno linha" onClick={() => { setErro(""); setEditando({ ...t }); }}>Editar texto</button>
+            <button type="button" className="botao pequeno linha" disabled={ocupado} onClick={() => fazer(() => api.testarNovidade(sb, t.id), "O teste chega só para você, em até 15 minutos")}>Mandar teste para mim</button>
+          </div>
+        </>
+      )}
+    </li>
+  );
+
+  return (
+    <section className="painel-secao" aria-label="Novidades por profissão">
+      <h2>Novidades por profissão</h2>
+      <p className="painel-dica">Cada pessoa recebe um e-mail só, o da profissão dela. Conta parada é a que está há mais de 7 dias sem abrir o app. Nada sai sem você tocar em Enviar.</p>
+      <div className="botoes">
+        <button type="button" className="botao" disabled={!vao.length || ocupado || !!editando} onClick={enviar}>{vao.length ? `Enviar para ${gente(vao.length)}` : "Ninguém para enviar agora"}</button>
+        {naFila > 0 && <button type="button" className="ligacao" disabled={ocupado} onClick={() => fazer(() => api.cancelarNovidades(sb, dados.edicao), "Tirado da fila")}>Cancelar os {naFila} na fila</button>}
+      </div>
+      <ul className="painel-lista">{comGente.map(cartao)}</ul>
+      {semGente.length > 0 && <details><summary>Textos sem ninguém para receber agora ({semGente.length})</summary><ul className="painel-lista">{semGente.map(cartao)}</ul></details>}
     </section>
   );
 }

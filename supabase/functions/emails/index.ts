@@ -3,7 +3,8 @@
 // - POST do relógio (pg_cron, a cada 15 minutos, com o cabeçalho x-agendador):
 //   manda os e-mails do beta (acesso liberado, lembrete para criar a conta) e os de
 //   quem usa o app (resumo, prazo, lembrete de lançar). Ver migracao-emails.sql.
-//   Depois, os e-mails editáveis no Painel (quem parou, feedback). Ver migracao-v15.sql.
+//   Depois, as novidades que quem administra mandou pelo Painel (migracao-v22.sql) e os
+//   e-mails editáveis no Painel (quem parou, feedback). Ver migracao-v15.sql.
 // - POST do relógio com {"exemplos": true}: manda um exemplo de cada e-mail para
 //   quem administra o app (tabela admins), para revisar os textos.
 // - ?sair=<token>: link "Parar de receber". Abrir mostra um botão de confirmar
@@ -121,6 +122,21 @@ async function rodada() {
     } catch (err) {
       falhas++;
       console.error("emails", p.user_id, String(err));
+    }
+  }
+
+  // Novidades por profissão: só o que quem administra pôs na fila pelo Painel.
+  const { data: novidades, error: e4 } = await sb.rpc("pegar_novidades", { p_limite: 30 });
+  if (e4) console.error("emails novidades", e4.message);
+  for (const a of novidades ?? []) {
+    try {
+      const e = emailAuto({ nome: a.nome, assunto: a.assunto, corpo: a.corpo, botao: a.botao, linkApp: APP, linkSair: linkSair(a.token_sair) });
+      await enviar(a.email, e, linkSair(a.token_sair));
+      enviados++;
+    } catch (err) {
+      falhas++;
+      console.error("emails novidades", a.user_id, String(err));
+      await sb.rpc("novidade_falhou", { p_envio: a.envio }); // aparece no Painel e dá para mandar de novo
     }
   }
 

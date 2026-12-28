@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import * as api from "../lib/api.js";
 import { useTermos } from "../lib/profissoes.js";
 
-const PADRAO = { resumo: true, prazos: true, lancamentos: true, janela_inicio: 8, janela_fim: 20 };
+const PADRAO = { resumo: true, prazos: true, lancamentos: true, novidades: true, janela_inicio: 8, janela_fim: 20 };
 const opcoes = (T) => [
   ["resumo", "Resumo a cada 2 ou 3 dias, cada vez num horário diferente"],
   ["prazos", T.agenda ? `Lembrete d${T.g === "a" ? "as" : "os"} ${T.itens} de hoje e de amanhã` : "Aviso quando um prazo cai hoje ou amanhã"],
   ["lancamentos", "Lembrete quando passar uma semana sem nada lançado"],
+  ["novidades", "Novidades do app para a sua profissão, de vez em quando"],
 ];
 
 export default function CartaoEmails({ sb, userId, email, onAviso }) {
@@ -58,7 +59,7 @@ export default function CartaoEmails({ sb, userId, email, onAviso }) {
     </section>
   );
   const horas = (de, ate) => Array.from({ length: ate - de + 1 }, (_, i) => de + i);
-  const algum = prefs.resumo || prefs.prazos || prefs.lancamentos;
+  const algum = prefs.resumo || prefs.prazos || prefs.lancamentos || prefs.novidades;
 
   return (
     <section className="secao lembretes" aria-labelledby="emails-titulo">

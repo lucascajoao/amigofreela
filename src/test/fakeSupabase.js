@@ -7,7 +7,7 @@ import { chaveDeB64, config as configCofre, guardarNoAparelho, novaChaveB64 } fr
 configCofre.iteracoes = 1000; // nos testes, rápido; no app, 600 mil
 export const SENHA_COFRE_TESTE = "cofre-teste-1";
 let seq = 0;
-const ADMIN_VE = ["feedbacks", "pesquisas", "erros", "beta_pedidos", "site_eventos", "emails_auto", "emails_auto_envios"];
+const ADMIN_VE = ["feedbacks", "pesquisas", "erros", "beta_pedidos", "site_eventos", "emails_auto", "emails_auto_envios", "novidades"];
 const uid = () => `id-${++seq}`;
 
 class FakeAuth {
@@ -135,7 +135,7 @@ class Query {
 }
 
 export function criarFakeSupabase({ cofreAutomatico = true } = {}) {
-  const db = { cofreAutomatico, chaves: {}, users: {}, tables: { cofres: [], profiles: [], clients: [], freelances: [], notas: [], feedbacks: [], pesquisas: [], erros: [], admins: [], beta_pedidos: [], levas: [], site_eventos: [], email_avisos: [], uso_dias: [], emails_auto: [], emails_auto_envios: [] } };
+  const db = { cofreAutomatico, chaves: {}, users: {}, tables: { cofres: [], profiles: [], clients: [], freelances: [], notas: [], feedbacks: [], pesquisas: [], erros: [], admins: [], beta_pedidos: [], levas: [], site_eventos: [], email_avisos: [], uso_dias: [], emails_auto: [], emails_auto_envios: [], novidades: [], novidades_envios: [] } };
   db.auth = new FakeAuth(db);
   const levaAtual = () => {
     const l = db.tables.levas[db.tables.levas.length - 1];
@@ -182,6 +182,20 @@ export function criarFakeSupabase({ cofreAutomatico = true } = {}) {
         error: null,
       };
     }
+    if (nome === "novidades_painel") {
+      const uid = db.auth.session?.user.id;
+      if (!db.tables.admins.some((a) => a.user_id === uid)) return { data: null, error: { message: "Só para administradores." } };
+      return { data: { edicao: "2026-12", textos: db.tables.novidades, pessoas: db.pessoasNovidades || [] }, error: null };
+    }
+    if (nome === "enviar_novidades") {
+      for (const p of db.pessoasNovidades.filter((x) => args.p_para.includes(x.id))) { p.situacao = "fila"; db.tables.novidades_envios.push({ user_id: p.id, edicao: args.p_edicao }); }
+      return { data: args.p_para.length, error: null };
+    }
+    if (nome === "cancelar_novidades") {
+      for (const p of db.pessoasNovidades) if (p.situacao === "fila") p.situacao = "";
+      return { data: 0, error: null };
+    }
+    if (nome === "testar_novidade") { db.tables.novidades_envios.push({ user_id: db.auth.session.user.id, teste: true, id: args.p_id }); return { data: null, error: null }; }
     if (nome === "resumo_beta") {
       return { data: { contas: db.tables.profiles.length, com_projeto: new Set(db.tables.freelances.map((f) => f.user_id)).size, ativos_7d: 0, por_profissao: {}, emails_com_conta: Object.keys(db.users) }, error: null };
     }

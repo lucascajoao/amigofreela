@@ -318,3 +318,49 @@ describe("e-mails do Painel", () => {
     window.confirm = confirmar;
   });
 });
+
+describe("novidades por profissão", () => {
+  const preparar = async () => {
+    const sb = await entrar({ admin: true });
+    sb.db.tables.novidades.push(
+      { id: "n1", publico: "freela", parada: true, assunto: "Melhor para freela", corpo: "Texto freela", botao: "Abrir" },
+      { id: "n2", publico: "aulas", parada: true, assunto: "Melhor para aulas", corpo: "Texto aulas", botao: "Abrir" },
+    );
+    sb.db.pessoasNovidades = [
+      { id: "p1", nome: "Ana Lima", email: "ana@ex.com", publico: "freela", parada: true, recebe: true, situacao: "" },
+      { id: "p2", nome: "Bia Reis", email: "bia@ex.com", publico: "freela", parada: true, recebe: false, situacao: "" },
+    ];
+    fireEvent.click(await screen.findByRole("link", { name: /Painel beta/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^E-mails/ }));
+    await screen.findByText("Novidades por profissão");
+    return sb;
+  };
+
+  it("só envia depois de confirmar, e só para quem aceita receber", async () => {
+    const sb = await preparar();
+    const antes = window.confirm;
+    let pergunta = "";
+    window.confirm = (t) => { pergunta = t; return false; };
+    fireEvent.click(screen.getByRole("button", { name: "Enviar para 1 pessoa" }));
+    expect(pergunta).toContain("ana@ex.com");
+    expect(pergunta).not.toContain("bia@ex.com");
+    expect(sb.db.tables.novidades_envios).toHaveLength(0);
+    window.confirm = () => true;
+    fireEvent.click(screen.getByRole("button", { name: "Enviar para 1 pessoa" }));
+    await screen.findByRole("button", { name: "Ninguém para enviar agora" });
+    expect(sb.db.tables.novidades_envios.map((e) => e.user_id)).toEqual(["p1"]);
+    window.confirm = antes;
+  });
+
+  it("edita o texto e manda um teste só para quem administra", async () => {
+    const sb = await preparar();
+    fireEvent.click(screen.getAllByRole("button", { name: "Editar texto" })[0]);
+    fireEvent.change(screen.getByLabelText("Assunto"), { target: { value: "Novo assunto" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar texto" }));
+    await screen.findByText("Novo assunto");
+    expect(sb.db.tables.novidades[0].assunto).toBe("Novo assunto");
+    fireEvent.click(screen.getAllByRole("button", { name: "Mandar teste para mim" })[0]);
+    await waitFor(() => expect(sb.db.tables.novidades_envios).toHaveLength(1));
+    expect(sb.db.tables.novidades_envios[0]).toMatchObject({ teste: true, id: "n1" });
+  });
+});

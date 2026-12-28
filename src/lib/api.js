@@ -537,6 +537,15 @@ export async function excluirEmailAuto(sb, id) {
   return check(await sb.from("emails_auto").delete().eq("id", id));
 }
 
+// Novidades por profissão (v22). null enquanto a migração não rodou.
+export async function carregarNovidades(sb) { return check(await sb.rpc("novidades_painel")); }
+export async function salvarNovidade(sb, { id, assunto, corpo, botao }) {
+  return check(await sb.from("novidades").update({ assunto, corpo, botao, atualizado_em: new Date().toISOString() }).eq("id", id));
+}
+export async function enviarNovidades(sb, edicao, para) { return check(await sb.rpc("enviar_novidades", { p_edicao: edicao, p_para: para })); }
+export async function cancelarNovidades(sb, edicao) { return check(await sb.rpc("cancelar_novidades", { p_edicao: edicao })); }
+export async function testarNovidade(sb, id) { return check(await sb.rpc("testar_novidade", { p_id: id })); }
+
 export async function carregarPainel(sb) {
   const desde = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
   const [pedidos, feedbacks, pesquisas, erros, resumo, leva, site] = await Promise.all([
@@ -548,10 +557,10 @@ export async function carregarPainel(sb) {
     levaAtual(sb),
     sb.from("site_eventos").select("*").gte("dia", desde),
   ]);
-  const [contas, emailsAuto] = await Promise.all([carregarContasBeta(sb).catch(() => null), carregarEmailsAuto(sb).catch(() => null)]);
+  const [contas, emailsAuto, novidades] = await Promise.all([carregarContasBeta(sb).catch(() => null), carregarEmailsAuto(sb).catch(() => null), carregarNovidades(sb).catch(() => null)]);
   return {
     pedidos: check(pedidos) || [], feedbacks: check(feedbacks) || [], pesquisas: check(pesquisas) || [],
-    erros: check(erros) || [], resumo: check(resumo) || {}, leva, site: opcional(site), contas, emailsAuto,
+    erros: check(erros) || [], resumo: check(resumo) || {}, leva, site: opcional(site), contas, emailsAuto, novidades,
   };
 }
 
@@ -580,14 +589,14 @@ export async function limparErros(sb, ids) {
 }
 
 // ── E-mails automáticos (resumo, prazos, lembrete de lançar; quem envia é o servidor) ──
-const CAMPOS_EMAILS = "resumo, prazos, lancamentos, janela_inicio, janela_fim";
+const CAMPOS_EMAILS = "resumo, prazos, lancamentos, novidades, janela_inicio, janela_fim";
 export async function carregarEmails(sb) {
   // null: conta antiga sem preferências ainda (o servidor cria ligado ao rodar a migração)
   return check(await sb.from("email_avisos").select(CAMPOS_EMAILS).maybeSingle());
 }
-export async function salvarEmails(sb, userId, { resumo, prazos, lancamentos, janela_inicio, janela_fim }, existe) {
+export async function salvarEmails(sb, userId, { resumo, prazos, lancamentos, novidades, janela_inicio, janela_fim }, existe) {
   precisaInternet();
-  const campos = { resumo, prazos, lancamentos, janela_inicio, janela_fim };
+  const campos = { resumo, prazos, lancamentos, novidades, janela_inicio, janela_fim };
   return check(existe
     ? await sb.from("email_avisos").update(campos).eq("user_id", userId)
     : await sb.from("email_avisos").insert(campos));
