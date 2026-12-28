@@ -154,6 +154,16 @@ export function FolhaPesquisa({ sb, rodada, onFechar, onPronto, onAviso }) {
             ))}
           </div>
         </div>
+        {rodada === "d21" && (
+          <div className="campo">
+            <span>Depois do beta, se custasse R$ 16,90 por mês, você assinaria?</span>
+            <div className="chips" role="group" aria-label="Assinaria por R$ 16,90 por mês">
+              {[["sim", "Sim"], ["talvez", "Talvez"], ["nao", "Não"]].map(([k, t]) => (
+                <Chip key={k} ativo={r.pagaria === k} onClick={() => muda("pagaria", k)}>{t}</Chip>
+              ))}
+            </div>
+          </div>
+        )}
         {erro && <div key={erro} role="alert" className="aviso">{erro}</div>}
         <div className="botoes">
           <button type="submit" className="botao" disabled={enviando}>{enviando ? <><Girando /> Enviando…</> : "Enviar respostas"}</button>
