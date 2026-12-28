@@ -5,6 +5,7 @@ import { reduzirFoto } from "../lib/foto.js";
 import { LISTA_PROFISSOES, REGIMES, trocaLiberadaEm, useTermos } from "../lib/profissoes.js";
 import { TRATAMENTOS } from "../lib/hora.js";
 import { Avatar, Campo, Girando, Icone } from "../components/ui.jsx";
+import { PRECOS } from "../lib/precos.js";
 
 const TEMAS = [
   ["papel", "Claro", "#f4ecdf", "#2b1d12", "#c95a12"],
@@ -117,7 +118,7 @@ export default function Perfil({ perfil, email, fotoGoogle, tema, onTema, onAvis
         <div className="secao-cabeca"><h2>Plano</h2></div>
         <div className="plano-box" style={{ marginTop: ".8rem" }}>
           <strong>{perfil?.plano === "beta" ? "Beta: uso gratuito" : perfil?.plano === "ativo" ? "Assinatura ativa" : dias > 0 ? `Teste grátis: ${dias} ${dias === 1 ? "dia" : "dias"}` : "Teste grátis encerrado"}</strong>
-          <p>{perfil?.plano === "beta" ? "Obrigado por testar! O beta é grátis até 31/01, e antes de começar a cobrar avisamos com antecedência." : "Depois do teste: R$ 16,90 por mês ou R$ 169 por ano. Durante o beta, o uso é gratuito."}</p>
+          <p>{perfil?.plano === "beta" ? "Obrigado por testar! O beta é grátis até 31/01, e antes de começar a cobrar avisamos com antecedência." : `Depois do teste: ${PRECOS.mensal} por mês, ${PRECOS.trimestral} por trimestre (ou ${PRECOS.trimestralParcelas}) ou ${PRECOS.anual} por ano (ou ${PRECOS.anualParcelas}). O parcelado inclui a taxa do cartão. Se não se adaptar, cancele em até 7 dias depois de pagar e receba tudo de volta. Durante o beta, o uso é gratuito.`}</p>
           {perfil?.plano === "beta" && <p className="plano-presente">E tem um presente: quem usar o app 6 semanas seguidas durante o beta ganha 70% de desconto quando o AmigoFreela for lançado.</p>}
         </div>
         <div className="botoes" style={{ marginTop: ".8rem" }}>

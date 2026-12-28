@@ -7,6 +7,7 @@ import { baixarCSV } from "../lib/relatorios.js";
 import { Chip, Icone } from "../components/ui.jsx";
 import { TIPOS_FEEDBACK } from "./Feedback.jsx";
 import { SEMANAS_DESCONTO, semanaDe, sequenciaNoBeta } from "../lib/semanas.js";
+import { PRECOS } from "../lib/precos.js";
 
 const PROFISSAO = { freela: "Freelancer", servicos: "Serviços", saude: "Saúde", psicologia: "Psicologia", aulas: "Aulas", outra: "Outra" };
 const TIPO = Object.fromEntries(TIPOS_FEEDBACK.map(([k, r]) => [k, r]));
@@ -500,7 +501,7 @@ function Pesquisas({ pesquisas }) {
             (hoje: {r.muito} muito, {r.pouco} um pouco, {r.nada} tanto faz). NPS acima de 30 é bom; acima de 50, ótimo.
           </p>
           {r.pagaria.total > 0 && (
-            <p className="dica-pequena"><b>Assinaria por R$ 16,90/mês?</b> {r.pagaria.sim} sim ({pct(r.pagaria.sim, r.pagaria.total)}%), {r.pagaria.talvez} talvez, {r.pagaria.nao} não.</p>
+            <p className="dica-pequena"><b>Assinaria por {PRECOS.mensal}/mês?</b> {r.pagaria.sim} sim ({pct(r.pagaria.sim, r.pagaria.total)}%), {r.pagaria.talvez} talvez, {r.pagaria.nao} não. As respostas mais antigas foram sobre R$ 16,90.</p>
           )}
           <ul className="painel-lista">
             {lista.map((p) => (

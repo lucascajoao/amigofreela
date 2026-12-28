@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import * as api from "../lib/api.js";
 import { Campo, Chip, Folha, Girando, Icone } from "../components/ui.jsx";
+import { PRECOS } from "../lib/precos.js";
 
 export const TIPOS_FEEDBACK = [
   ["problema", "Algo deu errado", "O que aconteceu? O que você esperava que acontecesse?"],
@@ -156,8 +157,8 @@ export function FolhaPesquisa({ sb, rodada, onFechar, onPronto, onAviso }) {
         </div>
         {rodada === "d21" && (
           <div className="campo">
-            <span>Depois do beta, se custasse R$ 16,90 por mês, você assinaria?</span>
-            <div className="chips" role="group" aria-label="Assinaria por R$ 16,90 por mês">
+            <span>Depois do beta, se custasse {PRECOS.mensal} por mês, você assinaria?</span>
+            <div className="chips" role="group" aria-label={`Assinaria por ${PRECOS.mensal} por mês`}>
               {[["sim", "Sim"], ["talvez", "Talvez"], ["nao", "Não"]].map(([k, t]) => (
                 <Chip key={k} ativo={r.pagaria === k} onClick={() => muda("pagaria", k)}>{t}</Chip>
               ))}
