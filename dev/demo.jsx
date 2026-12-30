@@ -52,6 +52,7 @@ if (!params.has("vazio")) {
   if (params.has("retro")) {
     // ?retro: um ano inteiro inventado, para gravar o vídeo da retrospectiva.
     localStorage.setItem(`amigofreela-retro-visto:${u}:2026`, "1");
+    localStorage.setItem(`amigofreela-semanas:${u}`, JSON.stringify(["2026-12-07", "2026-12-14", "2026-12-21", "2026-12-28"]));
     Object.assign(sb.db.tables.profiles[0], { nome: "Rafa Souza", regime: "mei", meta: 5000 });
     sb.db.tables.clients.push(cli("pad", "Padaria Pão Quente", "#F5A03A"), cli("ag", "Agência Norte", "#B9A2F2"), cli("es", "Escola Horizonte", "#5CCDC1"), cli("lj", "Loja Bicicleta Azul", "#FF7A66"), cli("ma", "Pousada Maresia", "#84CC87"));
     const ano = [

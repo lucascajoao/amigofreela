@@ -7,13 +7,14 @@ async function painel(el, desl) {
   const i = document.createElement("iframe");
   i.style.height = `${alto}px`; i.style.top = `${-desl * 2}px`;
   i.src = `./demo.html?retro&agora=2026-12-30T20:52#/${q.get("cena") === "hoje" ? "hoje" : "dinheiro"}`;
-  el.append(i);
+  i.setAttribute("aria-hidden", "true"); el.append(i);
   let d;
   for (let n = 0; n < 100; n++) { await espera(150); d = i.contentDocument; if (d?.querySelector("main .titulo")) break; }
   const s = d.createElement("style");
   s.textContent = "*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition:none!important;caret-color:transparent!important}:focus,:focus-visible{outline:none!important}::-webkit-scrollbar{display:none}" + (alto > 1000 ? ".navegacao{display:none!important}" : "");
   d.head.append(s);
-  await d.fonts.ready; await espera(1500);
+  await d.fonts.ready; await espera(1200);
+  texto(d, "Agora não")?.click(); await espera(700); // convite do "quanto vale a sua hora"
   if (passo) {
     i.contentWindow.scrollTo(0, 99999); await espera(200);
     texto(d, "Ver a retrospectiva").click(); await espera(400);
