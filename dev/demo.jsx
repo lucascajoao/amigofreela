@@ -9,8 +9,17 @@ import "../src/acabamento.css";
 import App from "../src/App.jsx";
 import { criarFakeSupabase } from "../src/test/fakeSupabase.js";
 import { linhasDoPacote } from "../src/lib/pacote.js";
+import { linhasDasParcelas, planejar } from "../src/lib/parcelas.js";
 import { linhasDaRepeticao, montarRepeticao } from "../src/lib/serie.js";
 
+// ?agora=2027-01-06T10:20 finge que o dia é outro. ?noite muda o tema.
+const agoraFalso = new URLSearchParams(location.search).get("agora");
+if (agoraFalso) {
+  const D = Date, dif = new D(agoraFalso).getTime() - D.now();
+  globalThis.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + dif); } static now() { return D.now() + dif; } };
+}
+localStorage.setItem("amigofreela-novidades-2026-12", "1");
+for (const k of ["amigofreela-instalar-adiado", "amigofreela-instalar-janela"]) localStorage.setItem(k, String(Date.now()));
 const sb = criarFakeSupabase({ cofreAutomatico: !new URLSearchParams(location.search).has("cofre") }); // ?cofre mostra a criação do cofre
 const params = new URLSearchParams(location.search);
 const dia = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-"); };
@@ -33,7 +42,29 @@ if (!params.has("vazio")) {
     const linhas = await linhasDaRepeticao({ client_id, projeto, valor, obs: "", nf: "" }, montarRepeticao(de, hora, { cada, dias: {}, fim: "sem" }));
     sb.db.tables.freelances.push(...linhas.map((x) => ({ ...x, user_id: u, nota_id: "", ...(x.prazo < dia(0) ? { status: "Finalizado", pago, pago_em: pago ? x.prazo : "" } : {}) })));
   };
-  if (servicos) {
+  // ?parc e ?pac: telas do pagamento parcelado e do pacote na saúde.
+  const F = sb.db.tables.freelances;
+  const parcelar = (t, total, vezes, primeira, pagas, entrada) => {
+    let l = planejar({ total: entrada ? total - entrada : total, vezes: entrada ? vezes - 1 : vezes, primeira: entrada ? dia(primeira + 30) : dia(primeira) });
+    if (entrada) l = [{ prazo: dia(primeira), valor: entrada }, ...l];
+    F.push(t, ...linhasDasParcelas(t, l.map((p, i) => (i < pagas ? { ...p, pago: true, pago_em: p.prazo } : p))).map((x) => ({ ...x, user_id: u })));
+  };
+  if (params.has("pac")) {
+    sb.db.tables.clients.push(cli("a", "M. S.", "#F5A03A"), cli("b", "J. R.", "#B9A2F2"));
+    if (params.get("pac") !== "novo") F.push(...(await linhasDoPacote({ client_id: "a", valor: 800, primeiro: dia(-64) })).map((x, i) => ({ ...x, user_id: u, nota_id: "", ...(i < 2 ? { pago: true, pago_em: x.prazo } : {}) })));
+    await fixo("a", params.get("item") || "Sessão", 0, 2, "09:00", true); await fixo("b", params.get("item") || "Sessão", 220, 4, "18:00", true);
+  } else if (params.has("parc")) {
+    if (psi) {
+      sb.db.tables.clients.push(cli("a", "M. S.", "#F5A03A"), cli("b", "J. R.", "#B9A2F2"));
+      parcelar(f("t1", "a", "Implante", 0, "Finalizado", dia(-40), { hora: "09:00" }), 3600, 6, -40, 1, 1100);
+      F.push(f("s1", "a", "Moldagem", 0, "Em processo", dia(1), { hora: "10:00" }), f("s2", "b", "Limpeza", 180, "Finalizado", dia(-3), { hora: "15:00" }));
+    } else {
+      sb.db.tables.clients.push(cli("pad", "Padaria Pão Quente", "#F5A03A"), cli("ag", "Agência Norte", "#B9A2F2"));
+      if (params.get("parc") !== "novo") parcelar(f("t1", "pad", "Identidade visual", 0, "Em processo", dia(9)), 3000, 3, -33, 1);
+      else F.push(f("t1", "pad", "Identidade visual", 3000, "Em processo", dia(9)));
+      F.push(f("2", "ag", "Posts de janeiro", 950, "Em processo", dia(6)), f("7", "ag", "Banner do site", 820, "Finalizado", dia(-8)));
+    }
+  } else if (servicos) {
     sb.db.tables.clients.push(cli("jo", "Condomínio Jardim", "#F5A03A"), cli("te", "Teresa", "#B9A2F2"), cli("ot", "Otávio", "#5CCDC1"), cli("me", "Mercado da Praça", "#FF7A66"));
     sb.db.tables.freelances.push(
       f("s1", "te", "Conserto da pia", 120, "Marcado", dia(0), { hora: "14:00" }),
