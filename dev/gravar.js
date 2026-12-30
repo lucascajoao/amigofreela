@@ -14,7 +14,7 @@ async function painel(el, desl) {
   s.textContent = "*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition:none!important;caret-color:transparent!important}:focus,:focus-visible{outline:none!important}::-webkit-scrollbar{display:none}" + (alto > 1000 ? ".navegacao{display:none!important}" : "");
   d.head.append(s);
   await d.fonts.ready; await espera(1200);
-  texto(d, "Agora não")?.click(); await espera(700); // convite do "quanto vale a sua hora"
+  if (q.get("cena") === "hoje") { for (let n = 0; n < 40 && !texto(d, "Agora não"); n++) await espera(150); texto(d, "Agora não")?.click(); await espera(900); } // convite do "quanto vale a sua hora"
   if (passo) {
     i.contentWindow.scrollTo(0, 99999); await espera(200);
     texto(d, "Ver a retrospectiva").click(); await espera(400);
@@ -24,6 +24,7 @@ async function painel(el, desl) {
   }
   return i;
 }
+await espera(2500);
 const a = await painel(document.getElementById("a"), o);
 const D = a.contentDocument;
 if (q.has("story")) {
