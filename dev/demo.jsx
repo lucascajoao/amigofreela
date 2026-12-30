@@ -11,6 +11,14 @@ import { criarFakeSupabase } from "../src/test/fakeSupabase.js";
 import { linhasDoPacote } from "../src/lib/pacote.js";
 import { linhasDaRepeticao, montarRepeticao } from "../src/lib/serie.js";
 
+// ?agora=2027-01-06T10:20 finge que o dia é outro. ?noite muda o tema.
+const agoraFalso = new URLSearchParams(location.search).get("agora");
+if (agoraFalso) {
+  const D = Date, dif = new D(agoraFalso).getTime() - D.now();
+  globalThis.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + dif); } static now() { return D.now() + dif; } };
+}
+localStorage.setItem("amigofreela-novidades-2026-12", "1");
+for (const k of ["amigofreela-instalar-adiado", "amigofreela-instalar-janela"]) localStorage.setItem(k, String(Date.now()));
 const sb = criarFakeSupabase({ cofreAutomatico: !new URLSearchParams(location.search).has("cofre") }); // ?cofre mostra a criação do cofre
 const params = new URLSearchParams(location.search);
 const dia = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-"); };
