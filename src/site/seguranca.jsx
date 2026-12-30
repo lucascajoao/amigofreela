@@ -81,6 +81,7 @@ export function Seguranca() {
             <li>cores escolhidas para clientes e tipo das notas (NFS-e, recibo…);</li>
             <li>o que você nos envia de propósito: feedbacks, respostas de pesquisas e relatórios automáticos de erro;</li>
             <li>do formulário do beta: nome, email, WhatsApp e respostas, usados para liberar seu acesso e falar com você;</li>
+            <li>de quem comenta a palavra combinada nos nossos posts do Instagram para receber o convite: o número do comentário, o post, a hora e um código que não revela quem é a pessoa. Serve só para não mandar a mesma mensagem duas vezes e é apagado depois de 90 dias. Não guardamos o @, o nome nem o texto do comentário. Para pedir que apaguemos antes, responda à mensagem no Instagram;</li>
             <li>no site e no app, contagens de visitas e cliques por dia, sem cookies e sem identificar ninguém. Parte dessa contagem é feita pela Vercel Web Analytics, que registra a página visitada (sem nomes, valores ou números de projetos), o país, o navegador e o tipo de aparelho. Para separar visitantes, ela usa um código que muda todo dia e não permite saber quem é a pessoa.</li>
           </ul>
         </section>

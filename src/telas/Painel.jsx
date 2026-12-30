@@ -6,6 +6,7 @@ import { primeiroNome } from "../lib/prazos.js";
 import { baixarCSV } from "../lib/relatorios.js";
 import { Chip, Icone } from "../components/ui.jsx";
 import { TIPOS_FEEDBACK } from "./Feedback.jsx";
+import PainelDM from "./PainelDM.jsx";
 import { SEMANAS_DESCONTO, semanaDe, sequenciaNoBeta } from "../lib/semanas.js";
 
 const PROFISSAO = { freela: "Freelancer", servicos: "Serviços", saude: "Saúde", psicologia: "Psicologia", aulas: "Aulas", outra: "Outra" };
@@ -56,6 +57,7 @@ export default function Painel({ sb, perfil, onAviso }) {
   const ABAS = [
     ["contas", "Contas do beta", dados.contas ? dados.contas.filter((c) => resumoConta(c).situacao === "parado").length : null],
     ["emails", "E-mails", null],
+    ["dm", "DM do beta", dados.dm?.falhas?.length || null],
     ["espera", "Lista de espera", pendentes],
     ["feedbacks", "Feedbacks", novos],
     ["pesquisas", "Pesquisas", dados.pesquisas.length],
@@ -75,6 +77,7 @@ export default function Painel({ sb, perfil, onAviso }) {
       {aba === "contas" && <ContasBeta contas={dados.contas} />}
       {aba === "emails" && dados.novidades && <Novidades sb={sb} dados={dados.novidades} agir={agir} />}
       {aba === "emails" && <EmailsAuto sb={sb} dados={dados.emailsAuto} agir={agir} />}
+      {aba === "dm" && <PainelDM sb={sb} dados={dados.dm} agir={agir} />}
       {aba === "espera" && <ListaEspera sb={sb} leva={dados.leva} pedidos={dados.pedidos} comConta={dados.resumo.emails_com_conta || []} remetente={primeiroNome(perfil.nome)} agir={agir} />}
       {aba === "feedbacks" && <Feedbacks feedbacks={dados.feedbacks} agir={agir} sb={sb} />}
       {aba === "pesquisas" && <Pesquisas pesquisas={dados.pesquisas} />}

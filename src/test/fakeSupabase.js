@@ -196,6 +196,13 @@ export function criarFakeSupabase({ cofreAutomatico = true } = {}) {
       return { data: 0, error: null };
     }
     if (nome === "testar_novidade") { db.tables.novidades_envios.push({ user_id: db.auth.session.user.id, teste: true, id: args.p_id }); return { data: null, error: null }; }
+    if (nome === "dm_painel" || nome === "dm_salvar" || nome === "dm_ligar") {
+      const uid = db.auth.session?.user.id;
+      if (!db.dm || !db.tables.admins.some((a) => a.user_id === uid)) return { data: null, error: { message: "Só para administradores." } };
+      if (nome === "dm_salvar") Object.assign(db.dm, { palavra: args.p_palavra, dm: args.p_dm, respostas: args.p_respostas, ate: args.p_ate });
+      if (nome === "dm_ligar") Object.assign(db.dm, { ligado: args.p_ligado, valendo: args.p_ligado });
+      return { data: nome === "dm_painel" ? { ...db.dm } : null, error: null };
+    }
     if (nome === "resumo_beta") {
       return { data: { contas: db.tables.profiles.length, com_projeto: new Set(db.tables.freelances.map((f) => f.user_id)).size, ativos_7d: 0, por_profissao: {}, emails_com_conta: Object.keys(db.users) }, error: null };
     }

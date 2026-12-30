@@ -546,6 +546,11 @@ export async function enviarNovidades(sb, edicao, para) { return check(await sb.
 export async function cancelarNovidades(sb, edicao) { return check(await sb.rpc("cancelar_novidades", { p_edicao: edicao })); }
 export async function testarNovidade(sb, id) { return check(await sb.rpc("testar_novidade", { p_id: id })); }
 
+// DM do beta (v24). null enquanto a migração não rodou.
+export async function carregarDM(sb) { return check(await sb.rpc("dm_painel")); }
+export async function salvarDM(sb, { palavra, dm, respostas, ate }) { return check(await sb.rpc("dm_salvar", { p_palavra: palavra, p_dm: dm, p_respostas: respostas, p_ate: ate || null })); }
+export async function ligarDM(sb, ligado) { return check(await sb.rpc("dm_ligar", { p_ligado: ligado })); }
+
 export async function carregarPainel(sb) {
   const desde = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
   const [pedidos, feedbacks, pesquisas, erros, resumo, leva, site] = await Promise.all([
@@ -557,10 +562,10 @@ export async function carregarPainel(sb) {
     levaAtual(sb),
     sb.from("site_eventos").select("*").gte("dia", desde),
   ]);
-  const [contas, emailsAuto, novidades] = await Promise.all([carregarContasBeta(sb).catch(() => null), carregarEmailsAuto(sb).catch(() => null), carregarNovidades(sb).catch(() => null)]);
+  const [contas, emailsAuto, novidades, dm] = await Promise.all([carregarContasBeta(sb).catch(() => null), carregarEmailsAuto(sb).catch(() => null), carregarNovidades(sb).catch(() => null), carregarDM(sb).catch(() => null)]);
   return {
     pedidos: check(pedidos) || [], feedbacks: check(feedbacks) || [], pesquisas: check(pesquisas) || [],
-    erros: check(erros) || [], resumo: check(resumo) || {}, leva, site: opcional(site), contas, emailsAuto, novidades,
+    erros: check(erros) || [], resumo: check(resumo) || {}, leva, site: opcional(site), contas, emailsAuto, novidades, dm,
   };
 }
 
