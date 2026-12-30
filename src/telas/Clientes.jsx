@@ -5,7 +5,7 @@ import { BotaoQueExplica, CartaoProjeto, Folha, Girando, Icone } from "../compon
 import { cap, novo, useTermos } from "../lib/profissoes.js";
 import { comoPaga } from "../lib/insights.js";
 import { QuadroPacote } from "../components/Pacote.jsx";
-import { ehPacote, pacoteAtual } from "../lib/pacote.js";
+import { ehPacote, ehPagamento, pacoteAtual } from "../lib/pacote.js";
 import { horariosFixos, semFuturas, soProxima } from "../lib/serie.js";
 import { HoraDoCliente } from "../components/Hora.jsx";
 
@@ -29,8 +29,8 @@ export function Clientes({ clientes, freelas, onNovo }) {
         {clientes.map((c) => {
           const dele = freelas.filter((f) => f.client_id === c.id);
           const itens = semFuturas(dele); // com os pagamentos do pacote, que não são aulas
-          const aulas = itens.filter((f) => !ehPacote(f));
-          const fixos = horariosFixos(dele.filter((f) => !ehPacote(f)));
+          const aulas = itens.filter((f) => !ehPagamento(f));
+          const fixos = horariosFixos(dele.filter((f) => !ehPagamento(f)));
           const pacote = pacoteAtual(dele, c.id);
           const abertos = aulas.filter((f) => !isConcluido(f)).length;
           const deve = soma(itens.filter((f) => !f.pago));
@@ -65,7 +65,7 @@ export function Cliente({ c, freelas, clientesPorId, onEditar, onPago, minimoHor
   }
   const tudo = freelas.filter((f) => f.client_id === c.id);
   const contam = soProxima(tudo); // para os totais: aulas e pagamentos do pacote
-  const dele = tudo.filter((f) => !ehPacote(f));
+  const dele = tudo.filter((f) => !ehPagamento(f));
   const fixos = horariosFixos(dele);
   const itens = soProxima(dele).sort((a, b) => (prazoEfetivo(b) || "").localeCompare(prazoEfetivo(a) || ""));
   const ehDePacote = contam.some(ehPacote);
@@ -84,7 +84,7 @@ export function Cliente({ c, freelas, clientesPorId, onEditar, onPago, minimoHor
         {(paga.diasTipicos != null || paga.devendoHa) && (
           <p className="como-paga">
             {paga.diasTipicos != null && <>Costuma pagar {paga.diasTipicos === 0 ? `no dia ${quando}` : <>uns <b>{paga.diasTipicos} dias</b> depois {quando}</>}. </>}
-            {paga.devendoHa ? <>{paga.porPacote ? "O pacote venceu" : <>Tem {T.item} {T.entregue}</>} há <b className="tom-cobrar">{paga.devendoHa} {paga.devendoHa === 1 ? "dia" : "dias"}</b>{paga.porPacote ? "." : " sem pagamento."}</> : null}
+            {paga.devendoHa ? <>{paga.devendoTipo === "pacote" ? "O pacote venceu" : paga.devendoTipo === "parcela" ? "Tem parcela vencida" : <>Tem {T.item} {T.entregue}</>} há <b className="tom-cobrar">{paga.devendoHa} {paga.devendoHa === 1 ? "dia" : "dias"}</b>{paga.devendoTipo === "trabalho" ? " sem pagamento." : "."}</> : null}
           </p>
         )}
         {minimoHora > 0 && <HoraDoCliente freelas={itens} minimo={minimoHora} />}

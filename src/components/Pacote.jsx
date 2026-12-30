@@ -121,6 +121,31 @@ export function QuadroPacote({ cliente, freelas, onCriar, onMudar, onEncerrar, o
   );
 }
 
+// "Recebi", cobrar e nota de um pagamento com vencimento (mês do pacote ou parcela).
+export function QuadroVencimento({ f, cliente, nota, titulo, dica, onPago, onNF, onCobrar }) {
+  const T = useTermos();
+  return (
+    <section className="passo-box" style={{ "--cor": f.pago ? "var(--feito)" : "var(--acento)" }}>
+      <h2>{f.pago ? "Pago" : titulo}</h2>
+      <p>{f.pago ? `Recebido${f.pago_em ? ` em ${fmtDate(f.pago_em)}` : ""}.` : dica}</p>
+      <button type="button" className={`botao${f.pago ? " fantasma" : ""}`} onClick={() => onPago(f)}>
+        {f.pago ? "Desfazer: ainda não recebi" : <><Icone nome="check" /> Recebi o pagamento</>}
+      </button>
+      {venceu(f) && <button type="button" className="botao linha" onClick={() => onCobrar(f)}><Icone nome="balao" /> Cobrar {cliente?.nome || "o pagamento"}</button>}
+      <span className="rotulo" style={{ marginTop: ".3rem" }}>{T.nota}</span>
+      {nota ? (
+        <button type="button" className="ligacao" style={{ justifySelf: "start" }} onClick={() => ir(`/nota/${nota.id}`)}>
+          Está na nota {nota.tipo}{nota.numero ? ` nº ${nota.numero}` : ""} de {fmtDate(nota.emitida_em)}
+        </button>
+      ) : (
+        <div className="chips">
+          {["A emitir", "Emitida", "Não se aplica"].map((x) => <Chip key={x} ativo={f.nf === x} onClick={() => onNF(f, f.nf === x ? "" : x)}>{x}</Chip>)}
+        </div>
+      )}
+    </section>
+  );
+}
+
 // A tela de um mês do pacote (#/projeto/ID).
 export function MesDoPacote({ f, cliente, nota, freelas, onPago, onNF, onCobrar, onMudar, onPular }) {
   const T = useTermos();
@@ -139,24 +164,8 @@ export function MesDoPacote({ f, cliente, nota, freelas, onPago, onNF, onCobrar,
         </div>
       </header>
       <div style={{ display: "grid", gap: "1rem" }}>
-        <section className="passo-box" style={{ "--cor": f.pago ? "var(--feito)" : "var(--acento)" }}>
-          <h2>{f.pago ? "Pago" : "Pagamento do mês"}</h2>
-          <p>{f.pago ? `Recebido${f.pago_em ? ` em ${fmtDate(f.pago_em)}` : ""}.` : `Quando o dinheiro cair, marque aqui. Vale por tod${T.g}s ${T.g}s ${T.itens} do mês.`}</p>
-          <button type="button" className={`botao${f.pago ? " fantasma" : ""}`} onClick={() => onPago(f)}>
-            {f.pago ? "Desfazer: ainda não recebi" : <><Icone nome="check" /> Recebi o pagamento</>}
-          </button>
-          {venceu(f) && <button type="button" className="botao linha" onClick={() => onCobrar(f)}><Icone nome="balao" /> Cobrar {cliente?.nome || "o pagamento"}</button>}
-          <span className="rotulo" style={{ marginTop: ".3rem" }}>{T.nota}</span>
-          {nota ? (
-            <button type="button" className="ligacao" style={{ justifySelf: "start" }} onClick={() => ir(`/nota/${nota.id}`)}>
-              Está na nota {nota.tipo}{nota.numero ? ` nº ${nota.numero}` : ""} de {fmtDate(nota.emitida_em)}
-            </button>
-          ) : (
-            <div className="chips">
-              {["A emitir", "Emitida", "Não se aplica"].map((x) => <Chip key={x} ativo={f.nf === x} onClick={() => onNF(f, f.nf === x ? "" : x)}>{x}</Chip>)}
-            </div>
-          )}
-        </section>
+        <QuadroVencimento f={f} cliente={cliente} nota={nota} titulo="Pagamento do mês" onPago={onPago} onNF={onNF} onCobrar={onCobrar}
+          dica={`Quando o dinheiro cair, marque aqui. Vale por tod${T.g}s ${T.g}s ${T.itens} do mês.`} />
       </div>
       <div style={{ display: "grid", gap: "1.2rem", alignContent: "start" }}>
         <dl className="pares">

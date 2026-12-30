@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase as clientePadrao } from "./lib/supabase.js";
 import * as api from "./lib/api.js";
 import { gerarCSV, lerCSV, linhasParaFreelas } from "./lib/csv.js";
-import { diasDeTeste, hojeISO } from "./lib/prazos.js";
+import { diasDeTeste, hojeISO, valorCheio } from "./lib/prazos.js";
 import { ir, lerRota, useRota, voltar } from "./lib/rota.js";
 import { useTema } from "./lib/tema.js";
 import { problemaSenha } from "./lib/validacao.js";
@@ -44,7 +44,9 @@ import { contaDaHora, fmtHoras, horaAtiva, horasDaUltimaVez, mostrarConviteHora 
 import { janelaJaMostrada } from "./lib/instalar.js";
 import { FolhaEscolha } from "./components/Serie.jsx";
 import { FolhaPacote, MesDoPacote } from "./components/Pacote.jsx";
-import { coberturas, ehPacote, estaNoPacote, linhasDoPacote, marcarNoPacote, mesDoPacote, mesesQueSaem, mudarPacote, semCobranca } from "./lib/pacote.js";
+import { FolhaParcelas, TelaParcela } from "./components/Parcelas.jsx";
+import { ehParcela, linhasDasParcelas, marcarParcelados, parcelasDe } from "./lib/parcelas.js";
+import { ehPacote, ehPagamento, linhasDoPacote, marcarNoPacote, mesDoPacote, mesesQueSaem, mudarPacote, semCobranca } from "./lib/pacote.js";
 import { aindaVem, completar, ehSerie, encerrar, horariosIrmaos, linhasDaRepeticao, montarRepeticao, mudarProximas, oQueMudou, proximas, repeteAinda, reporUltima, textoRepete } from "./lib/serie.js";
 
 // Abas: [rota, rótulo, ícone]. "Notas" aparece na lateral; no celular fica dentro de Dinheiro.
@@ -143,6 +145,7 @@ function Principal({ sb, sessao, tema, onTema }) {
   const [cobrando, setCobrando] = useState(null);
   const [escolha, setEscolha] = useState(null); // "só esta" ou "as próximas também"
   const [pacoteAberto, setPacoteAberto] = useState(null); // { cliente, mes?, resolver? }
+  const [parcelasAbertas, setParcelasAbertas] = useState(null); // { nome, total, parcelas?, plano?, onSalvar, onJuntar }
   const [duplicando, setDuplicando] = useState(null);
   const fecharDuplicar = useCallback(() => setDuplicando(null), []);
   // Modo "Quanto vale a sua hora?": convite (uma vez) e a pergunta das horas ao finalizar.
@@ -263,7 +266,8 @@ function Principal({ sb, sessao, tema, onTema }) {
     (async () => {
       if (prefsLembretes.ativo) await permissaoLembretes(true);
       const doAtual = daProfissao(dados.perfil.profissao);
-      const daAtual = { ...dados, clientes: dados.clientes.filter(doAtual), freelas: dados.freelas.filter(doAtual), notas: dados.notas.filter(doAtual), todosFreelas: dados.freelas };
+      const marcados = marcarParcelados(dados.freelas);
+      const daAtual = { ...dados, clientes: dados.clientes.filter(doAtual), freelas: marcados.filter(doAtual), notas: dados.notas.filter(doAtual), todosFreelas: marcados };
       await agendarLembretes(planejarLembretes(daAtual, termosDoPerfil(dados.perfil), prefsLembretes));
     })().catch((err) => relatar(err, "lembretes"));
   }, [dados, prefsLembretes]);
@@ -311,17 +315,20 @@ function Principal({ sb, sessao, tema, onTema }) {
   }
   if (!dados) return <Esqueleto />;
 
-  const { perfil, clientes: todosClientes, freelas: todosFreelas, notas: todasNotas, pesquisasFeitas = [], admin = false } = dados;
+  const { perfil, clientes: todosClientes, notas: todasNotas, pesquisasFeitas = [], admin = false } = dados;
+  const todosFreelas = marcarParcelados(dados.freelas);
   const T = termosDoPerfil(perfil);
   const minimoHora = horaAtiva(perfil) ? contaDaHora(perfil.hora).minimo : 0;
   // O que foi criado em outra profissão fica guardado e reaparece quando a pessoa volta para ela.
   const doAtual = daProfissao(perfil?.profissao);
   const visivel = (r) => doAtual(r) && !ocultos.has(r.id);
   const clientes = todosClientes.filter(visivel);
-  const freelas = marcarNoPacote(todosFreelas.filter(visivel));
-  // Os pagamentos do pacote mensal não são aulas: só aparecem onde se fala de dinheiro e do aluno.
-  const pacotes = freelas.filter(ehPacote);
-  const aulas = pacotes.length ? freelas.filter((f) => !ehPacote(f)) : freelas;
+  const marcar = (lista) => marcarNoPacote(lista, !!T.pacote);
+  const freelas = marcar(todosFreelas.filter(visivel));
+  // Os meses do pacote e as parcelas não são trabalhos: só aparecem onde se fala de dinheiro e do cliente.
+  const pagamentos = freelas.filter(ehPagamento);
+  const pacotes = pagamentos.filter(ehPacote);
+  const aulas = pagamentos.length ? freelas.filter((f) => !ehPagamento(f)) : freelas;
   const notas = todasNotas.filter(visivel);
   const fotoGoogle = sessao.user.user_metadata?.avatar_url || sessao.user.user_metadata?.picture || "";
 
@@ -358,7 +365,9 @@ function Principal({ sb, sessao, tema, onTema }) {
   const onPago = (f) => otimista(f, { pago: !f.pago, pago_em: f.pago ? null : hojeISO() }, () => api.marcarPago(sb, f.id, !f.pago),
     () => (f.pago ? avisar("Pagamento desmarcado") : comemorar("Pagamento registrado")));
   // Retorno sem valor e aula do pacote não têm o que cobrar: ao ser feito, já fica resolvido (e volta atrás junto).
-  const pagoDoGratis = (f, status) => (!semCobranca(T, f) || !!f.pago === (status === "Finalizado") ? {}
+  // No parcelado, o que falta receber está nas parcelas: o trabalho em si fica resolvido ao terminar.
+  const pagoDoGratis = (f, status) => (f.parcelado ? { pago: status === "Finalizado", pago_em: status === "Finalizado" ? hojeISO() : "" }
+    : !semCobranca(T, f) || !!f.pago === (status === "Finalizado") ? {}
     : status === "Finalizado" ? { pago: true, pago_em: hojeISO() } : { pago: false, pago_em: "" });
   // junto: o que mais muda com a etapa (data, horário e início de um serviço).
   function onStatus(f, status, prazoAjuste, junto = {}) {
@@ -367,7 +376,7 @@ function Principal({ sb, sessao, tema, onTema }) {
     () => api.mudarStatus(sb, f.id, status, prazoAjuste, extra),
     () => {
       (status === "Finalizado" ? comemorar : avisar)(`Agora: ${T.status[status]}`);
-      if (status === "Finalizado" && minimoHora && f.valor > 0 && !f.horas) setPedindoHoras(f);
+      if (status === "Finalizado" && minimoHora && valorCheio(f) > 0 && !f.horas) setPedindoHoras(f);
     });
   }
   async function salvarHoras(f, horas) {
@@ -428,6 +437,7 @@ function Principal({ sb, sessao, tema, onTema }) {
   }
 
   async function onExcluirProjeto(f) {
+    if (f.parcelado || ehParcela(f)) return excluirParcelado(f);
     // Uma aula já dada ou paga sai sozinha: apagar o passado não mexe no horário fixo.
     const aberta = ehSerie(f) && f.status !== "Finalizado" && !f.pago;
     const alcance = aberta ? await perguntarAlcance(f, { titulo: `Excluir ${T.item}`, texto: `${T.g === "a" ? "Ela" : "Ele"} se repete ${textoRepete(f)}. O que sai da agenda?`, perigo: true }) : "uma";
@@ -500,6 +510,47 @@ function Principal({ sb, sessao, tema, onTema }) {
     });
   }
 
+  // ── Pagamento parcelado ──────────────────────────────────────────────────
+  // Monta o plano no formulário, antes de salvar. Devolve o plano, ou null se desistir.
+  const montarParcelas = (nome, total, plano) => new Promise((resolve) => setParcelasAbertas({ nome, total, plano,
+    onSalvar: (p) => { setParcelasAbertas(null); resolve(p); return true; }, onFechar: () => { setParcelasAbertas(null); resolve(null); } }));
+  const gravarPlano = (trabalho, plano) => api.parcelar(sb, trabalho, linhasDasParcelas(trabalho, plano.lista, plano.cada));
+  const fecharParcelas = () => setParcelasAbertas(null);
+  // Na tela do trabalho: divide ou muda na hora.
+  function abrirParcelas(f) {
+    const atuais = parcelasDe(freelas, f.id);
+    if (!f.parcelado) {
+      return setParcelasAbertas({ nome: f.projeto, total: f.valor, onFechar: fecharParcelas, onSalvar: async (plano) => {
+        const ok = await executar(async () => { await gravarPlano(f, plano); return true; }, `Pagamento em ${plano.lista.length}x`);
+        if (ok) fecharParcelas();
+        return ok;
+      } });
+    }
+    setParcelasAbertas({ nome: f.projeto, parcelas: atuais, onFechar: fecharParcelas,
+      onSalvar: async ({ lista, cada }) => {
+        const ficam = new Set(lista.map((p) => p.id));
+        const saem = atuais.filter((p) => !ficam.has(p.id));
+        const nf = atuais.every((p) => p.nf === "Não se aplica") ? "Não se aplica" : "";
+        const ok = await executar(async () => { await api.mudarParcelas(sb, linhasDasParcelas({ ...f, nf, nota_id: "" }, lista, cada), saem.map((p) => p.id)); return true; }, "Parcelas mudadas");
+        if (ok) fecharParcelas();
+        return ok;
+      },
+      onJuntar: async () => {
+        const ok = await executar(async () => { await api.juntarParcelas(sb, f, f.parcelado.total, atuais); return true; }, "Agora é um pagamento só");
+        if (ok) fecharParcelas();
+      } });
+  }
+  // O trabalho sai com as parcelas dele; parcela sozinha só sobra se o trabalho já não existe.
+  async function excluirParcelado(f) {
+    const ids = [f.id, ...parcelasDe(freelas, f.id).map((p) => p.id)];
+    if (f.parcelado?.pagas) {
+      const sim = await confirmar({ titulo: `Excluir com as parcelas?`, texto: `${f.parcelado.pagas === 1 ? "Uma parcela já foi paga e sai" : `${f.parcelado.pagas} parcelas já foram pagas e saem`} também do que você recebeu.`, sim: "Excluir", perigo: true });
+      if (!sim) return;
+    }
+    ir("/projetos", { substituir: true });
+    return excluirComDesfazer(ids, f.parcelado ? `${cap(T.item)} e parcelas saíram` : "Parcela excluída", () => api.excluirVarios(sb, ids));
+  }
+
   async function salvarNota(n, ids, idsAntes) {
     const r = await executar(() => api.salvarNota(sb, n, ids, idsAntes), n.id ? "Alterações salvas" : `${T.nota} cadastrad${T.nota === "Recibo" ? "o" : "a"}`);
     if (!r) return false;
@@ -539,12 +590,14 @@ function Principal({ sb, sessao, tema, onTema }) {
     });
   }
 
-  async function salvarProjeto(f, repeticao) {
+  async function salvarProjeto(f, repeticao, plano) {
     const primeiro = !f.id && todosFreelas.length === 0;
     // Um retorno que era sem cobrança e ganhou valor volta a ter o que receber.
     const era = f.id && freelas.find((x) => x.id === f.id);
-    const { noPacote: _, ...linha } = f;
-    f = { ...linha, ...(estaNoPacote(linha, coberturas(freelas)) ? { noPacote: true } : {}) };
+    const { noPacote: _, porParcela: __, ...linha } = f;
+    if (f.parcelado) return salvarParcelado(linha, era);
+    if (plano) return salvarComParcelas(linha, plano, primeiro);
+    [f] = marcar([linha, ...freelas.filter((x) => x.id !== f.id)]);
     if (era && era.pago && f.pago && semCobranca(T, era) && !semCobranca(T, f)) f = { ...f, pago: false, pago_em: "" };
     // Lançada já como dada, dentro do pacote: não há o que cobrar.
     if (f.noPacote && f.status === "Finalizado" && !f.pago) f = { ...f, pago: true, pago_em: hojeISO() };
@@ -566,6 +619,35 @@ function Principal({ sb, sessao, tema, onTema }) {
     if (f.id) voltar(`/projeto/${f.id}`);
     else ir(r?.id ? `/projeto/${r.id}` : "/projetos", { substituir: true });
     return true;
+  }
+
+  // Trabalho novo (ou que ainda era um pagamento só) já com as parcelas. Primeiro ele é salvo
+  // com o valor total; se as parcelas falharem, continua certo como um pagamento só.
+  async function salvarComParcelas(f, plano, primeiro) {
+    const r = await executar(async () => {
+      const salvo = await api.salvarFreela(sb, { ...f, valor: plano.total, pago: false, pago_em: "" });
+      const id = f.id || salvo.id;
+      await gravarPlano({ ...f, id }, plano);
+      return { id };
+    }, `${f.id ? "Alterações salvas" : `${cap(T.item)} adicionad${T.g}`}, em ${plano.lista.length}x`);
+    if (!r) return false;
+    if (primeiro) setPrimeiroFeito(true);
+    if (f.id) voltar(`/projeto/${f.id}`); else ir(`/projeto/${r.id}`, { substituir: true });
+    return true;
+  }
+  // Editar um trabalho parcelado: o nome e o cliente vão junto para as parcelas.
+  async function salvarParcelado({ parcelado, ...f }, era) {
+    const feito = f.status === "Finalizado";
+    const r = await executar(async () => {
+      await api.salvarFreela(sb, { ...f, valor: 0, nf: "", pago: feito, pago_em: feito ? f.pago_em || hojeISO() : "" });
+      if (era && (era.projeto !== f.projeto || era.client_id !== f.client_id)) {
+        const atuais = parcelasDe(freelas, f.id);
+        await api.mudarParcelas(sb, linhasDasParcelas(f, atuais, atuais[0].serie_regra.cada));
+      }
+      return true;
+    }, "Alterações salvas");
+    if (r) voltar(`/projeto/${f.id}`);
+    return r;
   }
 
   // Marca uma vez e o app marca as outras. Se a aula já existe, ela vira a primeira.
@@ -650,7 +732,7 @@ function Principal({ sb, sessao, tema, onTema }) {
 
   // ── Qual tela mostrar ───────────────────────────────────────────────────
   const [tela = "hoje", id, acao] = rota.partes;
-  const abaAtiva = tela === "projeto" && pacotes.some((f) => f.id === id) ? "dinheiro" : { projeto: "projetos", novo: "projetos", cliente: "clientes", nota: "notas", hora: "dinheiro", agenda: "hoje", perfil: "" }[tela] ?? tela;
+  const abaAtiva = tela === "projeto" && pagamentos.some((f) => f.id === id) ? "dinheiro" : { projeto: "projetos", novo: "projetos", cliente: "clientes", nota: "notas", hora: "dinheiro", agenda: "hoje", perfil: "" }[tela] ?? tela;
   const abaCelular = abaAtiva === "notas" ? "dinheiro" : abaAtiva;
   const subtela = ["projeto", "novo", "cliente", "perfil", "nota", "painel", "hora", "agenda"].includes(tela);
   const freela = id ? freelas.find((f) => f.id === id) : null;
@@ -668,11 +750,13 @@ function Principal({ sb, sessao, tema, onTema }) {
   if (tela === "projetos") conteudo = <Projetos key={rota.params.f || "p"} freelas={aulas} clientes={clientes} clientesPorId={clientesPorId} filtroInicial={rota.params.f} onPago={onPago} onDuplicar={setDuplicando} />;
   else if (tela === "projeto" && ehPacote(freela)) conteudo = <MesDoPacote f={freela} cliente={clientesPorId[freela.client_id]} nota={notasPorId[freela.nota_id]} freelas={freelas}
     onPago={onPago} onNF={onNF} onCobrar={setCobrando} onMudar={abrirPacote} onPular={pularMes} />;
+  else if (tela === "projeto" && ehParcela(freela)) conteudo = <TelaParcela f={freela} cliente={clientesPorId[freela.client_id]} nota={notasPorId[freela.nota_id]} trabalho={freelas.find((f) => f.id === freela.serie_id)}
+    onPago={onPago} onNF={onNF} onCobrar={setCobrando} onMudar={abrirParcelas} onExcluir={onExcluirProjeto} />;
   else if (tela === "projeto" && acao === "editar") conteudo = freela
-    ? <FormProjeto key={freela.id} inicial={freela} comHoras={!!minimoHora} clientes={clientes} freelas={freelas} onPacote={abrirPacote} onNovoCliente={novoCliente} onSalvar={salvarProjeto} repetindo={ehSerie(freela) && repeteAinda(freelas, freela)} />
+    ? <FormProjeto key={freela.id} inicial={freela} comHoras={!!minimoHora} clientes={clientes} freelas={freelas} onPacote={abrirPacote} onParcelar={montarParcelas} onNovoCliente={novoCliente} onSalvar={salvarProjeto} repetindo={ehSerie(freela) && repeteAinda(freelas, freela)} />
     : <Projeto f={null} />;
-  else if (tela === "projeto") conteudo = <Projeto f={freela} cliente={clientesPorId[freela?.client_id]} nota={notasPorId[freela?.nota_id]} onStatus={onStatus} onPago={onPago} onNF={onNF} onExcluir={onExcluirProjeto} onDuplicar={setDuplicando} onCobrar={setCobrando} minimoHora={minimoHora} onHoras={setPedindoHoras} freelas={freelas} onPararRepeticao={onPararRepeticao} />;
-  else if (tela === "novo") conteudo = <FormProjeto key={rota.params.primeiro ? "primeiro" : rota.params.retorno ? "retorno" : "novo"} primeiro={!!rota.params.primeiro} comHoras={!!minimoHora} clientes={clientes} freelas={freelas} onPacote={abrirPacote} clienteSugerido={rota.params.cliente} dataSugerida={rota.params.data} nomeSugerido={rota.params.retorno && T.temRetorno ? "Retorno" : ""} onNovoCliente={novoCliente} onSalvar={salvarProjeto} />;
+  else if (tela === "projeto") conteudo = <Projeto f={freela} cliente={clientesPorId[freela?.client_id]} nota={notasPorId[freela?.nota_id]} onStatus={onStatus} onPago={onPago} onNF={onNF} onExcluir={onExcluirProjeto} onDuplicar={setDuplicando} onCobrar={setCobrando} minimoHora={minimoHora} onHoras={setPedindoHoras} freelas={freelas} onParcelar={abrirParcelas} onPararRepeticao={onPararRepeticao} />;
+  else if (tela === "novo") conteudo = <FormProjeto key={rota.params.primeiro ? "primeiro" : rota.params.retorno ? "retorno" : "novo"} primeiro={!!rota.params.primeiro} comHoras={!!minimoHora} clientes={clientes} freelas={freelas} onPacote={abrirPacote} onParcelar={montarParcelas} clienteSugerido={rota.params.cliente} dataSugerida={rota.params.data} nomeSugerido={rota.params.retorno && T.temRetorno ? "Retorno" : ""} onNovoCliente={novoCliente} onSalvar={salvarProjeto} />;
   else if (tela === "notas") conteudo = <Notas notas={notas} freelas={freelas} clientesPorId={clientesPorId} onExportar={() => setExportando(true)} />;
   else if (tela === "nota") conteudo = id === "nova" || notasPorId[id]
     ? <FormNota key={id} nota={notasPorId[id]} freelas={freelas} clientes={clientes} clientesPorId={clientesPorId} clienteSugerido={rota.params.cliente} onSalvar={salvarNota} onExcluir={excluirNota} />
@@ -705,7 +789,7 @@ function Principal({ sb, sessao, tema, onTema }) {
       const dispensar = () => { try { localStorage.setItem(chaveRetro, "1"); } catch { /* segue */ } setRetroVista((n) => n + 1); };
       cartaoRetro = <CartaoRetrospectiva ano={anoRetro} onAbrir={() => { dispensar(); setRetroAno(anoRetro); }} onDispensar={dispensar} />;
     }
-    conteudo = <Hoje key={T.id} onStatus={onStatus} onConfirmarTodas={confirmarTodas} perfil={perfil} freelas={aulas} pacotes={pacotes} clientesPorId={clientesPorId} onPago={onPago} onImportar={() => arquivo.current?.click()}
+    conteudo = <Hoje key={T.id} onStatus={onStatus} onConfirmarTodas={confirmarTodas} perfil={perfil} freelas={aulas} pagamentos={pagamentos} clientesPorId={clientesPorId} onPago={onPago} onImportar={() => arquivo.current?.click()}
       semanas={freelas.length > 0 && <SemanasSeguidas selo seq={semanas} onAbrir={() => setVerSemanas(true)} />}
       destaque={cartaoPesquisa || cartaoRetro || <CartaoInstalar />} />;
   }
@@ -721,7 +805,7 @@ function Principal({ sb, sessao, tema, onTema }) {
     if (ok) setSaudeVista(true);
   }
 
-  const reserva = tela === "projeto" && ehPacote(freela) ? (freela.client_id ? `/cliente/${freela.client_id}` : "/dinheiro") : tela === "cliente" ? "/clientes" : ["perfil", "painel", "agenda"].includes(tela) ? "/hoje" : tela === "nota" ? "/notas" : tela === "hora" ? "/dinheiro" : acao === "editar" ? `/projeto/${id}` : "/projetos";
+  const reserva = tela === "projeto" && ehParcela(freela) ? `/projeto/${freela.serie_id}` : tela === "projeto" && ehPacote(freela) ? (freela.client_id ? `/cliente/${freela.client_id}` : "/dinheiro") : tela === "cliente" ? "/clientes" : ["perfil", "painel", "agenda"].includes(tela) ? "/hoje" : tela === "nota" ? "/notas" : tela === "hora" ? "/dinheiro" : acao === "editar" ? `/projeto/${id}` : "/projetos";
 
   // Na agenda, o + já leva o dia escolhido.
   const rotaNovo = () => { const d = tela === "agenda" && lerRota().params.dia; return d ? `/novo?data=${d}` : "/novo"; };
@@ -816,6 +900,7 @@ function Principal({ sb, sessao, tema, onTema }) {
         <FolhaHoras key={pedindoHoras.id} f={pedindoHoras} sugestao={horasDaUltimaVez(freelas, pedindoHoras)} minimo={minimoHora} onSalvar={salvarHoras} onFechar={fecharHoras} />
       )}
       {pacoteAberto && <FolhaPacote {...pacoteAberto} freelas={freelas} onSalvar={salvarPacote} onFechar={() => fecharPacote()} />}
+      {parcelasAbertas && <FolhaParcelas {...parcelasAbertas} />}
       {duplicando && <FolhaDuplicar f={duplicando} freelas={freelas} onCriar={criarCopias} onFechar={fecharDuplicar} />}
       {cobrando && (
         <FolhaCobrar f={cobrando} cliente={clientesPorId[cobrando.client_id]} perfil={perfil} freelas={todosFreelas} onAviso={avisar}

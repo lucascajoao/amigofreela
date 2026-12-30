@@ -1,7 +1,7 @@
 // "Quanto vale a sua hora?": modo opcional. O questionário dá o valor mínimo da hora
 // da pessoa; as horas de cada trabalho finalizado mostram quanto ele pagou por hora.
 // Lógica pura, coberta por hora.test.js. É sempre uma estimativa com os números dela.
-import { hojeISO, isoDe, prazoEfetivo, soma } from "./prazos.js";
+import { hojeISO, isoDe, prazoEfetivo, soma, somaCheia, valorCheio } from "./prazos.js";
 
 // 4 semanas por mês (48 no ano): já deixa espaço para férias, feriados e semanas fracas.
 export const SEMANAS_NO_MES = 4;
@@ -66,9 +66,9 @@ export const fmtPorHora = (v) => {
 };
 
 // Só entra na conta trabalho finalizado, com valor e com horas informadas.
-export const entraNaConta = (f) => f.status === "Finalizado" && num(f.valor) > 0 && num(f.horas) > 0;
-export const faltaHoras = (f) => f.status === "Finalizado" && num(f.valor) > 0 && !num(f.horas);
-export const porHora = (f) => (entraNaConta(f) ? num(f.valor) / num(f.horas) : null);
+export const entraNaConta = (f) => f.status === "Finalizado" && valorCheio(f) > 0 && num(f.horas) > 0;
+export const faltaHoras = (f) => f.status === "Finalizado" && valorCheio(f) > 0 && !num(f.horas);
+export const porHora = (f) => (entraNaConta(f) ? valorCheio(f) / num(f.horas) : null);
 // Compara o valor como ele aparece na tela, para "R$ 50" nunca ficar abaixo de "R$ 50".
 export const abaixoDoMinimo = (v, minimo) => Math.round(v) < minimo;
 
@@ -80,7 +80,7 @@ export function analiseDasHoras(freelas, minimo) {
   const contam = freelas.filter(entraNaConta).sort(recente);
   const grupo = (lista) => {
     const horas = lista.reduce((a, f) => a + num(f.horas), 0);
-    return { quantos: lista.length, horas, valor: soma(lista), porHora: horas ? soma(lista) / horas : null };
+    return { quantos: lista.length, horas, valor: somaCheia(lista), porHora: horas ? somaCheia(lista) / horas : null };
   };
   const ids = [...new Set(contam.map((f) => f.client_id || ""))];
   return {

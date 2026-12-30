@@ -1,3 +1,5 @@
+import { valorCheio } from "./prazos.js";
+
 // Duplicar um trabalho trocando só o número ("Material 01" → "Material 02").
 // Lógica pura, coberta por testes em duplicar.test.js.
 
@@ -51,7 +53,7 @@ export function nomesDasCopias(original, quantas, editados = {}, existentes = []
 export function copiaDe(f, { projeto, prazo, hoje, status = "Em processo" }) {
   return {
     projeto, prazo, status, inicio: hoje, status_desde: hoje,
-    client_id: f.client_id, valor: f.valor, hora: f.hora, obs: f.obs,
+    client_id: f.client_id, valor: valorCheio(f), hora: f.hora, obs: f.obs,
     nf: f.nf === "Não se aplica" ? f.nf : "",
     prazo_ajuste: "", pago: false, pago_em: "",
   };

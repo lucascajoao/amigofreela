@@ -1,8 +1,9 @@
 // Agenda da semana em colunas (segunda a domingo), para quem trabalha com horário marcado.
 import { useState } from "react";
-import { brlCurto, prazoEfetivo, semOrcamentos, soma } from "../lib/prazos.js";
+import { brlCurto, prazoEfetivo, semOrcamentos, somaCheia } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
 import { Icone, STATUS_COR } from "../components/ui.jsx";
+import { ondeEstaPago } from "../lib/pacote.js";
 import { useTermos } from "../lib/profissoes.js";
 
 const DIAS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
@@ -35,7 +36,7 @@ export default function Semana({ freelas, clientesPorId }) {
         <button type="button" className="botao-icone" aria-label="Semana anterior" onClick={() => setSemanas(semanas - 1)}><Icone nome="voltar" /></button>
         <div className="semana-titulo">
           <b>{fmt(dias[0])} a {fmt(dias[6])}</b>
-          <small>{daSemana.length} {daSemana.length === 1 ? T.item : T.itens}{daSemana.some((f) => f.noPacote) && !soma(semOrcamentos(daSemana)) ? " no pacote" : ` · ${brlCurto(soma(semOrcamentos(daSemana)))}`}</small>
+          <small>{daSemana.length} {daSemana.length === 1 ? T.item : T.itens}{daSemana.some((f) => f.noPacote) && !somaCheia(semOrcamentos(daSemana)) ? ` ${ondeEstaPago(daSemana.find((f) => f.noPacote))}` : ` · ${brlCurto(somaCheia(semOrcamentos(daSemana)))}`}</small>
         </div>
         <button type="button" className="botao-icone" aria-label="Próxima semana" onClick={() => setSemanas(semanas + 1)}><Icone nome="seta" /></button>
         {semanas !== 0 && <button type="button" className="ligacao" onClick={() => setSemanas(0)}>Esta semana</button>}

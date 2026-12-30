@@ -1,9 +1,10 @@
 // Peças de interface reaproveitadas em todas as telas.
 import { createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { brlCurto, situacao } from "../lib/prazos.js";
+import { brlCurto, situacao, valorCheio } from "../lib/prazos.js";
 import { cap, useTermos } from "../lib/profissoes.js";
-import { ehPacote, nomeDe, semCobranca, situacaoPacote, venceu } from "../lib/pacote.js";
+import { ehPagamento, nomeDe, ondeEstaPago, semCobranca, situacaoPacote, venceu } from "../lib/pacote.js";
+import { textoPagas } from "../lib/parcelas.js";
 import { etiquetaRepete } from "../lib/serie.js";
 
 // ── Ícones (traço simples, herdam a cor do texto) ──────────────────────────
@@ -102,9 +103,9 @@ export function CartaoProjeto({ f, cliente, onAbrir, onPago, onDuplicar, esmaeci
   const T = useTermos();
   const gestos = useContext(GestosContext);
   const gratis = semCobranca(T, f);
-  const pacote = ehPacote(f); // o pagamento de um mês, não uma aula
+  const pacote = ehPagamento(f); // um mês do pacote ou uma parcela, não um trabalho
   const nome = nomeDe(f);
-  const sit = pacote ? situacaoPacote(f) : gratis && f.status === "Finalizado" ? { texto: `${T.status.Finalizado}, ${f.noPacote ? "no pacote" : "sem cobrança"}`, tom: "feito" } : situacao(f, new Date(), T);
+  const sit = pacote ? situacaoPacote(f) : f.parcelado && f.status === "Finalizado" ? { texto: T.status.Finalizado, tom: "feito" } : gratis && f.status === "Finalizado" ? { texto: `${T.status.Finalizado}, ${f.noPacote ? ondeEstaPago(f) : "sem cobrança"}`, tom: "feito" } : situacao(f, new Date(), T);
   const proxima = gestos?.onAvancar && !pacote ? proximaEtapa(f, T) : null;
   // Quando o pagamento entra (de não pago para pago), o botão comemora.
   const pagoAntes = useRef(f.pago);
@@ -127,10 +128,11 @@ export function CartaoProjeto({ f, cliente, onAbrir, onPago, onDuplicar, esmaeci
           <div className="cliente">{cliente?.nome || `Sem ${T.cliente}`}</div>
           <div className="nome">{nome}</div>
         </div>
-        {f.noPacote ? <div className="valor no-pacote">no pacote</div> : <div className={`valor${f.pago ? " pago" : ""}`}>{brlCurto(f.valor)}</div>}
+        {f.noPacote ? <div className="valor no-pacote">{ondeEstaPago(f)}</div> : <div className={`valor${f.pago ? " pago" : ""}`}>{brlCurto(valorCheio(f))}</div>}
         <div className="rodape">
           <span className={`sit tom-${sit.tom}`}>{sit.texto}{f.hora && f.status !== "Finalizado" && f.status !== "Orçamento" ? ` · ${f.hora}` : ""}</span>
           {etiquetaRepete(f) && <span className="repete-texto"><Icone nome="repetir" /> {etiquetaRepete(f)}</span>}
+          {f.parcelado && <span className={f.pago ? "tom-feito" : "parcelas-texto"}>{textoPagas(f)}</span>}
           {!semSelo && !pacote && <Selo status={f.status} />}
           {f.nf === "A emitir" && <span className="tom-cobrar">{T.nota} a emitir</span>}
           <span className="acoes">

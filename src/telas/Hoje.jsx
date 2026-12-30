@@ -10,7 +10,7 @@ const MOSTRAR = 5; // aulas passadas sem marcar: as mais antigas primeiro
 
 const n = (q, um, varios) => `${q} ${q === 1 ? um : varios}`;
 
-export default function Hoje({ perfil, freelas, pacotes = [], clientesPorId, onPago, onStatus, onConfirmarTodas, onImportar, destaque, semanas }) {
+export default function Hoje({ perfil, freelas, pagamentos = [], clientesPorId, onPago, onStatus, onConfirmarTodas, onImportar, destaque, semanas }) {
   const T = useTermos();
   const comValidacao = T.etapas.includes("Validação");
   const nome = primeiroNome(perfil.nome);
@@ -23,14 +23,14 @@ export default function Hoje({ perfil, freelas, pacotes = [], clientesPorId, onP
     .filter((f) => { const d = diasRestantes(f); return d !== null && d >= 0 && d <= ate; })
     .sort((a, b) => diasRestantes(a) - diasRestantes(b) || compararPorNome(a, b));
   const comCliente = freelas.filter((f) => f.status === "Validação");
-  // Pacote mensal que já venceu entra na cobrança; antes do dia, ainda não é dívida.
-  const cobrar = [...pacotes.filter((f) => venceu(f)), ...freelas.filter((f) => f.status === "Finalizado" && !f.pago && !semCobranca(T, f))];
-  const vazio = !freelas.length && !pacotes.length;
+  // Mês do pacote ou parcela que já venceu entra na cobrança; antes do dia, ainda não é dívida.
+  const cobrar = [...pagamentos.filter((f) => venceu(f)), ...freelas.filter((f) => f.status === "Finalizado" && !f.pago && !semCobranca(T, f))];
+  const vazio = !freelas.length && !pagamentos.length;
   // Serviços: orçamentos esperando resposta (o mais antigo primeiro) e o que leva mais de um dia.
   const orcamentos = T.comOrcamento ? freelas.filter((f) => f.status === "Orçamento").sort((a, b) => (a.status_desde || "").localeCompare(b.status_desde || "")) : [];
   const fazendo = T.comOrcamento ? freelas.filter((f) => f.status === "Em processo" && !isAtrasado(f)) : [];
-  const nf = [...freelas, ...pacotes].filter((f) => f.nf === "A emitir");
-  const aReceber = soma(semFuturas([...freelas, ...pacotes]).filter((f) => !f.pago));
+  const nf = [...freelas, ...pagamentos.filter((f) => f.pago || venceu(f))].filter((f) => f.nf === "A emitir");
+  const aReceber = soma(semFuturas([...freelas, ...pagamentos]).filter((f) => !f.pago));
   const agora = [...atrasados, ...proximos];
 
   // No topo, só o que pede ação. O resto a semana e as listas abaixo já mostram.

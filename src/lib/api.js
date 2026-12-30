@@ -372,6 +372,41 @@ async function emPartes(sb, ids, row) {
 export const tirarValor = (sb, ids) => emPartes(sb, ids, { valor: 0, valor_c: "" });
 export const marcarPagos = (sb, ids) => emPartes(sb, ids, { pago: true, pago_em: hojeISO() });
 
+// ── Pagamento parcelado (parcelas.js) ────────────────────────────────────────
+// Primeiro entram as parcelas e só depois o trabalho perde o valor: se algo falhar no meio,
+// nada some, e as telas já contam só as parcelas.
+export async function parcelar(sb, trabalho, linhas) {
+  const rows = await Promise.all(linhas.map(async (f) => ({ id: f.id, ...(await paraBanco(f)), ...(f.nota_id ? { nota_id: f.nota_id } : {}) })));
+  await gravar(sb, "freelances", "insert", rows);
+  const feito = trabalho.status === "Finalizado"; // o que falta receber fica nas parcelas
+  await gravar(sb, "freelances", "update", { valor: 0, valor_c: "", nf: "", nota_id: null, pago: feito, pago_em: feito ? hojeISO() : null }, eq("id", trabalho.id));
+}
+
+// Das que já existem vai só o combinado (nome, valor, data): pagamento e nota ficam como estão no banco.
+export async function mudarParcelas(sb, linhas, saem = []) {
+  const novas = linhas.filter((f) => f.nova), velhas = linhas.filter((f) => !f.nova);
+  if (novas.length) await gravar(sb, "freelances", "insert", await Promise.all(novas.map(async (f) => ({ id: f.id, ...(await paraBanco(f)) }))));
+  if (velhas.length) {
+    const rows = await Promise.all(velhas.map(async (f) => {
+      const { client_id, projeto, valor, valor_c, prazo, serie_id, serie_dia, serie_regra } = await paraBanco(f);
+      return { id: f.id, client_id, projeto, valor, valor_c, prazo, serie_id, serie_dia, serie_regra };
+    }));
+    await offline.escrever(sb, { tabela: "freelances", acao: "upsert", row: rows });
+  }
+  if (saem.length) await excluirVarios(sb, saem);
+}
+
+// Volta a ser um pagamento só, com o total.
+export async function juntarParcelas(sb, trabalho, total, parcelas) {
+  const { nf = "", nota_id } = parcelas[0] || {};
+  await gravar(sb, "freelances", "update", { valor: 0, valor_c: await cifrar(String(total)), nf, nota_id: nota_id || null, pago: false, pago_em: null }, eq("id", trabalho.id));
+  await excluirVarios(sb, parcelas.map((p) => p.id));
+}
+
+export async function excluirVarios(sb, ids) {
+  for (let i = 0; i < ids.length; i += 100) await gravar(sb, "freelances", "delete", null, emLista("id", ids.slice(i, i + 100)));
+}
+
 export async function marcarNF(sb, id, nf) {
   return gravar(sb, "freelances", "update", { nf }, eq("id", id));
 }

@@ -91,7 +91,7 @@ export function FormNota({ nota, freelas, clientes, clientesPorId, clienteSugeri
   const u = (k, v) => setN((p) => ({ ...p, [k]: v }));
 
   const candidatos = freelas
-    .filter((f) => idsAntes.includes(f.id) || marcados.includes(f.id) || (!f.nota_id && !f.noPacote && (f.pago || (verNaoPagos && !aindaVem(f))) && (!n.client_id || f.client_id === n.client_id)))
+    .filter((f) => idsAntes.includes(f.id) || marcados.includes(f.id) || (!f.nota_id && !f.noPacote && !f.parcelado && (f.pago || (verNaoPagos && !aindaVem(f))) && (!n.client_id || f.client_id === n.client_id)))
     .sort((a, b) => (b.pago_em || b.prazo || "").localeCompare(a.pago_em || a.prazo || ""));
   const total = soma(freelas.filter((f) => marcados.includes(f.id)));
   const alternar = (id) => setMarcados((m) => (m.includes(id) ? m.filter((x) => x !== id) : [...m, id]));

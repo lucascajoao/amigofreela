@@ -53,7 +53,8 @@ export async function idDaOcorrencia(serieId, v, dia) {
   return [s.slice(0, 8), s.slice(8, 12), s.slice(12, 16), s.slice(16, 20), s.slice(20)].join("-");
 }
 
-export const ehSerie = (f) => !!(f?.serie_id && f.serie_dia && f.serie_regra);
+// As parcelas de um pagamento (parcelas.js) usam as mesmas colunas, mas não são horário fixo.
+export const ehSerie = (f) => !!(f?.serie_id && f.serie_dia && f.serie_regra && !f.serie_regra.parcela);
 export const feita = (f) => f.status === "Finalizado" || !!f.pago || !!f.nota_id;
 // Marcada para depois de hoje por repetição: ainda não é trabalho feito nem dinheiro a cobrar.
 export const aindaVem = (f, hoje = hojeISO()) => ehSerie(f) && !feita(f) && f.prazo > hoje;

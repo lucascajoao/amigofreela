@@ -1,7 +1,8 @@
 // Contas que ajudam a pessoa a receber e a ver o resultado do próprio trabalho:
 // mensagem de cobrança, previsão de entrada, como cada cliente paga e a
 // retrospectiva do ano. Lógica pura, coberta por insights.test.js.
-import { ehPacote, mesDoPacote } from "./pacote.js";
+import { ehPacote, ehPagamento, mesDoPacote } from "./pacote.js";
+import { ehParcela, nomeDoTrabalho, qualParcela } from "./parcelas.js";
 import { brl, diasDesde, ehOrcamento, fmtDate, hojeLocal, isoDe, parseISODate, prazoEfetivo, primeiroNome, soma } from "./prazos.js";
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -16,7 +17,8 @@ export function mensagemCobranca(f, { cliente, perfil, T = {}, agora = new Date(
   const quando = entrega && dias !== null && dias >= 0 ? `, ${T.entregue || "entregue"} em ${fmtDate(entrega)}` : "";
   const valor = Number(f.valor) > 0 ? ` no valor de ${brl(f.valor)}` : "";
   const assinatura = perfil?.nome ? `\n\n${primeiroNome(perfil.nome)}` : "";
-  const doQue = ehPacote(f) ? `do pacote de ${mesDoPacote(f)}, com vencimento em ${fmtDate(f.prazo)}` : `d${g} ${item} "${f.projeto}"${quando}`;
+  const doQue = ehPacote(f) ? `do pacote de ${mesDoPacote(f)}, com vencimento em ${fmtDate(f.prazo)}`
+    : ehParcela(f) ? `da ${qualParcela(f)} d${g} ${item} "${nomeDoTrabalho(f)}", com vencimento em ${fmtDate(f.prazo)}` : `d${g} ${item} "${f.projeto}"${quando}`;
   return `${quem}\n\nPassando para lembrar do pagamento ${doQue}${valor}. `
     + `Se já foi feito, me avisa que eu atualizo aqui. Se precisar de algum dado para o pagamento, é só me falar.\n\nUm abraço!${assinatura}`;
 }
@@ -40,11 +42,12 @@ export function previsaoEntrada(freelas, agora = new Date(), dias = 30) {
 
 // Como um cliente costuma pagar: dias entre a entrega (prazo) e o pagamento,
 // e há quanto tempo está devendo o que já foi entregue. Quem tem pacote mensal paga pelo
-// vencimento dele (porPacote), não por aula.
+// vencimento dele (porPacote), não por aula. As parcelas contam cada uma pelo seu vencimento.
 export function comoPaga(freelas, clientId, agora = new Date()) {
   const todos = freelas.filter((f) => f.client_id === clientId);
-  const porPacote = todos.some(ehPacote);
-  const dele = porPacote ? todos.filter(ehPacote) : todos;
+  const parcelados = new Set(todos.filter(ehParcela).map((f) => f.serie_id)); // o pagamento está nas parcelas
+  const dele = todos.some(ehPacote) ? todos.filter(ehPagamento) : todos.filter((f) => !parcelados.has(f.id));
+  const porPacote = dele.length > 0 && dele.every(ehPagamento);
   const intervalos = dele
     .filter((f) => f.pago && f.pago_em && prazoEfetivo(f))
     .map((f) => Math.round((parseISODate(f.pago_em) - parseISODate(prazoEfetivo(f))) / 86400000))
@@ -52,14 +55,16 @@ export function comoPaga(freelas, clientId, agora = new Date()) {
     .sort((a, b) => a - b);
   const mediana = intervalos.length ? intervalos[Math.floor((intervalos.length - 1) / 2)] : null;
   const devendo = dele
-    .filter((f) => (f.status === "Finalizado" || ehPacote(f)) && !f.pago && prazoEfetivo(f))
-    .map((f) => diasDesde(prazoEfetivo(f), agora))
-    .filter((d) => d !== null && d > 0);
+    .filter((f) => (f.status === "Finalizado" || ehPagamento(f)) && !f.pago && prazoEfetivo(f))
+    .map((f) => ({ d: diasDesde(prazoEfetivo(f), agora), tipo: ehPacote(f) ? "pacote" : ehParcela(f) ? "parcela" : "trabalho" }))
+    .filter(({ d }) => d !== null && d > 0)
+    .sort((a, b) => b.d - a.d);
   return {
     diasTipicos: intervalos.length >= 2 ? mediana : null,
     pagamentos: intervalos.length,
     porPacote,
-    devendoHa: devendo.length ? Math.max(...devendo) : null,
+    devendoHa: devendo[0]?.d ?? null,
+    devendoTipo: devendo[0]?.tipo || "",
   };
 }
 

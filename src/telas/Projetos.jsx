@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { brlCurto, compararPorPrazo, ehOrcamento, isAtrasado, isConcluido, soma } from "../lib/prazos.js";
+import { brlCurto, compararPorPrazo, ehOrcamento, isAtrasado, isConcluido, somaCheia, valorCheio } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
 import { CartaoProjeto, Chip, Icone, STATUS_COR } from "../components/ui.jsx";
 import { cap, etapasEmUso, novo, useTermos } from "../lib/profissoes.js";
@@ -38,7 +38,7 @@ export default function Projetos({ freelas, clientes, clientesPorId, filtroInici
     .filter((f) => !cliente || f.client_id === cliente)
     .filter((f) => !q || f.projeto.toLowerCase().includes(q) || (clientesPorId[f.client_id]?.nome || "").toLowerCase().includes(q))
     .sort((a, b) => {
-      if (ordem === "valor") return b.valor - a.valor;
+      if (ordem === "valor") return valorCheio(b) - valorCheio(a);
       if (ordem === "recentes") return (b.inicio || "").localeCompare(a.inicio || "");
       return compararPorPrazo(a, b);
     });
@@ -100,7 +100,7 @@ export default function Projetos({ freelas, clientes, clientesPorId, filtroInici
             return (
               <section key={s} className="coluna" style={{ "--cor": STATUS_COR[s] }} aria-label={s}>
                 <h3>{T.status[s]} <small>{itens.length}</small></h3>
-                <p className="total">{brlCurto(soma(itens))}{s === "Validação" ? " · prazo suspenso" : ""}</p>
+                <p className="total">{brlCurto(somaCheia(itens))}{s === "Validação" ? " · prazo suspenso" : ""}</p>
                 {itens.length === 0 && <p className="vazia">{s === "Finalizado" ? "Quando terminar, arraste ou marque aqui." : s === "Validação" || s === "Orçamento" ? "Nada esperando resposta." : "Nada nesta etapa."}</p>}
                 {itens.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} onDuplicar={onDuplicar} semSelo onPago={s === "Finalizado" ? onPago : undefined} />)}
                 {pagosEscondidos > 0 && (

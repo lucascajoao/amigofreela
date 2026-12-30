@@ -11,12 +11,15 @@
 //     Aula com valor continua sendo cobrada à parte (uma aula extra, por exemplo).
 import { diasRestantes, fmtCurto, hojeISO, nomeMes, parseISODate } from "./prazos.js";
 import { aindaVem, ehSerie, feita, linhasDaRepeticao, montarRepeticao, mudarProximas } from "./serie.js";
+import { ehParcela, parcelamentoQueCobre } from "./parcelas.js";
 import { retornoGratis } from "./profissoes.js";
 
 export const ETAPA_PACOTE = "Validação";
 export const NOME_PACOTE = "Pacote mensal";
 
 export const ehPacote = (f) => !!f?.serie_regra?.pacote;
+// Linhas que são só um pagamento com vencimento (mês do pacote ou parcela), não um trabalho.
+export const ehPagamento = (f) => ehPacote(f) || ehParcela(f);
 export const pacotesDe = (freelas, clientId) => freelas.filter((f) => ehPacote(f) && f.client_id === clientId)
   .sort((a, b) => a.prazo.localeCompare(b.prazo));
 
@@ -60,17 +63,26 @@ export function coberturas(freelas) {
   }
   return ate;
 }
-export const estaNoPacote = (f, cobre) => !ehPacote(f) && !!f.client_id && !(Number(f.valor) > 0)
+export const estaNoPacote = (f, cobre) => !ehPacote(f) && !f.parcelado && !!f.client_id && !(Number(f.valor) > 0)
   && !!cobre[f.client_id] && (f.prazo || hojeISO()).slice(0, 7) <= cobre[f.client_id];
 // Marca as aulas que fazem parte de um pacote, para as telas não precisarem procurar.
-export function marcarNoPacote(freelas) {
+// comParcelas: as sem valor durante um pagamento parcelado também já estão combinadas
+// (porParcela guarda de qual trabalho).
+export function marcarNoPacote(freelas, comParcelas = false) {
   const cobre = coberturas(freelas);
-  if (!Object.keys(cobre).length) return freelas;
-  return freelas.map((f) => (estaNoPacote(f, cobre) ? { ...f, noPacote: true } : f));
+  const parcelados = comParcelas ? freelas.filter((f) => f.parcelado) : [];
+  if (!Object.keys(cobre).length && !parcelados.length) return freelas;
+  return freelas.map((f) => {
+    if (estaNoPacote(f, cobre)) return { ...f, noPacote: true };
+    const p = parcelados.length ? parcelamentoQueCobre(parcelados, f) : null;
+    return p ? { ...f, noPacote: true, porParcela: { id: p.id, projeto: p.projeto } } : f;
+  });
 }
+export const ondeEstaPago = (f) => (f.porParcela ? "nas parcelas" : "no pacote");
 
-// Nada a cobrar por este item: aula do pacote ou retorno sem valor. Ao ser feito, já fica resolvido.
-export const semCobranca = (T, f) => !!f?.noPacote || retornoGratis(T, f);
+// Nada a cobrar por este item: aula do pacote, retorno sem valor ou trabalho cujo pagamento
+// está nas parcelas. Ao ser feito, já fica resolvido.
+export const semCobranca = (T, f) => !!f?.noPacote || !!f?.parcelado || retornoGratis(T, f);
 
 // ── Criar ───────────────────────────────────────────────────────────────────
 export function linhasDoPacote({ client_id, valor, primeiro }, hoje = hojeISO(), novoId) {
@@ -85,7 +97,7 @@ export function linhasDoPacote({ client_id, valor, primeiro }, hoje = hojeISO(),
 //   mensalidade o item mensal que a pessoa usava no lugar do pacote ("Mensalidade", "Pacote de aulas")
 const PARECE_MENSALIDADE = /mensal|pacote/i;
 export function antesDoPacote(freelas, clientId, primeiro, hoje = hojeISO()) {
-  const dele = freelas.filter((f) => f.client_id === clientId && !ehPacote(f));
+  const dele = freelas.filter((f) => f.client_id === clientId && !ehPagamento(f) && !f.parcelado);
   const mensais = dele.filter((f) => ehSerie(f) && f.serie_regra.cada === "mes" && f.valor > 0 && PARECE_MENSALIDADE.test(f.projeto) && !feita(f) && f.prazo >= hoje)
     .sort((a, b) => a.prazo.localeCompare(b.prazo));
   const mensalidade = mensais.length ? { proxima: mensais[0], saem: mensais.filter((f) => !primeiro || f.prazo.slice(0, 7) >= primeiro.slice(0, 7)) } : null;

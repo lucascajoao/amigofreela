@@ -1055,3 +1055,24 @@ html.com-folha body { background: var(--veu); }
 .pacote-dica b { color: var(--tinta); }
 .pacote-convite.no-formulario { margin-top: -0.4rem; }
 .cartao .valor.no-pacote { font-family: var(--texto); font-size: 0.85rem; color: var(--tinta-2); }
+
+/* Pagamento parcelado */
+.abrir-parcelas { justify-self: start; margin-top: -0.6rem; }
+.plano-parcelas, .lista-parcelas { list-style: none; margin: 0; padding: 0; display: grid; }
+.plano-parcelas { gap: 0.5rem; }
+.plano-parcelas li { display: grid; grid-template-columns: 1.5rem minmax(0, 1.15fr) minmax(0, 1fr); gap: 0.5rem; align-items: center; }
+.plano-parcelas li > b { color: var(--tinta-2); font-variant-numeric: tabular-nums; text-align: right; }
+.plano-parcelas input { min-width: 0; width: 100%; }
+.plano-parcelas .dinheiro input { font-size: 1.35rem; padding-left: 2.5rem; }
+.plano-parcelas .dinheiro::before { font-size: 1.1rem; left: 0.75rem; }
+.plano-paga { display: flex; gap: 0.35rem; align-items: center; font-size: 0.92rem; min-height: 2.6rem; }
+.plano-paga svg { flex: none; width: 1rem; height: 1rem; }
+.plano-valor { font-family: var(--display); font-size: 1.35rem; padding-left: 0.75rem; }
+.lista-parcelas li { display: flex; align-items: center; gap: 0.5rem; border-bottom: 1px solid var(--linha); padding: 0.45rem 0; }
+.lista-parcelas li:last-child { border-bottom: 0; }
+.lista-parcelas .rapido { margin-left: 0; flex: none; }
+.parcela-abrir { flex: 1; min-width: 0; display: grid; text-align: left; background: none; border: 0; padding: 0.2rem 0; color: inherit; }
+.parcela-abrir b { font-weight: 600; }
+.parcela-abrir:hover b { color: var(--acento); }
+.parcela-abrir small { font-size: 0.85rem; }
+.parcelas-texto { color: var(--tinta-2); }

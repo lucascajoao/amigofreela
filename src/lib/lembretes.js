@@ -2,7 +2,8 @@
 // Lógica pura (sem Capacitor): quem agenda no aparelho é lembretesCelular.js.
 // Os lembretes são agendados no próprio celular: o conteúdo não passa por servidor.
 import { brl, diasRestantes, ehOrcamento, hojeLocal, parseISODate, prazoEfetivo } from "./prazos.js";
-import { ehPacote, mesDoPacote } from "./pacote.js";
+import { ehPacote, ehPagamento, mesDoPacote } from "./pacote.js";
+import { nomeDoTrabalho, qualParcela } from "./parcelas.js";
 import { limiteMei, fechamentoDoAno } from "../telas/Dinheiro.jsx";
 
 export const PREFS_PADRAO = {
@@ -66,7 +67,7 @@ export function planejarLembretes(dados, T, prefs = PREFS_PADRAO, agora = new Da
     if (quando <= agora || quando > limite) return;
     lista.push({ id: idDe(chave), chave, quando, titulo, texto, rota, ...extra });
   };
-  const abertos = freelas.filter((f) => f.status !== "Finalizado" && !ehOrcamento(f) && !ehPacote(f));
+  const abertos = freelas.filter((f) => f.status !== "Finalizado" && !ehOrcamento(f) && !ehPagamento(f));
 
   // ── Prazos / agenda ────────────────────────────────────────────────────────
   if (prefs.prazos) {
@@ -106,15 +107,19 @@ export function planejarLembretes(dados, T, prefs = PREFS_PADRAO, agora = new Da
 
   // ── Cobranças ──────────────────────────────────────────────────────────────
   if (prefs.cobrancas) {
-    // Pacote mensal: no dia do vencimento e, se não cair, nos mesmos intervalos.
+    // Pacote mensal e parcela: no dia do vencimento e, se não cair, nos mesmos intervalos.
     for (const f of freelas) {
-      const vence = ehPacote(f) && !f.pago && parseISODate(f.prazo);
+      const vence = ehPagamento(f) && !f.pago && parseISODate(f.prazo);
       if (!vence) continue;
       const quem = comQuem(T, f, clientesPorId);
+      const pacote = ehPacote(f);
+      const oQue = pacote ? "o pacote" : `a ${qualParcela(f)}`;
+      // Na saúde, o nome do atendimento também não aparece.
+      const detalhe = pacote ? ` · pacote de ${mesDoPacote(f)}` : T.id === "saude" ? "" : ` · ${nomeDoTrabalho(f)}`;
       for (const dias of [0, ...DIAS_COBRANCA]) {
         add(`cobranca:${f.id}:${dias}`, em(maisDias(vence, dias), prefs.hora),
-          dias ? `${quem || "Pacote mensal"}: ${dias} dias sem pagar` : `${quem ? `${quem}: o` : "O"} pacote vence hoje`,
-          `${brl(f.valor)} · pacote de ${mesDoPacote(f)}. Já recebeu? Marque como pago.`, `/projeto/${f.id}`, { acao: "cobranca", freelaId: f.id });
+          dias ? `${quem || (pacote ? "Pacote mensal" : `Parcela ${f.serie_regra.parcela} de ${f.serie_regra.de}`)}: ${dias} dias sem pagar` : `${quem ? `${quem}: ${oQue}` : oQue[0].toUpperCase() + oQue.slice(1)} vence hoje`,
+          `${brl(f.valor)}${detalhe}. Já recebeu? Marque como pago.`, `/projeto/${f.id}`, { acao: "cobranca", freelaId: f.id });
       }
     }
     for (const f of freelas) {
@@ -153,7 +158,7 @@ export function planejarLembretes(dados, T, prefs = PREFS_PADRAO, agora = new Da
       const seg = maisDias(primeiraSeg, s * 7);
       const fim = maisDias(seg, 6);
       const naSemana = abertos.filter((f) => { const p = parseISODate(prazoEfetivo(f)); return p && p >= seg && p <= fim; });
-      const aReceber = freelas.filter((f) => !f.pago && (ehPacote(f) ? parseISODate(f.prazo) <= seg : f.status === "Finalizado")).reduce((t, f) => t + (Number(f.valor) || 0), 0);
+      const aReceber = freelas.filter((f) => !f.pago && (ehPagamento(f) ? parseISODate(f.prazo) <= seg : f.status === "Finalizado")).reduce((t, f) => t + (Number(f.valor) || 0), 0);
       if (!naSemana.length && !aReceber) continue;
       const partes = [];
       if (naSemana.length) partes.push(T.agenda ? plural(naSemana.length, T.item, T.itens) : plural(naSemana.length, "entrega", "entregas"));

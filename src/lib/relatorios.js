@@ -1,6 +1,6 @@
 // Planilhas e resumo para a contabilidade. Lógica pura (testada em relatorios.test.js).
 import { brl, fmtDate, hojeISO, noPeriodo, soma } from "./prazos.js";
-import { ehPacote, nomeDe } from "./pacote.js";
+import { ehPagamento, nomeDe } from "./pacote.js";
 import { gerarCSV } from "./csv.js";
 
 function esc(v) {
@@ -49,7 +49,7 @@ export function resumoContador({ nome, T, de, ate, freelas, notas, clientesPorId
   const notasP = notasDoPeriodo(notas, { de, ate });
   const semNota = recebidos.filter((f) => !f.nota_id);
   const hoje = hojeISO();
-  const aReceber = freelas.filter((f) => !f.pago && (ehPacote(f) ? f.prazo <= hoje : f.status === "Finalizado"));
+  const aReceber = freelas.filter((f) => !f.pago && (ehPagamento(f) ? f.prazo <= hoje : f.status === "Finalizado"));
   const nomeC = (id) => clientesPorId[id]?.nome || `sem ${T?.cliente || "cliente"}`;
   const periodo = de || ate ? `${de ? fmtDate(de) : "início"} a ${ate ? fmtDate(ate) : "hoje"}` : "todo o histórico";
 
