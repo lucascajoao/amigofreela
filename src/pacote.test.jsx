@@ -72,7 +72,7 @@ describe("pacote mensal no app", () => {
     const { linhas } = await abrir("#/novo", []);
     fireEvent.change(await screen.findByPlaceholderText("Ex.: Aula de inglês"), { target: { value: "Inglês" } });
     fireEvent.change(screen.getByLabelText("Valor em reais"), { target: { value: "90" } });
-    fireEvent.click(screen.getByRole("button", { name: /Criar pacote mensal/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Criar pacote mensal" }));
     const j = within(screen.getByRole("dialog"));
     fireEvent.change(j.getByLabelText(/Valor por mês/), { target: { value: "400" } });
     fireEvent.change(j.getByLabelText(/Primeiro pagamento/), { target: { value: AMANHA } });

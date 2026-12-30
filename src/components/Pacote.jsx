@@ -95,7 +95,7 @@ export function QuadroPacote({ cliente, freelas, onCriar, onMudar, onEncerrar, o
     return (
       <section className="pacote-convite">
         <p><b>Cobra um valor fechado por mês?</b> Crie um pacote e marque um pagamento só, não importa quantas {T.itens}.</p>
-        <button type="button" className="botao pequeno linha" onClick={() => onCriar(cliente)}><Icone nome="mais" /> Criar pacote mensal</button>
+        <button type="button" className="botao pequeno" onClick={() => onCriar(cliente)}><Icone nome="mais" /> Criar pacote mensal</button>
       </section>
     );
   }
@@ -182,7 +182,12 @@ export function PacoteNoFormulario({ cliente, freelas, temValor, onCriar }) {
       </p>
     );
   }
-  if (!cliente) return <small className="dica">Cobra um valor fechado por mês? Escolha o {T.cliente} para criar o pacote mensal.</small>;
-  return <button type="button" className="ligacao pacote-ligacao" onClick={onCriar}>Cobra um valor fechado por mês? Criar pacote mensal</button>;
+  if (!cliente) return <small className="dica">Cobra um valor fechado por mês? Escolha o {T.cliente} e o botão do pacote mensal aparece aqui.</small>;
+  return (
+    <div className="pacote-convite no-formulario">
+      <p><b>Cobra um valor fechado por mês?</b></p>
+      <button type="button" className="botao pequeno" onClick={onCriar}><Icone nome="mais" /> Criar pacote mensal</button>
+    </div>
+  );
 }
 
