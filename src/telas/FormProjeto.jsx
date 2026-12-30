@@ -6,12 +6,13 @@ import { BotaoQueExplica, Campo, Chip, Girando, Icone, STATUS_COR } from "../com
 import { horasParaTexto, lerHoras } from "../lib/hora.js";
 import { EscolherRepeticao, SEM_REPETIR, faltaNaRepeticao } from "../components/Serie.jsx";
 import { textoFim, textoRepete } from "../lib/serie.js";
+import { PacoteNoFormulario } from "../components/Pacote.jsx";
 import Quando from "../components/Quando.jsx";
 import { PedirPrazoAjuste } from "./Projeto.jsx";
 
 const NF = ["A emitir", "Emitida", "Não se aplica"];
 
-export default function FormProjeto({ inicial, clientes, clienteSugerido, dataSugerida = "", nomeSugerido = "", repetindo = false, primeiro = false, comHoras = false, onNovoCliente, onSalvar }) {
+export default function FormProjeto({ inicial, clientes, clienteSugerido, dataSugerida = "", nomeSugerido = "", repetindo = false, primeiro = false, comHoras = false, freelas = [], onPacote, onNovoCliente, onSalvar }) {
   const T = useTermos();
   const editando = !!inicial?.id;
   const [f, setF] = useState(() => ({
@@ -89,6 +90,11 @@ export default function FormProjeto({ inicial, clientes, clienteSugerido, dataSu
           <input inputMode="decimal" value={valorTexto} onChange={(e) => setValorTexto(e.target.value.replace(/[^\d.,]/g, ""))} placeholder="0" aria-label="Valor em reais" />
         </div>
       </Campo>
+
+      {T.pacote && onPacote && (
+        <PacoteNoFormulario cliente={clientes.find((c) => c.id === f.client_id)} freelas={freelas} temValor={lerValor(valorTexto) > 0}
+          onCriar={async () => { if (await onPacote(clientes.find((c) => c.id === f.client_id))) setValorTexto(""); }} />
+      )}
 
       {T.comOrcamento && escolhaDaEtapa}
 

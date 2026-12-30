@@ -365,6 +365,13 @@ export async function mudarStatusDeVarios(sb, ids, status) {
   for (let i = 0; i < ids.length; i += 100) await gravar(sb, "freelances", "update", { status, status_desde: hojeISO() }, emLista("id", ids.slice(i, i + 100)));
 }
 
+// Pacote mensal: as aulas que entram nele perdem o valor, e as já dadas ficam resolvidas.
+async function emPartes(sb, ids, row) {
+  for (let i = 0; i < ids.length; i += 100) await gravar(sb, "freelances", "update", row, emLista("id", ids.slice(i, i + 100)));
+}
+export const tirarValor = (sb, ids) => emPartes(sb, ids, { valor: 0, valor_c: "" });
+export const marcarPagos = (sb, ids) => emPartes(sb, ids, { pago: true, pago_em: hojeISO() });
+
 export async function marcarNF(sb, id, nf) {
   return gravar(sb, "freelances", "update", { nf }, eq("id", id));
 }

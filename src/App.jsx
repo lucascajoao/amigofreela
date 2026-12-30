@@ -6,7 +6,7 @@ import { diasDeTeste, hojeISO } from "./lib/prazos.js";
 import { ir, lerRota, useRota, voltar } from "./lib/rota.js";
 import { useTema } from "./lib/tema.js";
 import { problemaSenha } from "./lib/validacao.js";
-import { TermosProvider, cap, comPref, daProfissao, faltaPerguntarSaude, novo, prefDe, retornoGratis, termos, termosDoPerfil, trocaLiberadaEm } from "./lib/profissoes.js";
+import { TermosProvider, cap, comPref, daProfissao, faltaPerguntarSaude, novo, prefDe, termos, termosDoPerfil, trocaLiberadaEm } from "./lib/profissoes.js";
 import CartaoNomes from "./components/Nomes.jsx";
 import { Avatar, Carregando, Esqueleto, Folha, FolhaSemanas, GestosContext, Icone, Marca, SemanasSeguidas, Toast, querMovimento, useConfirmar } from "./components/ui.jsx";
 import { FolhaCobrar } from "./components/Cobrar.jsx";
@@ -43,6 +43,8 @@ import Hora from "./telas/Hora.jsx";
 import { contaDaHora, fmtHoras, horaAtiva, horasDaUltimaVez, mostrarConviteHora } from "./lib/hora.js";
 import { janelaJaMostrada } from "./lib/instalar.js";
 import { FolhaEscolha } from "./components/Serie.jsx";
+import { FolhaPacote, MesDoPacote } from "./components/Pacote.jsx";
+import { coberturas, ehPacote, estaNoPacote, linhasDoPacote, marcarNoPacote, mesDoPacote, mesesQueSaem, mudarPacote, semCobranca } from "./lib/pacote.js";
 import { aindaVem, completar, ehSerie, encerrar, horariosIrmaos, linhasDaRepeticao, montarRepeticao, mudarProximas, oQueMudou, proximas, repeteAinda, reporUltima, textoRepete } from "./lib/serie.js";
 
 // Abas: [rota, rótulo, ícone]. "Notas" aparece na lateral; no celular fica dentro de Dinheiro.
@@ -140,6 +142,7 @@ function Principal({ sb, sessao, tema, onTema }) {
   const fecharNovidades = useCallback(() => setNovidades(false), []);
   const [cobrando, setCobrando] = useState(null);
   const [escolha, setEscolha] = useState(null); // "só esta" ou "as próximas também"
+  const [pacoteAberto, setPacoteAberto] = useState(null); // { cliente, mes?, resolver? }
   const [duplicando, setDuplicando] = useState(null);
   const fecharDuplicar = useCallback(() => setDuplicando(null), []);
   // Modo "Quanto vale a sua hora?": convite (uma vez) e a pergunta das horas ao finalizar.
@@ -315,7 +318,10 @@ function Principal({ sb, sessao, tema, onTema }) {
   const doAtual = daProfissao(perfil?.profissao);
   const visivel = (r) => doAtual(r) && !ocultos.has(r.id);
   const clientes = todosClientes.filter(visivel);
-  const freelas = todosFreelas.filter(visivel);
+  const freelas = marcarNoPacote(todosFreelas.filter(visivel));
+  // Os pagamentos do pacote mensal não são aulas: só aparecem onde se fala de dinheiro e do aluno.
+  const pacotes = freelas.filter(ehPacote);
+  const aulas = pacotes.length ? freelas.filter((f) => !ehPacote(f)) : freelas;
   const notas = todasNotas.filter(visivel);
   const fotoGoogle = sessao.user.user_metadata?.avatar_url || sessao.user.user_metadata?.picture || "";
 
@@ -351,8 +357,8 @@ function Principal({ sb, sessao, tema, onTema }) {
   }
   const onPago = (f) => otimista(f, { pago: !f.pago, pago_em: f.pago ? null : hojeISO() }, () => api.marcarPago(sb, f.id, !f.pago),
     () => (f.pago ? avisar("Pagamento desmarcado") : comemorar("Pagamento registrado")));
-  // Retorno sem valor não tem o que cobrar: realizado, já fica resolvido (e volta atrás junto).
-  const pagoDoGratis = (f, status) => (!retornoGratis(T, f) || !!f.pago === (status === "Finalizado") ? {}
+  // Retorno sem valor e aula do pacote não têm o que cobrar: ao ser feito, já fica resolvido (e volta atrás junto).
+  const pagoDoGratis = (f, status) => (!semCobranca(T, f) || !!f.pago === (status === "Finalizado") ? {}
     : status === "Finalizado" ? { pago: true, pago_em: hojeISO() } : { pago: false, pago_em: "" });
   // junto: o que mais muda com a etapa (data, horário e início de um serviço).
   function onStatus(f, status, prazoAjuste, junto = {}) {
@@ -387,7 +393,7 @@ function Principal({ sb, sessao, tema, onTema }) {
       : "Eles vão para a lista de cobrança, menos os que já foram pagos. Se algum não aconteceu, exclua antes.", sim: "Marcar" });
     if (!sim) return;
     await executar(async () => { await api.mudarStatusDeVarios(sb, lista.map((f) => f.id), "Finalizado");
-      for (const f of lista) if (retornoGratis(T, f) && !f.pago) await api.marcarPago(sb, f.id, true);
+      for (const f of lista) if (semCobranca(T, f) && !f.pago) await api.marcarPago(sb, f.id, true);
       return true; }, `${n} ${n === 1 ? T.item : T.itens}: ${feito}${n === 1 ? "" : "s"}`);
   }
 
@@ -450,6 +456,50 @@ function Principal({ sb, sessao, tema, onTema }) {
     return excluirComDesfazer(saem.map((x) => x.id), "Não repete mais", acao);
   }
 
+  // ── Pacote mensal ────────────────────────────────────────────────────────
+  // Abre a janela e espera: devolve true se o pacote foi criado ou mudado.
+  const abrirPacote = (cliente, mes) => new Promise((resolver) => setPacoteAberto({ cliente, mes, resolver }));
+  function fecharPacote(ok = false) { pacoteAberto?.resolver(ok); setPacoteAberto(null); }
+  async function salvarPacote(r) {
+    const { cliente, mes } = pacoteAberto;
+    const ok = await executar(async () => {
+      if (mes) {
+        const { esta, outras } = mudarPacote(freelas, mes, r, r.daqui);
+        await api.mudarSerie(sb, esta, outras);
+        return true;
+      }
+      await api.criarFreelas(sb, await linhasDoPacote({ client_id: cliente.id, valor: r.valor, primeiro: r.primeiro }));
+      await api.tirarValor(sb, r.tirarValor.map((f) => f.id));
+      await api.marcarPagos(sb, r.dadas.map((f) => f.id));
+      if (r.trocar.length) await api.encerrarSerie(sb, r.trocar.map((f) => f.id), encerrar(freelas, r.trocar));
+      return true;
+    }, mes ? "Pacote mudado" : `Pacote de ${cliente.nome} criado`);
+    if (ok) fecharPacote(true);
+    return ok;
+  }
+  // Os meses que já venceram continuam para cobrar; saem só os que ainda viriam.
+  async function encerrarPacote(cliente) {
+    const [proximo] = mesesQueSaem(freelas, cliente.id);
+    if (!proximo) return;
+    const mes = mesDoPacote(proximo);
+    const quando = await new Promise((resolve) => setEscolha({ resolve, perigo: true, titulo: "Encerrar o pacote", texto: `O que já foi pago ou já venceu continua com ${cliente.nome}.`, opcoes: [
+      { id: "proximo", rotulo: `Depois de ${mes}`, dica: `${cap(mes)} ainda é cobrado e é o último.` },
+      { id: "agora", rotulo: "Agora", dica: `${cap(mes)} já não é cobrado.` },
+    ] }));
+    if (!quando) return;
+    const saem = mesesQueSaem(freelas, cliente.id, quando === "proximo" ? proximo.prazo : "");
+    const series = new Set(pacotes.filter((f) => f.client_id === cliente.id && !f.serie_regra.ate).map((f) => f.serie_id));
+    return excluirComDesfazer(saem.map((f) => f.id), `Pacote de ${cliente.nome} encerrado`, () => api.encerrarSerie(sb, saem.map((f) => f.id), encerrar(freelas, saem, series)));
+  }
+  function pularMes(f) {
+    ir(f.client_id ? `/cliente/${f.client_id}` : "/dinheiro", { substituir: true });
+    return excluirComDesfazer(f.id, `${cap(mesDoPacote(f))} saiu do pacote`, async () => {
+      const seguinte = f.pago ? [] : await reporUltima(freelas, f);
+      if (seguinte.length) await api.completarSerie(sb, seguinte);
+      await api.excluirFreela(sb, f.id);
+    });
+  }
+
   async function salvarNota(n, ids, idsAntes) {
     const r = await executar(() => api.salvarNota(sb, n, ids, idsAntes), n.id ? "Alterações salvas" : `${T.nota} cadastrad${T.nota === "Recibo" ? "o" : "a"}`);
     if (!r) return false;
@@ -493,7 +543,11 @@ function Principal({ sb, sessao, tema, onTema }) {
     const primeiro = !f.id && todosFreelas.length === 0;
     // Um retorno que era sem cobrança e ganhou valor volta a ter o que receber.
     const era = f.id && freelas.find((x) => x.id === f.id);
-    if (era && era.pago && f.pago && retornoGratis(T, era) && !retornoGratis(T, f)) f = { ...f, pago: false, pago_em: "" };
+    const { noPacote: _, ...linha } = f;
+    f = { ...linha, ...(estaNoPacote(linha, coberturas(freelas)) ? { noPacote: true } : {}) };
+    if (era && era.pago && f.pago && semCobranca(T, era) && !semCobranca(T, f)) f = { ...f, pago: false, pago_em: "" };
+    // Lançada já como dada, dentro do pacote: não há o que cobrar.
+    if (f.noPacote && f.status === "Finalizado" && !f.pago) f = { ...f, pago: true, pago_em: hojeISO() };
     if (repeticao) return salvarRepetindo(f, repeticao, primeiro);
     const antes = f.id && ehSerie(f) ? freelas.find((x) => x.id === f.id) : null;
     if (antes && oQueMudou(antes, f).algo) {
@@ -596,7 +650,7 @@ function Principal({ sb, sessao, tema, onTema }) {
 
   // ── Qual tela mostrar ───────────────────────────────────────────────────
   const [tela = "hoje", id, acao] = rota.partes;
-  const abaAtiva = { projeto: "projetos", novo: "projetos", cliente: "clientes", nota: "notas", hora: "dinheiro", agenda: "hoje", perfil: "" }[tela] ?? tela;
+  const abaAtiva = tela === "projeto" && pacotes.some((f) => f.id === id) ? "dinheiro" : { projeto: "projetos", novo: "projetos", cliente: "clientes", nota: "notas", hora: "dinheiro", agenda: "hoje", perfil: "" }[tela] ?? tela;
   const abaCelular = abaAtiva === "notas" ? "dinheiro" : abaAtiva;
   const subtela = ["projeto", "novo", "cliente", "perfil", "nota", "painel", "hora", "agenda"].includes(tela);
   const freela = id ? freelas.find((f) => f.id === id) : null;
@@ -611,12 +665,14 @@ function Principal({ sb, sessao, tema, onTema }) {
   const notasPorId = Object.fromEntries(notas.map((n) => [n.id, n]));
 
   let conteudo;
-  if (tela === "projetos") conteudo = <Projetos key={rota.params.f || "p"} freelas={freelas} clientes={clientes} clientesPorId={clientesPorId} filtroInicial={rota.params.f} onPago={onPago} onDuplicar={setDuplicando} />;
+  if (tela === "projetos") conteudo = <Projetos key={rota.params.f || "p"} freelas={aulas} clientes={clientes} clientesPorId={clientesPorId} filtroInicial={rota.params.f} onPago={onPago} onDuplicar={setDuplicando} />;
+  else if (tela === "projeto" && ehPacote(freela)) conteudo = <MesDoPacote f={freela} cliente={clientesPorId[freela.client_id]} nota={notasPorId[freela.nota_id]} freelas={freelas}
+    onPago={onPago} onNF={onNF} onCobrar={setCobrando} onMudar={abrirPacote} onPular={pularMes} />;
   else if (tela === "projeto" && acao === "editar") conteudo = freela
-    ? <FormProjeto key={freela.id} inicial={freela} comHoras={!!minimoHora} clientes={clientes} onNovoCliente={novoCliente} onSalvar={salvarProjeto} repetindo={ehSerie(freela) && repeteAinda(freelas, freela)} />
+    ? <FormProjeto key={freela.id} inicial={freela} comHoras={!!minimoHora} clientes={clientes} freelas={freelas} onPacote={abrirPacote} onNovoCliente={novoCliente} onSalvar={salvarProjeto} repetindo={ehSerie(freela) && repeteAinda(freelas, freela)} />
     : <Projeto f={null} />;
   else if (tela === "projeto") conteudo = <Projeto f={freela} cliente={clientesPorId[freela?.client_id]} nota={notasPorId[freela?.nota_id]} onStatus={onStatus} onPago={onPago} onNF={onNF} onExcluir={onExcluirProjeto} onDuplicar={setDuplicando} onCobrar={setCobrando} minimoHora={minimoHora} onHoras={setPedindoHoras} freelas={freelas} onPararRepeticao={onPararRepeticao} />;
-  else if (tela === "novo") conteudo = <FormProjeto key={rota.params.primeiro ? "primeiro" : rota.params.retorno ? "retorno" : "novo"} primeiro={!!rota.params.primeiro} comHoras={!!minimoHora} clientes={clientes} clienteSugerido={rota.params.cliente} dataSugerida={rota.params.data} nomeSugerido={rota.params.retorno && T.temRetorno ? "Retorno" : ""} onNovoCliente={novoCliente} onSalvar={salvarProjeto} />;
+  else if (tela === "novo") conteudo = <FormProjeto key={rota.params.primeiro ? "primeiro" : rota.params.retorno ? "retorno" : "novo"} primeiro={!!rota.params.primeiro} comHoras={!!minimoHora} clientes={clientes} freelas={freelas} onPacote={abrirPacote} clienteSugerido={rota.params.cliente} dataSugerida={rota.params.data} nomeSugerido={rota.params.retorno && T.temRetorno ? "Retorno" : ""} onNovoCliente={novoCliente} onSalvar={salvarProjeto} />;
   else if (tela === "notas") conteudo = <Notas notas={notas} freelas={freelas} clientesPorId={clientesPorId} onExportar={() => setExportando(true)} />;
   else if (tela === "nota") conteudo = id === "nova" || notasPorId[id]
     ? <FormNota key={id} nota={notasPorId[id]} freelas={freelas} clientes={clientes} clientesPorId={clientesPorId} clienteSugerido={rota.params.cliente} onSalvar={salvarNota} onExcluir={excluirNota} />
@@ -625,11 +681,11 @@ function Principal({ sb, sessao, tema, onTema }) {
     regime={perfil.regime} onRegime={(regime) => executar(() => api.salvarPerfil(sb, userId, { regime }), "Salvo")}
     onRetrospectiva={setRetroAno} hora={minimoHora ? perfil.hora : null}
     meta={perfil.meta} onMeta={(meta) => executar(() => api.salvarPerfil(sb, userId, { meta }), meta ? "Meta salva" : "Meta tirada")} />;
-  else if (tela === "hora") conteudo = <Hora hora={perfil.hora} freelas={freelas} todosFreelas={todosFreelas} clientesPorId={clientesPorId} onInformar={setPedindoHoras}
+  else if (tela === "hora") conteudo = <Hora hora={perfil.hora} freelas={aulas} todosFreelas={todosFreelas} clientesPorId={clientesPorId} onInformar={setPedindoHoras}
     onSalvar={(hora) => salvarModoHora(hora, "Conta feita")} />;
-  else if (tela === "agenda") conteudo = <Agenda key={T.id} freelas={freelas} clientesPorId={clientesPorId} diaInicial={rota.params.dia} onStatus={onStatus} onPago={onPago} />;
+  else if (tela === "agenda") conteudo = <Agenda key={T.id} freelas={aulas} clientesPorId={clientesPorId} diaInicial={rota.params.dia} onStatus={onStatus} onPago={onPago} />;
   else if (tela === "clientes") conteudo = <Clientes clientes={clientes} freelas={freelas} onNovo={() => setFolhaCliente({})} />;
-  else if (tela === "cliente") conteudo = <Cliente c={clientesPorId[id]} freelas={freelas} clientesPorId={clientesPorId} onEditar={(c) => setFolhaCliente(c)} onPago={onPago} minimoHora={minimoHora} />;
+  else if (tela === "cliente") conteudo = <Cliente c={clientesPorId[id]} freelas={freelas} clientesPorId={clientesPorId} onEditar={(c) => setFolhaCliente(c)} onPago={onPago} minimoHora={minimoHora} pacote={{ onCriar: abrirPacote, onMudar: abrirPacote, onEncerrar: encerrarPacote }} />;
   else if (tela === "painel" && admin) conteudo = <Painel sb={sb} perfil={perfil} onAviso={avisar} />;
   else if (tela === "perfil") conteudo = (
     <Perfil perfil={perfil} email={sessao.user.email} fotoGoogle={fotoGoogle} tema={tema} onTema={onTema} onAviso={avisar} onExportarPeriodo={() => setExportando(true)}
@@ -649,7 +705,7 @@ function Principal({ sb, sessao, tema, onTema }) {
       const dispensar = () => { try { localStorage.setItem(chaveRetro, "1"); } catch { /* segue */ } setRetroVista((n) => n + 1); };
       cartaoRetro = <CartaoRetrospectiva ano={anoRetro} onAbrir={() => { dispensar(); setRetroAno(anoRetro); }} onDispensar={dispensar} />;
     }
-    conteudo = <Hoje key={T.id} onStatus={onStatus} onConfirmarTodas={confirmarTodas} perfil={perfil} freelas={freelas} clientesPorId={clientesPorId} onPago={onPago} onImportar={() => arquivo.current?.click()}
+    conteudo = <Hoje key={T.id} onStatus={onStatus} onConfirmarTodas={confirmarTodas} perfil={perfil} freelas={aulas} pacotes={pacotes} clientesPorId={clientesPorId} onPago={onPago} onImportar={() => arquivo.current?.click()}
       semanas={freelas.length > 0 && <SemanasSeguidas selo seq={semanas} onAbrir={() => setVerSemanas(true)} />}
       destaque={cartaoPesquisa || cartaoRetro || <CartaoInstalar />} />;
   }
@@ -665,7 +721,7 @@ function Principal({ sb, sessao, tema, onTema }) {
     if (ok) setSaudeVista(true);
   }
 
-  const reserva = tela === "cliente" ? "/clientes" : ["perfil", "painel", "agenda"].includes(tela) ? "/hoje" : tela === "nota" ? "/notas" : tela === "hora" ? "/dinheiro" : acao === "editar" ? `/projeto/${id}` : "/projetos";
+  const reserva = tela === "projeto" && ehPacote(freela) ? (freela.client_id ? `/cliente/${freela.client_id}` : "/dinheiro") : tela === "cliente" ? "/clientes" : ["perfil", "painel", "agenda"].includes(tela) ? "/hoje" : tela === "nota" ? "/notas" : tela === "hora" ? "/dinheiro" : acao === "editar" ? `/projeto/${id}` : "/projetos";
 
   // Na agenda, o + já leva o dia escolhido.
   const rotaNovo = () => { const d = tela === "agenda" && lerRota().params.dia; return d ? `/novo?data=${d}` : "/novo"; };
@@ -759,6 +815,7 @@ function Principal({ sb, sessao, tema, onTema }) {
       {pedindoHoras && minimoHora > 0 && (
         <FolhaHoras key={pedindoHoras.id} f={pedindoHoras} sugestao={horasDaUltimaVez(freelas, pedindoHoras)} minimo={minimoHora} onSalvar={salvarHoras} onFechar={fecharHoras} />
       )}
+      {pacoteAberto && <FolhaPacote {...pacoteAberto} freelas={freelas} onSalvar={salvarPacote} onFechar={() => fecharPacote()} />}
       {duplicando && <FolhaDuplicar f={duplicando} freelas={freelas} onCriar={criarCopias} onFechar={fecharDuplicar} />}
       {cobrando && (
         <FolhaCobrar f={cobrando} cliente={clientesPorId[cobrando.client_id]} perfil={perfil} freelas={todosFreelas} onAviso={avisar}

@@ -1,7 +1,8 @@
 import { compararPorNome, brlCurto, dataLonga, diasRestantes, isAtrasado, primeiroNome, saudacao, soma } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
 import { CartaoProjeto, Contador, Icone } from "../components/ui.jsx";
-import { novo, retornoGratis, useTermos } from "../lib/profissoes.js";
+import { novo, useTermos } from "../lib/profissoes.js";
+import { semCobranca, venceu } from "../lib/pacote.js";
 import { paraConfirmar, semFuturas } from "../lib/serie.js";
 import Agenda from "../components/Agenda.jsx";
 
@@ -9,7 +10,7 @@ const MOSTRAR = 5; // aulas passadas sem marcar: as mais antigas primeiro
 
 const n = (q, um, varios) => `${q} ${q === 1 ? um : varios}`;
 
-export default function Hoje({ perfil, freelas, clientesPorId, onPago, onStatus, onConfirmarTodas, onImportar, destaque, semanas }) {
+export default function Hoje({ perfil, freelas, pacotes = [], clientesPorId, onPago, onStatus, onConfirmarTodas, onImportar, destaque, semanas }) {
   const T = useTermos();
   const comValidacao = T.etapas.includes("Validação");
   const nome = primeiroNome(perfil.nome);
@@ -22,12 +23,14 @@ export default function Hoje({ perfil, freelas, clientesPorId, onPago, onStatus,
     .filter((f) => { const d = diasRestantes(f); return d !== null && d >= 0 && d <= ate; })
     .sort((a, b) => diasRestantes(a) - diasRestantes(b) || compararPorNome(a, b));
   const comCliente = freelas.filter((f) => f.status === "Validação");
-  const cobrar = freelas.filter((f) => f.status === "Finalizado" && !f.pago && !retornoGratis(T, f));
+  // Pacote mensal que já venceu entra na cobrança; antes do dia, ainda não é dívida.
+  const cobrar = [...pacotes.filter((f) => venceu(f)), ...freelas.filter((f) => f.status === "Finalizado" && !f.pago && !semCobranca(T, f))];
+  const vazio = !freelas.length && !pacotes.length;
   // Serviços: orçamentos esperando resposta (o mais antigo primeiro) e o que leva mais de um dia.
   const orcamentos = T.comOrcamento ? freelas.filter((f) => f.status === "Orçamento").sort((a, b) => (a.status_desde || "").localeCompare(b.status_desde || "")) : [];
   const fazendo = T.comOrcamento ? freelas.filter((f) => f.status === "Em processo" && !isAtrasado(f)) : [];
-  const nf = freelas.filter((f) => f.nf === "A emitir");
-  const aReceber = soma(semFuturas(freelas).filter((f) => !f.pago));
+  const nf = [...freelas, ...pacotes].filter((f) => f.nf === "A emitir");
+  const aReceber = soma(semFuturas([...freelas, ...pacotes]).filter((f) => !f.pago));
   const agora = [...atrasados, ...proximos];
 
   // No topo, só o que pede ação. O resto a semana e as listas abaixo já mostram.
@@ -45,7 +48,7 @@ export default function Hoje({ perfil, freelas, clientesPorId, onPago, onStatus,
       {freelas.length > 0 && <Agenda compacta freelas={freelas} clientesPorId={clientesPorId} onStatus={onStatus} onPago={onPago} />}
       {destaque}
 
-      {freelas.length === 0 ? (
+      {vazio ? (
         <section className="boas-vindas">
           <h2>Vamos começar?</h2>
           <ol>

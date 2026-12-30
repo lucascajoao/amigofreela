@@ -8,6 +8,7 @@ import "../src/styles.css";
 import "../src/acabamento.css";
 import App from "../src/App.jsx";
 import { criarFakeSupabase } from "../src/test/fakeSupabase.js";
+import { linhasDoPacote } from "../src/lib/pacote.js";
 import { linhasDaRepeticao, montarRepeticao } from "../src/lib/serie.js";
 
 const sb = criarFakeSupabase({ cofreAutomatico: !new URLSearchParams(location.search).has("cofre") }); // ?cofre mostra a criação do cofre
@@ -45,6 +46,16 @@ if (!params.has("vazio")) {
       f("s8", "me", "Reforma do balcão", 1900, "Orçamento", dia(1), { hora: "17:00", status_desde: dia(-1) }),
       ...(params.has("antigo") ? [f("s9", "jo", "Serviço antigo", 300, "Validação", dia(-3))] : []),
     );
+  } else if (aulas && params.has("pacote")) {
+    // ?prof=aulas&pacote: Ana e Duda pagam por mês; Caio, por aula. ?pacote=novo: Ana ainda não tem pacote.
+    sb.db.tables.clients.push(cli("a", "Ana", "#F5A03A"), cli("b", "Caio", "#B9A2F2"), cli("c", "Duda", "#5CCDC1"));
+    const mensal = async (client_id, valor, primeiro, pagos) => sb.db.tables.freelances.push(...(await linhasDoPacote({ client_id, valor, primeiro })).map((x, i) => ({ ...x, user_id: u, nota_id: "", ...(i < pagos ? { pago: true, pago_em: x.prazo } : {}) })));
+    const inicio = (n, d) => { const x = new Date(); return [new Date(x.getFullYear(), x.getMonth() - n, 1)].map((m) => `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, "0")}-${d}`)[0]; };
+    if (params.get("pacote") !== "novo") await mensal("a", 400, inicio(2, "05"), 3);
+    await mensal("c", 360, inicio(1, "10"), 1);
+    const comecou = params.get("pacote") !== "novo";
+    await fixo("a", "Inglês", 0, 1, "14:00", comecou); await fixo("a", "Inglês", 0, 3, "14:00", comecou);
+    await fixo("c", "Inglês", 0, 2, "09:30", true); await fixo("b", "Redação", 80, 1, "16:00", false);
   } else if (aulas) {
     sb.db.tables.clients.push(cli("a", "Ana", "#F5A03A"), cli("b", "Caio", "#B9A2F2"), cli("c", "Duda", "#5CCDC1"), cli("d", "Leo", "#FF7A66"), cli("e", "Nina", "#84CC87"));
     if (!params.has("sem")) {

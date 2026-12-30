@@ -106,7 +106,7 @@ async function rodada() {
         const freelas: Record<string, unknown>[] = [];
         for (let i = 0; ; i += 1000) {
           const { data, error } = await sb.from("freelances")
-            .select("status, prazo, prazo_ajuste, hora, pago, nf")
+            .select("status, prazo, prazo_ajuste, hora, pago, nf, serie_regra")
             .eq("user_id", p.user_id)
             .or(`profissao.is.null,profissao.eq.${p.profissao === "psicologia" ? "saude" : p.profissao}`)
             .order("id").range(i, i + 999);

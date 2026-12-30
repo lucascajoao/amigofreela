@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { brl, fmtDate, proximosPassos, situacao } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
-import { cap, retornoGratis, useTermos } from "../lib/profissoes.js";
+import { cap, useTermos } from "../lib/profissoes.js";
+import { semCobranca } from "../lib/pacote.js";
 import { Chip, Folha, Icone, STATUS_COR } from "../components/ui.jsx";
 import { QuadroRepeticao } from "../components/Serie.jsx";
 import { ehSerie } from "../lib/serie.js";
@@ -43,8 +44,8 @@ export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onEx
     );
   }
 
-  const gratis = retornoGratis(T, f); // retorno sem valor: não entra em cobrança
-  const sit = gratis && f.pago && f.status === "Finalizado" ? { texto: `${T.status.Finalizado}, sem cobrança`, tom: "feito" } : situacao(f, new Date(), T);
+  const gratis = semCobranca(T, f); // retorno sem valor ou aula do pacote: não entra em cobrança
+  const sit = gratis && f.status === "Finalizado" ? { texto: `${T.status.Finalizado}, ${f.noPacote ? "no pacote" : "sem cobrança"}`, tom: "feito" } : situacao(f, new Date(), T);
   // Etapa que só aparece de vez em quando entra antes da última. Em serviços, ela ocupa o
   // lugar de Fazendo, para caber no celular.
   const comuns = T.comOrcamento && !T.etapas.includes(f.status) ? T.etapas.filter((s) => s !== "Em processo") : T.etapas;
@@ -64,7 +65,7 @@ export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onEx
         <p className="cliente-nome" style={{ "--cor": cliente?.cor }}>{cliente?.nome || `Sem ${T.cliente}`}</p>
         <h1 className="titulo">{f.projeto}</h1>
         <div className="grande-valor">
-          <span className={f.pago ? "tom-feito" : ""}>{brl(f.valor)}</span>
+          {!f.noPacote && <span className={f.pago ? "tom-feito" : ""}>{brl(f.valor)}</span>}
           <span className={`tom-${sit.tom}`} style={{ fontFamily: "var(--texto)", fontSize: "1rem", fontWeight: 600 }}>{sit.texto}</span>
         </div>
       </header>
@@ -82,7 +83,7 @@ export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onEx
       <div style={{ display: "grid", gap: "1rem" }}>
         <section className="passo-box">
           <h2>E agora?</h2>
-          <p>{T.explica[f.status]}</p>
+          <p>{f.noPacote && f.status === "Finalizado" ? `${cap(T.item)} ${T.status.Finalizado.toLowerCase()}.` : T.explica[f.status]}</p>
           <div className="botoes pilha">
             {T.temRetorno && f.status === "Finalizado" && (
               <button type="button" className="botao" onClick={() => ir(`/novo?retorno=1${f.client_id ? `&cliente=${f.client_id}` : ""}`)}><Icone nome="repetir" /> Marcar retorno</button>
@@ -97,8 +98,11 @@ export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onEx
         </section>
 
         {f.status !== "Orçamento" && <section className="passo-box" style={{ "--cor": f.pago ? "var(--feito)" : "var(--acento)" }}>
-          <h2 key={f.pago ? "pago" : "aberto"} className={f.pago && pagouAgora ? "pago-pop" : undefined}>{gratis ? "Sem cobrança" : f.pago ? "Pago" : "Pagamento"}</h2>
-          {gratis ? <p>Este retorno está sem valor. Se for cobrar, toque em Editar e ponha o valor.</p> : <>
+          <h2 key={f.pago ? "pago" : "aberto"} className={f.pago && pagouAgora ? "pago-pop" : undefined}>{f.noPacote ? "No pacote mensal" : gratis ? "Sem cobrança" : f.pago ? "Pago" : "Pagamento"}</h2>
+          {f.noPacote ? <>
+          <p>O pagamento é um só por mês. Se for uma {T.item} extra, toque em Editar e ponha o valor.</p>
+          <button type="button" className="botao linha" onClick={() => ir(`/cliente/${f.client_id}`)}>Ver o pacote <Icone nome="seta" /></button>
+          </> : gratis ? <p>Este retorno está sem valor. Se for cobrar, toque em Editar e ponha o valor.</p> : <>
           <p>{f.pago ? `Recebido${f.pago_em ? ` em ${fmtDate(f.pago_em)}` : ""}.` : "Quando o dinheiro cair, marque aqui."}</p>
           <button type="button" className={`botao${f.pago ? " fantasma" : ""}`} onClick={() => onPago(f)}>
             {f.pago ? "Desfazer: ainda não recebi" : <><Icone nome="check" /> Recebi o pagamento</>}

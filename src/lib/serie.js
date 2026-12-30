@@ -113,12 +113,13 @@ export async function linhasDaRepeticao(modelo, horarios, novoId = () => crypto.
 }
 
 // Nome, cliente, valor e observações vão junto; pagamento, nota e etapa começam do zero.
-// nasce: a etapa em que começa ("Marcado" para quem presta serviços).
+// nasce: a etapa em que começa ("Marcado" para quem presta serviços). O pacote mensal
+// (pacote.js) continua na etapa dele.
 const NASCE = "Em processo";
 function copiaLimpa(f, nasce) {
   return {
     client_id: f.client_id, projeto: f.projeto, valor: f.valor, obs: f.obs,
-    nf: f.nf === "Não se aplica" ? f.nf : "", status: nasce,
+    nf: f.nf === "Não se aplica" ? f.nf : "", status: f.serie_regra?.pacote ? f.status : nasce,
     inicio: hojeISO(), status_desde: hojeISO(), prazo_ajuste: "", pago: false, pago_em: "",
   };
 }

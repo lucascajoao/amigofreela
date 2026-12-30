@@ -1,5 +1,6 @@
 // Planilhas e resumo para a contabilidade. Lógica pura (testada em relatorios.test.js).
-import { brl, fmtDate, noPeriodo, soma } from "./prazos.js";
+import { brl, fmtDate, hojeISO, noPeriodo, soma } from "./prazos.js";
+import { ehPacote, nomeDe } from "./pacote.js";
 import { gerarCSV } from "./csv.js";
 
 function esc(v) {
@@ -12,7 +13,8 @@ const valor = (v) => String(Number(v) || 0).replace(".", ",");
 // Quais projetos entram num período: pelo dia em que o dinheiro caiu
 // ("recebidos") ou pelo prazo/data ("prazo").
 export function projetosDoPeriodo(freelas, { de, ate, base = "recebidos" }) {
-  if (base === "recebidos") return freelas.filter((f) => f.pago && noPeriodo(f.pago_em || f.prazo, de, ate));
+  // Aula do pacote mensal e retorno sem cobrança ficam resolvidos com valor zero: não são recebimento.
+  if (base === "recebidos") return freelas.filter((f) => f.pago && Number(f.valor) > 0 && noPeriodo(f.pago_em || f.prazo, de, ate));
   return freelas.filter((f) => noPeriodo(f.prazo || f.inicio, de, ate));
 }
 
@@ -35,7 +37,7 @@ export function csvNotas(notas, freelas, clientesPorId) {
     const base = [n.tipo, n.numero, fmtDate(n.emitida_em), tomador];
     if (!itens.length) linhas.push(linha([...base, "", "", "", "", n.obs]));
     for (const f of itens) {
-      linhas.push(linha([...base, f.projeto, clientesPorId[f.client_id]?.nome || "", valor(f.valor), f.pago_em ? fmtDate(f.pago_em) : "", n.obs]));
+      linhas.push(linha([...base, nomeDe(f), clientesPorId[f.client_id]?.nome || "", valor(f.valor), f.pago_em ? fmtDate(f.pago_em) : "", n.obs]));
     }
   }
   return [cab.join(";"), ...linhas].join("\n");
@@ -46,7 +48,8 @@ export function resumoContador({ nome, T, de, ate, freelas, notas, clientesPorId
   const recebidos = projetosDoPeriodo(freelas, { de, ate, base: "recebidos" });
   const notasP = notasDoPeriodo(notas, { de, ate });
   const semNota = recebidos.filter((f) => !f.nota_id);
-  const aReceber = freelas.filter((f) => f.status === "Finalizado" && !f.pago);
+  const hoje = hojeISO();
+  const aReceber = freelas.filter((f) => !f.pago && (ehPacote(f) ? f.prazo <= hoje : f.status === "Finalizado"));
   const nomeC = (id) => clientesPorId[id]?.nome || `sem ${T?.cliente || "cliente"}`;
   const periodo = de || ate ? `${de ? fmtDate(de) : "início"} a ${ate ? fmtDate(ate) : "hoje"}` : "todo o histórico";
 
@@ -64,7 +67,7 @@ export function resumoContador({ nome, T, de, ate, freelas, notas, clientesPorId
   }
   if (semNota.length) {
     out.push("", `Recebido sem nota vinculada: ${brl(soma(semNota))}`);
-    for (const f of semNota) out.push(`  • ${fmtDate(f.pago_em)} · ${nomeC(f.client_id)} · ${f.projeto}: ${brl(f.valor)}`);
+    for (const f of semNota) out.push(`  • ${fmtDate(f.pago_em)} · ${nomeC(f.client_id)} · ${nomeDe(f)}: ${brl(f.valor)}`);
   }
   if (aReceber.length) out.push("", `Já entregue e ainda a receber (hoje): ${brl(soma(aReceber))}`);
   out.push("", "A planilha com os detalhes vai em anexo.", "", "Gerado pelo AmigoFreela.");

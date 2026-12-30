@@ -27,7 +27,7 @@ export default function Projetos({ freelas, clientes, clientesPorId, filtroInici
     ["andamento", "Em andamento", (f) => !isConcluido(f)],
     ["atrasados", T.agenda ? "Para confirmar" : "Atrasados", (f) => isAtrasado(f)],
     ...STATUSES.map((s) => [s, T.status[s], (f) => f.status === s]),
-    ["receber", "A receber", (f) => !f.pago && !aindaVem(f) && !ehOrcamento(f)],
+    ["receber", "A receber", (f) => !f.pago && !aindaVem(f) && !ehOrcamento(f) && !f.noPacote],
     ["nf", `${T.nota} a emitir`, (f) => f.nf === "A emitir"],
     ["todos", "Todos", () => true],
   ];

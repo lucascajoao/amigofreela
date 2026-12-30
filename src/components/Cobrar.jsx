@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { brlCurto } from "../lib/prazos.js";
 import { comoPaga, mensagemCobranca } from "../lib/insights.js";
+import { nomeDe } from "../lib/pacote.js";
 import { useTermos } from "../lib/profissoes.js";
 import { Folha, Icone, querMovimento } from "./ui.jsx";
 
@@ -10,7 +11,7 @@ export function FolhaCobrar({ f, cliente, perfil, freelas = [], onFechar, onAvis
   const T = useTermos();
   const [texto, setTexto] = useState(() => mensagemCobranca(f, { cliente, perfil, T }));
   const paga = cliente ? comoPaga(freelas, cliente.id) : null;
-  const assunto = `Pagamento: ${f.projeto}`;
+  const assunto = `Pagamento: ${nomeDe(f)}`;
 
   const [copiada, setCopiada] = useState(false);
   async function copiar() {
@@ -30,8 +31,8 @@ export function FolhaCobrar({ f, cliente, perfil, freelas = [], onFechar, onAvis
   return (
     <Folha titulo={`Cobrar ${cliente?.nome || "o pagamento"}`} onFechar={onFechar}>
       <p>
-        <b>{f.projeto}</b>{Number(f.valor) > 0 ? <> · {brlCurto(f.valor)}</> : null}
-        {paga?.diasTipicos != null && <><br /><small>{cliente.nome} costuma pagar {paga.diasTipicos === 0 ? "no dia da entrega" : `uns ${paga.diasTipicos} dias depois da entrega`}.</small></>}
+        <b>{nomeDe(f)}</b>{Number(f.valor) > 0 ? <> · {brlCurto(f.valor)}</> : null}
+        {paga?.diasTipicos != null && <><br /><small>{cliente.nome} costuma pagar {paga.diasTipicos === 0 ? `no dia ${paga.porPacote ? "do vencimento" : "da entrega"}` : `uns ${paga.diasTipicos} dias depois ${paga.porPacote ? "do vencimento" : "da entrega"}`}.</small></>}
       </p>
       <label className="campo">
         <span>Mensagem (dá para mudar antes de mandar)</span>
