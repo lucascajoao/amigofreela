@@ -15,12 +15,12 @@ const HOJE = hojeISO();
 const ONTEM = maisDias(HOJE, -1);
 const AMANHA = maisDias(HOJE, 1);
 
-async function abrir(rota, linhas = [], profissao = "aulas") {
+async function abrir(rota, linhas = [], profissao = "aulas", termos = {}) {
   window.history.replaceState(null, "", rota);
   const sb = criarFakeSupabase();
   await sb.auth.signUp({ email: "a@b.com", password: "segredo1" });
   const u = sb.auth.session.user.id;
-  Object.assign(sb.db.tables.profiles[0], { nome: "Bia", profissao });
+  Object.assign(sb.db.tables.profiles[0], { nome: "Bia", profissao, termos });
   sb.db.tables.clients.push({ id: "c1", user_id: u, nome: "Ana", cor: "#F5A03A" });
   sb.db.tables.freelances.push(...linhas.map((f) => ({ user_id: u, client_id: "c1", projeto: "Inglês", valor: 0, hora: "14:00", obs: "", nf: "", pago: false, status: "Em processo", prazo_ajuste: "", created_at: "2026-01-01", ...f })));
   render(<App sb={sb} />);
@@ -112,7 +112,28 @@ describe("pacote mensal no app", () => {
     await waitFor(() => expect(linhas()).toHaveLength(meses.length - 1));
   });
 
-  it("só no modo de aulas", async () => {
+  it("na saúde: as palavras são as da área, e o retorno sem valor continua sem cobrança", async () => {
+    for (const [espec, item, frase] of [["psicologia", "sessão", "não importa quantas sessões"], ["odontologia", "consulta", "não importa quantas consultas"], ["outra", "atendimento", "não importa quantos atendimentos"]]) {
+      const { linhas } = await abrir("#/cliente/c1", [
+        { id: "dada", projeto: "Encontro", prazo: ONTEM, status: "Finalizado" }, { id: "volta", projeto: "Retorno", prazo: HOJE }, { id: "comvalor", projeto: "Encontro", prazo: AMANHA, valor: 90 },
+      ], "saude", { saude: { espec, perguntou: true } });
+      expect((await screen.findByText(/Cobra um valor fechado por mês/)).closest("section").textContent).toContain(frase);
+      fireEvent.click(screen.getByRole("button", { name: "Criar pacote mensal" }));
+      const j = within(screen.getByRole("dialog"));
+      fireEvent.change(j.getByLabelText(/Valor por mês/), { target: { value: "800" } });
+      fireEvent.change(j.getByLabelText(/Primeiro pagamento/), { target: { value: HOJE } });
+      expect(j.getByText(new RegExp(`1 ${item} marcad[oa] tem valor próprio`))).toBeTruthy();
+      expect(screen.getByRole("dialog").textContent).not.toMatch(item === "atendimento" ? /as atendimentos|uma atendimento/ : /os (sessões|consultas)|um (sessão|consulta)/);
+      fireEvent.click(j.getByRole("button", { name: "Criar pacote" }));
+      await screen.findByText("Pacote de Ana criado");
+      expect(linhas().filter((f) => f.serie_regra?.pacote).length).toBeGreaterThanOrEqual(6);
+      expect(linhas().find((f) => f.id === "dada").pago).toBe(true);
+      expect(linhas().find((f) => f.id === "volta")).toMatchObject({ status: "Em processo", pago: false });
+      cleanup(); await offline.apagarTudoLocal();
+    }
+  });
+
+  it("só nas aulas e na saúde", async () => {
     await abrir("#/cliente/c1", [], "freela");
     await screen.findByRole("heading", { name: "Ana" });
     expect(screen.queryByRole("button", { name: "Criar pacote mensal" })).toBeNull();

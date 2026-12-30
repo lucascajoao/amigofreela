@@ -1,4 +1,4 @@
-// Pacote mensal nas telas: a janela de criar ou mudar, o quadro na ficha do aluno e a
+// Pacote mensal nas telas: a janela de criar ou mudar, o quadro na ficha da pessoa e a
 // tela de um mês. As contas ficam em lib/pacote.js.
 import { useState } from "react";
 import { brl, brlCurto, fmtDate, hojeISO, lerValor, parseISODate, valorParaTexto } from "../lib/prazos.js";
@@ -7,6 +7,10 @@ import { ir } from "../lib/rota.js";
 import { antesDoPacote, mesDoPacote, nomeDe, pacoteAtual, pacotesDe, situacaoPacote, venceu } from "../lib/pacote.js";
 import { aindaVem } from "../lib/serie.js";
 import { BotaoQueExplica, Campo, CartaoProjeto, Chip, Folha, Girando, Icone } from "./ui.jsx";
+
+// Concordância: "quantas sessões", "quantos atendimentos".
+const quantos = (T) => `quant${T.g}s ${T.itens}`;
+const um = (T) => (T.g === "a" ? "uma" : "um");
 
 // mes: o mês que está sendo mudado; sem ele, cria um pacote novo.
 export function FolhaPacote({ cliente, mes, freelas, onSalvar, onFechar }) {
@@ -38,7 +42,7 @@ export function FolhaPacote({ cliente, mes, freelas, onSalvar, onFechar }) {
   return (
     <Folha titulo={mes ? "Mudar o pacote" : `Pacote mensal de ${cliente.nome}`} onFechar={onFechar}>
       <form className="form" onSubmit={salvar}>
-        {!mes && <p>Um valor fechado por mês, não importa quantas {T.itens}. Você marca um pagamento só.</p>}
+        {!mes && <p>Um valor fechado por mês, não importa {quantos(T)}. Você marca um pagamento só.</p>}
         <Campo rotulo="Valor por mês">
           <div className="dinheiro"><input id="pacote-valor" inputMode="decimal" value={texto} onChange={(e) => setTexto(e.target.value.replace(/[^\d.,]/g, ""))} placeholder="0" /></div>
         </Campo>
@@ -59,7 +63,7 @@ export function FolhaPacote({ cliente, mes, freelas, onSalvar, onFechar }) {
             {n > 0 && (
               <label>
                 <input type="checkbox" checked={tirarValor} onChange={(e) => setTirarValor(e.target.checked)} />
-                <span><b>Pôr as próximas {T.itens} no pacote</b><small>{plural(n, `${T.item} marcada tem`, `${T.itens} marcadas têm`)} valor próprio. Ele sai, para não cobrar duas vezes.</small></span>
+                <span><b>Pôr {T.g}s próxim{T.g}s {T.itens} no pacote</b><small>{plural(n, `${T.item} marcad${T.g} tem`, `${T.itens} marcad${T.g}s têm`)} valor próprio. Ele sai, para não cobrar duas vezes.</small></span>
               </label>
             )}
             {antes.mensalidade && (
@@ -70,7 +74,7 @@ export function FolhaPacote({ cliente, mes, freelas, onSalvar, onFechar }) {
             )}
           </div>
         )}
-        {!mes && <p className="painel-dica">As {T.itens} sem valor entram no pacote e não aparecem mais como falta receber. Se marcar uma {T.item} extra com valor, ela é cobrada à parte.</p>}
+        {!mes && <p className="painel-dica">{cap(T.g)}s {T.itens} sem valor entram no pacote e não aparecem mais como falta receber. Se marcar {um(T)} {T.item} extra com valor, {T.g === "a" ? "ela é cobrada" : "ele é cobrado"} à parte.</p>}
         <div className="botoes pilha">
           <BotaoQueExplica type="submit" pronto={!falta} ocupado={salvando} motivo={falta} onExplicar={() => document.getElementById(valor > 0 ? "pacote-data" : "pacote-valor")?.focus()}>
             {salvando ? <><Girando /> Salvando…</> : mes ? "Salvar" : "Criar pacote"}
@@ -82,7 +86,7 @@ export function FolhaPacote({ cliente, mes, freelas, onSalvar, onFechar }) {
   );
 }
 
-// Na ficha do aluno: o combinado, o que está em aberto e os meses já pagos.
+// Na ficha do aluno ou paciente: o combinado, o que está em aberto e os meses já pagos.
 export function QuadroPacote({ cliente, freelas, onCriar, onMudar, onEncerrar, onPago }) {
   const T = useTermos();
   const [verPagos, setVerPagos] = useState(false);
@@ -94,7 +98,7 @@ export function QuadroPacote({ cliente, freelas, onCriar, onMudar, onEncerrar, o
   if (!p && !meses.length) {
     return (
       <section className="pacote-convite">
-        <p><b>Cobra um valor fechado por mês?</b> Crie um pacote e marque um pagamento só, não importa quantas {T.itens}.</p>
+        <p><b>Cobra um valor fechado por mês?</b> Crie um pacote e marque um pagamento só, não importa {quantos(T)}.</p>
         <button type="button" className="botao pequeno" onClick={() => onCriar(cliente)}><Icone nome="mais" /> Criar pacote mensal</button>
       </section>
     );
@@ -137,7 +141,7 @@ export function MesDoPacote({ f, cliente, nota, freelas, onPago, onNF, onCobrar,
       <div style={{ display: "grid", gap: "1rem" }}>
         <section className="passo-box" style={{ "--cor": f.pago ? "var(--feito)" : "var(--acento)" }}>
           <h2>{f.pago ? "Pago" : "Pagamento do mês"}</h2>
-          <p>{f.pago ? `Recebido${f.pago_em ? ` em ${fmtDate(f.pago_em)}` : ""}.` : `Quando o dinheiro cair, marque aqui. Vale por todas as ${T.itens} do mês.`}</p>
+          <p>{f.pago ? `Recebido${f.pago_em ? ` em ${fmtDate(f.pago_em)}` : ""}.` : `Quando o dinheiro cair, marque aqui. Vale por tod${T.g}s ${T.g}s ${T.itens} do mês.`}</p>
           <button type="button" className={`botao${f.pago ? " fantasma" : ""}`} onClick={() => onPago(f)}>
             {f.pago ? "Desfazer: ainda não recebi" : <><Icone nome="check" /> Recebi o pagamento</>}
           </button>
@@ -157,7 +161,7 @@ export function MesDoPacote({ f, cliente, nota, freelas, onPago, onNF, onCobrar,
       <div style={{ display: "grid", gap: "1.2rem", alignContent: "start" }}>
         <dl className="pares">
           <div><dt>Vencimento</dt><dd>{fmtDate(f.prazo)}</dd></div>
-          <div><dt>{cap(T.itens)} no mês</dt><dd>{aulas.length ? `${aulas.length} (${feitas} já ${T.status.Finalizado.toLowerCase()}${feitas === 1 ? "" : "s"})` : "nenhuma marcada"}</dd></div>
+          <div><dt>{cap(T.itens)} no mês</dt><dd>{aulas.length ? `${aulas.length} (${feitas} já ${T.status.Finalizado.toLowerCase()}${feitas === 1 ? "" : "s"})` : `nenhum${T.g === "a" ? "a" : ""} marcad${T.g}`}</dd></div>
         </dl>
         <div className="botoes">
           {!f.pago && cliente && <button type="button" className="botao linha" onClick={() => onMudar(cliente, f)}><Icone nome="editar" /> Mudar</button>}
@@ -177,8 +181,8 @@ export function PacoteNoFormulario({ cliente, freelas, temValor, onCriar }) {
     return (
       <p className="pacote-dica" role="status"><Icone nome="check" />
         <span>{temValor
-          ? <>{cliente.nome} tem pacote mensal. Com valor, esta {T.item} é extra e cobrada à parte.</>
-          : <><b>No pacote de {cliente.nome}</b>, {brlCurto(p.valor)} por mês. Só ponha valor se for uma {T.item} extra.</>}</span>
+          ? <>{cliente.nome} tem pacote mensal. Com valor, {T.g === "a" ? "esta" : "este"} {T.item} é extra e cobrad{T.g} à parte.</>
+          : <><b>No pacote de {cliente.nome}</b>, {brlCurto(p.valor)} por mês. Só ponha valor se for {um(T)} {T.item} extra.</>}</span>
       </p>
     );
   }

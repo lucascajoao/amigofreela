@@ -96,6 +96,7 @@ export const PROFISSOES = {
   saude: {
     ...BASE, id: "saude", nome: "Profissional da saúde", desc: "Psicologia, medicina, odontologia, nutrição…",
     agenda: true,
+    pacote: true, // sessões, consultas e atendimentos também podem ter valor fechado por mês
     cliente: "paciente", clientes: "pacientes", item: "atendimento", itens: "atendimentos",
     etapas: ["Em processo", "Finalizado"],
     status: { ...BASE.status, "Em processo": "Agendado", "Finalizado": "Realizado" },

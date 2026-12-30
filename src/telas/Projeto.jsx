@@ -100,7 +100,7 @@ export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onEx
         {f.status !== "Orçamento" && <section className="passo-box" style={{ "--cor": f.pago ? "var(--feito)" : "var(--acento)" }}>
           <h2 key={f.pago ? "pago" : "aberto"} className={f.pago && pagouAgora ? "pago-pop" : undefined}>{f.noPacote ? "No pacote mensal" : gratis ? "Sem cobrança" : f.pago ? "Pago" : "Pagamento"}</h2>
           {f.noPacote ? <>
-          <p>O pagamento é um só por mês. Se for uma {T.item} extra, toque em Editar e ponha o valor.</p>
+          <p>O pagamento é um só por mês. Se for {T.g === "a" ? "uma" : "um"} {T.item} extra, toque em Editar e ponha o valor.</p>
           <button type="button" className="botao linha" onClick={() => ir(`/cliente/${f.client_id}`)}>Ver o pacote <Icone nome="seta" /></button>
           </> : gratis ? <p>Este retorno está sem valor. Se for cobrar, toque em Editar e ponha o valor.</p> : <>
           <p>{f.pago ? `Recebido${f.pago_em ? ` em ${fmtDate(f.pago_em)}` : ""}.` : "Quando o dinheiro cair, marque aqui."}</p>

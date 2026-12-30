@@ -1,4 +1,5 @@
 // Pacote mensal: a pessoa cobra um valor fechado por mês, não importa quantas aulas dê.
+// Vale para aulas e para a saúde (sessões, consultas); as telas usam as palavras de cada um.
 // Lógica pura, coberta por pacote.test.js.
 //
 // Cada mês é uma linha comum em `freelances`, numa repetição mensal (serie.js) com
