@@ -31,7 +31,7 @@ if (q.has("story")) {
   const im = new Image(); im.src = D.querySelector(".retro-story").src; await im.decode();
   im.style.top = `${-o}px`; document.body.replaceChildren(im); document.title = "PRONTO";
 } else {
-  await painel(document.getElementById("b"), o + 496);
+  await painel(document.getElementById("b"), o + 385);
   const r = {};
   for (const s of [".topo", ".faixa-teste", ".navegacao", ".navegacao a:nth-of-type(3)", ".secao.fechamento", ".fechamento > .botao", ".folha", ".retro-progresso", ".retro-palco", ".retro-tela", ".retro-numero", ".contador", ".retro-meses", ".folha .botoes", ".folha .botoes .botao:last-child", ".retro-story", ".retro-marca", "main .titulo em"]) {
     const e = D.querySelector(s); if (e) { const b = e.getBoundingClientRect(); r[s] = [b.x, b.y, b.width, b.height].map((v) => Math.round(v * 100) / 100); }
