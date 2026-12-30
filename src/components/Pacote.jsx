@@ -157,7 +157,7 @@ export function MesDoPacote({ f, cliente, nota, freelas, onPago, onNF, onCobrar,
       <div style={{ display: "grid", gap: "1.2rem", alignContent: "start" }}>
         <dl className="pares">
           <div><dt>Vencimento</dt><dd>{fmtDate(f.prazo)}</dd></div>
-          <div><dt>{cap(T.itens)} no mês</dt><dd>{aulas.length ? `${aulas.length}, ${feitas} já ${feitas === 1 ? T.status.Finalizado.toLowerCase() : `${T.status.Finalizado.toLowerCase()}s`}` : "nenhuma marcada"}</dd></div>
+          <div><dt>{cap(T.itens)} no mês</dt><dd>{aulas.length ? `${aulas.length} (${feitas} já ${T.status.Finalizado.toLowerCase()}${feitas === 1 ? "" : "s"})` : "nenhuma marcada"}</dd></div>
         </dl>
         <div className="botoes">
           {!f.pago && cliente && <button type="button" className="botao linha" onClick={() => onMudar(cliente, f)}><Icone nome="editar" /> Mudar</button>}

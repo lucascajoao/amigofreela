@@ -111,6 +111,7 @@ export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onEx
             <button type="button" className="botao linha" onClick={() => onCobrar(f)}><Icone nome="balao" /> Cobrar {cliente?.nome || "o pagamento"}</button>
           )}
           </>}
+          {!f.noPacote && <>
           <span className="rotulo" style={{ marginTop: ".3rem" }}>{T.nota}</span>
           {nota ? (
             <button type="button" className="ligacao" style={{ justifySelf: "start" }} onClick={() => ir(`/nota/${nota.id}`)}>
@@ -124,6 +125,7 @@ export default function Projeto({ f, cliente, nota, onStatus, onPago, onNF, onEx
               {f.pago && <Chip onClick={() => ir(`/nota/nova${f.client_id ? `?cliente=${f.client_id}` : ""}`)}><Icone nome="mais" width="16" height="16" /> Cadastrar</Chip>}
             </div>
           )}
+          </>}
         </section>}
 
         {T.agenda && ehSerie(f) && <QuadroRepeticao f={f} freelas={freelas} onParar={onPararRepeticao} />}
