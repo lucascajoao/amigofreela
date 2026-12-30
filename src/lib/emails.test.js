@@ -93,6 +93,10 @@ describe("e-mails do beta", () => {
     expect(e.texto).toContain("Oi, Caio!");
     expect(e.texto).toContain("caio@x.com");
     expect(e.texto).toContain("Lucas do AmigoFreela");
+    // Como pôr na tela de início: logo depois de como entrar.
+    const linha = "No celular, abra o link no Safari (iPhone) ou no Chrome (Android), entre na sua conta e siga o aviso para pôr o AmigoFreela na tela de início.";
+    expect(e.texto).toContain(`direto com o Google.\n\n${linha}\n\n`);
+    expect(e.html).toContain(linha);
   });
   it("o segundo lembrete avisa que é o último", () => {
     expect(emailEntrar({ nome: "Caio", email: "caio@x.com", vez: 1, ...links }).texto).not.toContain("último");
