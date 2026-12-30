@@ -29,9 +29,7 @@ export function textosStory(r, T) {
 
 function simbolo(ctx, x, y, tam) {
   ctx.save();
-  ctx.translate(x + tam / 2, y + tam / 2);
-  ctx.rotate((-4 * Math.PI) / 180);
-  ctx.translate(-tam / 2, -tam / 2);
+  ctx.translate(x, y);
   const s = tam / 100;
   const poli = (pts, cor) => {
     ctx.beginPath();
@@ -40,8 +38,7 @@ function simbolo(ctx, x, y, tam) {
     ctx.fillStyle = cor;
     ctx.fill();
   };
-  poli([[8, 92], [36.68, 19], [41.81, 19], [47.74, 34.11], [25, 92]], COR.peca);
-  poli([[33.54, 55], [55.95, 55], [61.06, 68], [28.43, 68]], COR.peca);
+  poli([[8, 92], [36.68, 19], [41.12, 19], [47.4, 34.98], [39.54, 55], [55.26, 55], [60.37, 68], [34.43, 68], [25, 92]], COR.peca);
   poli([[42, 8], [59, 8], [92, 92], [75, 92]], COR.acento);
   ctx.restore();
 }
@@ -69,7 +66,7 @@ export function desenharStory(ctx, x) {
 
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
-  simbolo(ctx, M, 250, 110);
+  simbolo(ctx, M, 330 - 110 * 0.92, 110); // pés do A na mesma base do nome
   ctx.fillStyle = COR.tinta;
   ctx.font = `400 64px ${DISPLAY}`;
   ctx.fillText("AMIGOFREELA", M + 140, 330);

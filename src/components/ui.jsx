@@ -384,15 +384,13 @@ export function Carregando({ texto }) {
 }
 
 // Símbolo "ombro a ombro": duas peças que se apoiam formando um A.
+// O A fica reto, com os dois pés na mesma base (y = 92).
 // As cores vêm do tema (peça clara = --marca-peca, peça laranja = --acento).
 export function Simbolo({ titulo }) {
   return (
     <svg className="simbolo" viewBox="0 0 100 100" role={titulo ? "img" : undefined} aria-label={titulo} aria-hidden={titulo ? undefined : true}>
-      <g transform="rotate(-4 50 50)">
-        <polygon points="8,92 36.68,19 41.81,19 47.74,34.11 25,92" fill="var(--marca-peca)" />
-        <polygon points="33.54,55 55.95,55 61.06,68 28.43,68" fill="var(--marca-peca)" />
-        <polygon points="42,8 59,8 92,92 75,92" fill="var(--acento)" />
-      </g>
+      <polygon points="8,92 36.68,19 41.12,19 47.4,34.98 39.54,55 55.26,55 60.37,68 34.43,68 25,92" fill="var(--marca-peca)" />
+      <polygon points="42,8 59,8 92,92 75,92" fill="var(--acento)" />
     </svg>
   );
 }
