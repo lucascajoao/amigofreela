@@ -49,7 +49,31 @@ if (!params.has("vazio")) {
     if (entrada) l = [{ prazo: dia(primeira), valor: entrada }, ...l];
     F.push(t, ...linhasDasParcelas(t, l.map((p, i) => (i < pagas ? { ...p, pago: true, pago_em: p.prazo } : p))).map((x) => ({ ...x, user_id: u })));
   };
-  if (params.has("pac")) {
+  if (params.has("retro")) {
+    // ?retro: um ano inteiro inventado, para gravar o vídeo da retrospectiva.
+    localStorage.setItem(`amigofreela-retro-visto:${u}:2026`, "1");
+    Object.assign(sb.db.tables.profiles[0], { nome: "Rafa Souza", regime: "mei", meta: 5000 });
+    sb.db.tables.clients.push(cli("pad", "Padaria Pão Quente", "#F5A03A"), cli("ag", "Agência Norte", "#B9A2F2"), cli("es", "Escola Horizonte", "#5CCDC1"), cli("lj", "Loja Bicicleta Azul", "#FF7A66"), cli("ma", "Pousada Maresia", "#84CC87"));
+    const ano = [
+      [["ag", "Posts de janeiro", 950], ["pad", "Cardápio de verão", 900]],
+      [["ag", "Posts de fevereiro", 950], ["es", "Folder da matrícula", 1150], ["lj", "Banner do site", 800]],
+      [["ag", "Posts de março", 950], ["lj", "Fotos do catálogo", 1450], ["es", "Cartazes", 1000]],
+      [["ag", "Posts de abril", 950], ["pad", "Etiquetas", 500], ["ma", "Folheto", 1200]],
+      [["ag", "Vídeo institucional", 2400], ["es", "Apostila", 1100], ["pad", "Vitrine", 600]],
+      [["ag", "Posts de junho", 950], ["es", "Festa junina", 850], ["ma", "Site da pousada", 2000]],
+      [["ag", "Posts de julho", 950], ["lj", "Adesivos", 450], ["pad", "Cardápio de inverno", 800]],
+      [["ag", "Campanha dos pais", 2100], ["lj", "Catálogo", 1800], ["es", "Boletim", 800]],
+      [["ag", "Posts de setembro", 950], ["pad", "Identidade visual", 3200], ["ma", "Fotos dos quartos", 1200]],
+      [["ag", "Posts de outubro", 950], ["es", "Feira de ciências", 1700], ["lj", "Dia das crianças", 1800]],
+      [["ag", "Black Friday", 2800], ["lj", "Loja virtual", 2300], ["ma", "Alta temporada", 800]],
+      [["ag", "Posts de dezembro", 950], ["es", "Folder da matrícula 2027", 1200], ["pad", "Cesta de Natal", 1800]],
+    ];
+    ano.forEach((mes, m) => mes.forEach(([c, nome, valor], k) => {
+      const d = (n) => `2026-${String(m + 1).padStart(2, "0")}-${String(n).padStart(2, "0")}`;
+      F.push(f(`r${m}-${k}`, c, nome, valor, "Finalizado", d(4 + k * 6), { inicio: d(1), pago: true, pago_em: d(9 + k * 6) }));
+    }));
+    F.push(f("ab1", "ma", "Cartão de Ano Novo", 650, "Finalizado", "2026-12-22"), f("ab2", "lj", "Fotos da vitrine", 480, "Finalizado", "2026-12-28"), f("ab3", "ag", "Posts de janeiro", 950, "Em processo", "2027-01-06"));
+  } else if (params.has("pac")) {
     sb.db.tables.clients.push(cli("a", "M. S.", "#F5A03A"), cli("b", "J. R.", "#B9A2F2"));
     if (params.get("pac") !== "novo") F.push(...(await linhasDoPacote({ client_id: "a", valor: 800, primeiro: dia(-64) })).map((x, i) => ({ ...x, user_id: u, nota_id: "", ...(i < 2 ? { pago: true, pago_em: x.prazo } : {}) })));
     await fixo("a", params.get("item") || "Sessão", 0, 2, "09:00", true); await fixo("b", params.get("item") || "Sessão", 220, 4, "18:00", true);

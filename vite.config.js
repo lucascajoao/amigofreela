@@ -17,6 +17,7 @@ export default defineConfig({
         app: resolve(import.meta.dirname, "app/index.html"),
         seguranca: resolve(import.meta.dirname, "seguranca/index.html"),
         demo: resolve(import.meta.dirname, "dev/demo.html"),
+        gravar: resolve(import.meta.dirname, "dev/gravar.html"),
         celular: resolve(import.meta.dirname, "dev/celular.html"),
       },
     },
