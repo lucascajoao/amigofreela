@@ -4,6 +4,8 @@ import { ir } from "../lib/rota.js";
 import { BotaoQueExplica, CartaoProjeto, Folha, Girando, Icone } from "../components/ui.jsx";
 import { cap, novo, useTermos } from "../lib/profissoes.js";
 import { comoPaga } from "../lib/insights.js";
+import { QuadroPacote } from "../components/Pacote.jsx";
+import { ehPacote, ehPagamento, pacoteAtual } from "../lib/pacote.js";
 import { horariosFixos, semFuturas, soProxima } from "../lib/serie.js";
 import { HoraDoCliente } from "../components/Hora.jsx";
 
@@ -26,15 +28,18 @@ export function Clientes({ clientes, freelas, onNovo }) {
       <div className="grade-clientes">
         {clientes.map((c) => {
           const dele = freelas.filter((f) => f.client_id === c.id);
-          const itens = semFuturas(dele);
-          const fixos = horariosFixos(dele);
-          const abertos = itens.filter((f) => !isConcluido(f)).length;
+          const itens = semFuturas(dele); // com os pagamentos do pacote, que não são aulas
+          const aulas = itens.filter((f) => !ehPagamento(f));
+          const fixos = horariosFixos(dele.filter((f) => !ehPagamento(f)));
+          const pacote = pacoteAtual(dele, c.id);
+          const abertos = aulas.filter((f) => !isConcluido(f)).length;
           const deve = soma(itens.filter((f) => !f.pago));
           return (
             <button key={c.id} type="button" className="cliente-cartao" style={{ "--cor": c.cor }} onClick={() => ir(`/cliente/${c.id}`)}>
               <h3>{c.nome}</h3>
-              <p>{itens.length} {itens.length === 1 ? T.item : T.itens} · {abertos} em aberto</p>
+              <p>{aulas.length} {aulas.length === 1 ? T.item : T.itens} · {abertos} em aberto</p>
               {fixos.length > 0 && <p className="repete-texto"><Icone nome="repetir" /> {fixos.join(", ")}</p>}
+              {pacote && <p className="repete-texto"><Icone nome="dinheiro" /> pacote de {brlCurto(pacote.valor)} por mês</p>}
               <div className="numeros">
                 <div><b>{brlCurto(soma(itens))}</b><span>Total</span></div>
                 <div><b className={deve ? "tom-cobrar" : ""}>{brlCurto(deve)}</b><span>A receber</span></div>
@@ -48,7 +53,7 @@ export function Clientes({ clientes, freelas, onNovo }) {
   );
 }
 
-export function Cliente({ c, freelas, clientesPorId, onEditar, onPago, minimoHora }) {
+export function Cliente({ c, freelas, clientesPorId, onEditar, onPago, minimoHora, pacote }) {
   const T = useTermos();
   if (!c) {
     return (
@@ -58,13 +63,17 @@ export function Cliente({ c, freelas, clientesPorId, onEditar, onPago, minimoHor
       </div>
     );
   }
-  const dele = freelas.filter((f) => f.client_id === c.id);
+  const tudo = freelas.filter((f) => f.client_id === c.id);
+  const contam = soProxima(tudo); // para os totais: aulas e pagamentos do pacote
+  const dele = tudo.filter((f) => !ehPagamento(f));
   const fixos = horariosFixos(dele);
   const itens = soProxima(dele).sort((a, b) => (prazoEfetivo(b) || "").localeCompare(prazoEfetivo(a) || ""));
+  const ehDePacote = contam.some(ehPacote);
   const abertos = itens.filter((f) => !isConcluido(f));
   const fechados = itens.filter(isConcluido);
   const abrir = (f) => ir(`/projeto/${f.id}`);
   const paga = comoPaga(freelas, c.id);
+  const quando = paga.porPacote ? "do vencimento" : T.daEntrega;
   return (
     <>
       <header className="cabeca" style={{ borderTop: `6px solid ${c.cor}`, marginTop: "1rem", paddingTop: "1.2rem" }}>
@@ -74,8 +83,8 @@ export function Cliente({ c, freelas, clientesPorId, onEditar, onPago, minimoHor
         {c.obs && <p className="cliente-obs">{c.obs}</p>}
         {(paga.diasTipicos != null || paga.devendoHa) && (
           <p className="como-paga">
-            {paga.diasTipicos != null && <>Costuma pagar {paga.diasTipicos === 0 ? `no dia ${T.daEntrega}` : <>uns <b>{paga.diasTipicos} dias</b> depois {T.daEntrega}</>}. </>}
-            {paga.devendoHa ? <>Tem {T.item} {T.entregue} há <b className="tom-cobrar">{paga.devendoHa} {paga.devendoHa === 1 ? "dia" : "dias"}</b> sem pagamento.</> : null}
+            {paga.diasTipicos != null && <>Costuma pagar {paga.diasTipicos === 0 ? `no dia ${quando}` : <>uns <b>{paga.diasTipicos} dias</b> depois {quando}</>}. </>}
+            {paga.devendoHa ? <>{paga.devendoTipo === "pacote" ? "O pacote venceu" : paga.devendoTipo === "parcela" ? "Tem parcela vencida" : <>Tem {T.item} {T.entregue}</>} há <b className="tom-cobrar">{paga.devendoHa} {paga.devendoHa === 1 ? "dia" : "dias"}</b>{paga.devendoTipo === "trabalho" ? " sem pagamento." : "."}</> : null}
           </p>
         )}
         {minimoHora > 0 && <HoraDoCliente freelas={itens} minimo={minimoHora} />}
@@ -85,12 +94,13 @@ export function Cliente({ c, freelas, clientesPorId, onEditar, onPago, minimoHor
         </div>
       </header>
       <div className="placar">
-        <div><strong>{brlCurto(soma(semFuturas(itens)))}</strong><span>Total</span></div>
-        <div><strong className="tom-feito">{brlCurto(soma(itens.filter((f) => f.pago)))}</strong><span>Recebido</span></div>
-        <div><strong className="tom-cobrar">{brlCurto(soma(semFuturas(itens).filter((f) => !f.pago)))}</strong><span>A receber</span></div>
+        <div><strong>{brlCurto(soma(semFuturas(contam)))}</strong><span>Total</span></div>
+        <div><strong className="tom-feito">{brlCurto(soma(contam.filter((f) => f.pago)))}</strong><span>Recebido</span></div>
+        <div><strong className="tom-cobrar">{brlCurto(soma(semFuturas(contam).filter((f) => !f.pago)))}</strong><span>A receber</span></div>
       </div>
+      {T.pacote && pacote && <QuadroPacote cliente={c} freelas={freelas} onPago={onPago} {...pacote} />}
       <section className="secao">
-        <div className="secao-cabeca"><h2>Em aberto</h2><small>{abertos.length}</small></div>
+        <div className="secao-cabeca"><h2>{ehDePacote ? `${cap(T.itens)} em aberto` : "Em aberto"}</h2><small>{abertos.length}</small></div>
         {abertos.length === 0
           ? <p className="vazio">Nada em aberto com {c.nome}.</p>
           : <div className="lista-projetos">{abertos.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} onPago={f.status === "Finalizado" ? onPago : undefined} />)}</div>}

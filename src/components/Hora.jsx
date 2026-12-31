@@ -1,7 +1,7 @@
 // Peças do modo "Quanto vale a sua hora?": convite, pergunta das horas ao finalizar,
 // resultado na tela do trabalho, cartão em Dinheiro e chave no Perfil.
 import { useEffect, useState } from "react";
-import { brlCurto } from "../lib/prazos.js";
+import { brlCurto, valorCheio } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
 import { useTermos } from "../lib/profissoes.js";
 import { janelaJaMostrada } from "../lib/instalar.js";
@@ -61,10 +61,10 @@ export function FolhaHoras({ f, sugestao, minimo, onSalvar, onFechar }) {
   return (
     <Folha titulo="Quantas horas levou?" onFechar={onFechar}>
       <form className="form" onSubmit={(e) => { e.preventDefault(); if (horas) gravar(horas); }}>
-        <p><b>{f.projeto}</b>{Number(f.valor) > 0 ? ` · ${brlCurto(f.valor)}` : ""}</p>
+        <p><b>{f.projeto}</b>{valorCheio(f) > 0 ? ` · ${brlCurto(valorCheio(f))}` : ""}</p>
         <CampoHoras id="campo-horas" rotulo="Tempo total" dica={T.dicaHoras} valor={texto} onMudar={setTexto} />
         {!!sugestao && !texto && <div className="chips"><Chip onClick={() => setTexto(horasParaTexto(sugestao))}>Igual à última vez: {fmtHoras(sugestao)}</Chip></div>}
-        {horas > 0 && Number(f.valor) > 0 && <p role="status" className="hora-previa">Dá <b>{fmtPorHora(f.valor / horas)}</b> por hora. Seu mínimo é {fmtPorHora(minimo)}.</p>}
+        {horas > 0 && valorCheio(f) > 0 && <p role="status" className="hora-previa">Dá <b>{fmtPorHora(valorCheio(f) / horas)}</b> por hora. Seu mínimo é {fmtPorHora(minimo)}.</p>}
         <div className="botoes pilha">
           <BotaoQueExplica type="submit" pronto={horas > 0} ocupado={salvando} motivo="Escreva o tempo, como 10, 1,5 ou 1h30."
             onExplicar={() => document.getElementById("campo-horas")?.focus()}>{salvando ? <><Girando /> Salvando…</> : "Salvar horas"}</BotaoQueExplica>

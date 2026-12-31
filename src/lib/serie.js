@@ -53,7 +53,8 @@ export async function idDaOcorrencia(serieId, v, dia) {
   return [s.slice(0, 8), s.slice(8, 12), s.slice(12, 16), s.slice(16, 20), s.slice(20)].join("-");
 }
 
-export const ehSerie = (f) => !!(f?.serie_id && f.serie_dia && f.serie_regra);
+// As parcelas de um pagamento (parcelas.js) usam as mesmas colunas, mas não são horário fixo.
+export const ehSerie = (f) => !!(f?.serie_id && f.serie_dia && f.serie_regra && !f.serie_regra.parcela);
 export const feita = (f) => f.status === "Finalizado" || !!f.pago || !!f.nota_id;
 // Marcada para depois de hoje por repetição: ainda não é trabalho feito nem dinheiro a cobrar.
 export const aindaVem = (f, hoje = hojeISO()) => ehSerie(f) && !feita(f) && f.prazo > hoje;
@@ -113,12 +114,13 @@ export async function linhasDaRepeticao(modelo, horarios, novoId = () => crypto.
 }
 
 // Nome, cliente, valor e observações vão junto; pagamento, nota e etapa começam do zero.
-// nasce: a etapa em que começa ("Marcado" para quem presta serviços).
+// nasce: a etapa em que começa ("Marcado" para quem presta serviços). O pacote mensal
+// (pacote.js) continua na etapa dele.
 const NASCE = "Em processo";
 function copiaLimpa(f, nasce) {
   return {
     client_id: f.client_id, projeto: f.projeto, valor: f.valor, obs: f.obs,
-    nf: f.nf === "Não se aplica" ? f.nf : "", status: nasce,
+    nf: f.nf === "Não se aplica" ? f.nf : "", status: f.serie_regra?.pacote ? f.status : nasce,
     inicio: hojeISO(), status_desde: hojeISO(), prazo_ajuste: "", pago: false, pago_em: "",
   };
 }

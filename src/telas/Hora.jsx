@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { brlCurto, lerValor, valorParaTexto } from "../lib/prazos.js";
+import { brlCurto, lerValor, valorParaTexto, valorCheio } from "../lib/prazos.js";
 import { ir, voltar } from "../lib/rota.js";
 import { plural, useTermos } from "../lib/profissoes.js";
 import { MAX_HORAS_SEMANA, SEMANAS_NO_MES, abaixoDoMinimo, analiseDasHoras, contaDaHora, fmtHoras, fmtPorHora, lerHoras, horasParaTexto, mediaRecebida, porHora } from "../lib/hora.js";
@@ -122,7 +122,7 @@ function Analise({ conta, freelas, todosFreelas, clientesPorId, onRefazer, onInf
               <li key={f.id} style={{ "--cor": clientesPorId[f.client_id]?.cor || "var(--tinta-3)" }}>
                 <strong><button type="button" className="ligacao" style={{ color: "inherit", fontSize: "1rem", textAlign: "left" }} onClick={() => ir(`/projeto/${f.id}`)}>{f.projeto}</button></strong>
                 <span className={`v ${tom(porHora(f))}`}>{fmtPorHora(porHora(f))}/h</span>
-                <small>{brlCurto(f.valor)} em {fmtHoras(f.horas)}{abaixoDoMinimo(porHora(f), minimo) ? ` · no seu mínimo, seria a partir de ${brlCurto(Math.ceil(minimo * f.horas))}` : ""}</small>
+                <small>{brlCurto(valorCheio(f))} em {fmtHoras(f.horas)}{abaixoDoMinimo(porHora(f), minimo) ? ` · no seu mínimo, seria a partir de ${brlCurto(Math.ceil(minimo * f.horas))}` : ""}</small>
               </li>
             ))}
           </ul>
@@ -139,7 +139,7 @@ function Analise({ conta, freelas, todosFreelas, clientesPorId, onRefazer, onInf
               <li key={f.id} style={{ "--cor": clientesPorId[f.client_id]?.cor || "var(--tinta-3)" }}>
                 <strong>{f.projeto}</strong>
                 <button type="button" className="botao pequeno linha" aria-label={`Informar horas de ${f.projeto}`} onClick={() => onInformar(f)}>Informar</button>
-                <small>{nome(f.client_id)} · {brlCurto(f.valor)}</small>
+                <small>{nome(f.client_id)} · {brlCurto(valorCheio(f))}</small>
               </li>
             ))}
           </ul>

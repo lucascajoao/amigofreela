@@ -96,6 +96,7 @@ export const PROFISSOES = {
   saude: {
     ...BASE, id: "saude", nome: "Profissional da saúde", desc: "Psicologia, medicina, odontologia, nutrição…",
     agenda: true,
+    pacote: true, // sessões, consultas e atendimentos também podem ter valor fechado por mês
     cliente: "paciente", clientes: "pacientes", item: "atendimento", itens: "atendimentos",
     etapas: ["Em processo", "Finalizado"],
     status: { ...BASE.status, "Em processo": "Agendado", "Finalizado": "Realizado" },
@@ -133,6 +134,7 @@ export const PROFISSOES = {
     feito: "Dada · falta receber",
     secaoAgora: "Próximas aulas", vazioAgora: "Nenhuma aula nos próximos dias.",
     agenda: true,
+    pacote: true, // pode cobrar um valor fechado por mês de um aluno (pacote.js)
     exItem: "Ex.: Aula de inglês", exCliente: "Ex.: Ana (inglês)",
     exObsCliente: "Responsável, nível, material, forma de pagamento…",
     exClientesOnboarding: "Nome ou apelido de cada aluno. Dá para adicionar mais depois.",

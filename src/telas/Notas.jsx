@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { brl, brlCurto, fmtDate, hojeISO, isoDe, mesKey, nomeMes, soma } from "../lib/prazos.js";
 import { cap, plural, useTermos } from "../lib/profissoes.js";
+import { nomeDe } from "../lib/pacote.js";
 import { aindaVem } from "../lib/serie.js";
 import { ir, voltar } from "../lib/rota.js";
 import { baixarCSV, csvNotas, csvProjetos, notasDoPeriodo, projetosDoPeriodo, resumoContador } from "../lib/relatorios.js";
@@ -19,7 +20,7 @@ export function TrocaDinheiro({ atual }) {
 
 export function Notas({ notas, freelas, clientesPorId, onExportar }) {
   const T = useTermos();
-  const semNota = freelas.filter((f) => f.pago && !f.nota_id && f.nf !== "Não se aplica");
+  const semNota = freelas.filter((f) => f.pago && f.valor > 0 && !f.nota_id && f.nf !== "Não se aplica");
   const porMes = useMemo(() => {
     const grupos = new Map();
     for (const n of notas) {
@@ -90,7 +91,7 @@ export function FormNota({ nota, freelas, clientes, clientesPorId, clienteSugeri
   const u = (k, v) => setN((p) => ({ ...p, [k]: v }));
 
   const candidatos = freelas
-    .filter((f) => idsAntes.includes(f.id) || marcados.includes(f.id) || (!f.nota_id && (f.pago || (verNaoPagos && !aindaVem(f))) && (!n.client_id || f.client_id === n.client_id)))
+    .filter((f) => idsAntes.includes(f.id) || marcados.includes(f.id) || (!f.nota_id && !f.noPacote && !f.parcelado && (f.pago || (verNaoPagos && !aindaVem(f))) && (!n.client_id || f.client_id === n.client_id)))
     .sort((a, b) => (b.pago_em || b.prazo || "").localeCompare(a.pago_em || a.prazo || ""));
   const total = soma(freelas.filter((f) => marcados.includes(f.id)));
   const alternar = (id) => setMarcados((m) => (m.includes(id) ? m.filter((x) => x !== id) : [...m, id]));
@@ -136,7 +137,7 @@ export function FormNota({ nota, freelas, clientes, clientesPorId, clienteSugeri
                   <label>
                     <input type="checkbox" checked={marcados.includes(f.id)} onChange={() => alternar(f.id)} />
                     <span>
-                      <b>{f.projeto}</b>
+                      <b>{nomeDe(f)}</b>
                       <small>{clientesPorId[f.client_id]?.nome || `Sem ${T.cliente}`} · {f.pago ? `pago em ${fmtDate(f.pago_em)}` : "ainda não pago"}</small>
                     </span>
                     <em>{brlCurto(f.valor)}</em>

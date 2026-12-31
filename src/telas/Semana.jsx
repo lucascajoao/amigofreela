@@ -1,8 +1,9 @@
 // Agenda da semana em colunas (segunda a domingo), para quem trabalha com horário marcado.
 import { useState } from "react";
-import { brlCurto, prazoEfetivo, semOrcamentos, soma } from "../lib/prazos.js";
+import { brlCurto, prazoEfetivo, semOrcamentos, somaCheia } from "../lib/prazos.js";
 import { ir } from "../lib/rota.js";
 import { Icone, STATUS_COR } from "../components/ui.jsx";
+import { ondeEstaPago } from "../lib/pacote.js";
 import { useTermos } from "../lib/profissoes.js";
 
 const DIAS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
@@ -35,7 +36,7 @@ export default function Semana({ freelas, clientesPorId }) {
         <button type="button" className="botao-icone" aria-label="Semana anterior" onClick={() => setSemanas(semanas - 1)}><Icone nome="voltar" /></button>
         <div className="semana-titulo">
           <b>{fmt(dias[0])} a {fmt(dias[6])}</b>
-          <small>{daSemana.length} {daSemana.length === 1 ? T.item : T.itens} · {brlCurto(soma(semOrcamentos(daSemana)))}</small>
+          <small>{daSemana.length} {daSemana.length === 1 ? T.item : T.itens}{daSemana.some((f) => f.noPacote) && !somaCheia(semOrcamentos(daSemana)) ? ` ${ondeEstaPago(daSemana.find((f) => f.noPacote))}` : ` · ${brlCurto(somaCheia(semOrcamentos(daSemana)))}`}</small>
         </div>
         <button type="button" className="botao-icone" aria-label="Próxima semana" onClick={() => setSemanas(semanas + 1)}><Icone nome="seta" /></button>
         {semanas !== 0 && <button type="button" className="ligacao" onClick={() => setSemanas(0)}>Esta semana</button>}
@@ -54,7 +55,7 @@ export default function Semana({ freelas, clientesPorId }) {
                     style={{ "--cor": c?.cor || STATUS_COR[f.status] }} onClick={() => ir(`/projeto/${f.id}`)}>
                     <b>{f.hora || "sem horário"}</b>
                     <span>{c?.nome || `Sem ${T.cliente}`}</span>
-                    <small>{f.serie_id ? "↻ " : ""}{f.projeto}{f.status === "Finalizado" && !f.pago ? " · a receber" : f.status === "Orçamento" || f.status === "Ajustes" ? ` · ${T.status[f.status].toLowerCase()}` : ""}</small>
+                    <small>{f.serie_id ? "↻ " : ""}{f.projeto}{f.status === "Finalizado" && !f.pago && !f.noPacote ? " · a receber" : f.status === "Orçamento" || f.status === "Ajustes" ? ` · ${T.status[f.status].toLowerCase()}` : ""}</small>
                   </button>
                 );
               })}

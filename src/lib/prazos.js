@@ -163,6 +163,10 @@ export function situacao(f, agora = new Date(), T = {}) {
   return { texto: `${pre}${entrega}${fmtCurto(prazoEfetivo(f))}`, tom: "ok" };
 }
 
+// Trabalho parcelado (parcelas.js) guarda o total no resumo; os outros, no próprio valor.
+export const valorCheio = (f) => (f?.parcelado ? f.parcelado.total : Number(f?.valor) || 0);
+export const somaCheia = (lista) => lista.reduce((a, f) => a + valorCheio(f), 0);
+
 export const soma = (lista) => lista.reduce((a, f) => a + (Number(f.valor) || 0), 0);
 
 // O que cada status pede como próximo passo (usado na tela do projeto).

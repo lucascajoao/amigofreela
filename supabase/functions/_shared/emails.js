@@ -65,6 +65,10 @@ export function montarResumo(freelas = [], profissao = "freela", agora = new Dat
     amanhaTotal: doDia(amanha).length,
     atrasados: correndo.filter((f) => prazoEfetivo(f) < hoje).length,
     semana: correndo.filter((f) => prazoEfetivo(f) >= hoje && prazoEfetivo(f) <= fimSemana).length,
+    // Pacote mensal (src/lib/pacote.js): um pagamento por mês, que vence no dia combinado.
+    pacotes: freelas.filter((f) => f.serie_regra?.pacote && !f.pago && f.prazo && f.prazo.slice(0, 10) <= hoje).length,
+    // Pagamento parcelado (src/lib/parcelas.js): cada parcela vence no seu dia.
+    parcelas: freelas.filter((f) => f.serie_regra?.parcela && !f.pago && f.prazo && f.prazo.slice(0, 10) <= hoje).length,
     aReceber: freelas.filter((f) => f.status === "Finalizado" && !f.pago).length,
     semNota: freelas.filter((f) => f.pago && f.nf === "A emitir").length,
   };
@@ -82,6 +86,8 @@ export function linhasDoResumo(r) {
   if (r.amanhaTotal) linhas.push(`Amanhã: ${plural(r.amanhaTotal, T.entrega, T.entregas)}.`);
   if (r.segunda && r.semana) linhas.push(`Nesta semana: ${plural(r.semana, T.entrega, T.entregas)}.`);
   if (r.aReceber) linhas.push(`${plural(r.aReceber, T.item, T.itens)} ${r.aReceber === 1 ? T.feito : T.feitos} esperando pagamento.`);
+  if (r.pacotes) linhas.push(`${plural(r.pacotes, "pacote mensal", "pacotes mensais")} esperando pagamento.`);
+  if (r.parcelas) linhas.push(`${plural(r.parcelas, "parcela", "parcelas")} esperando pagamento.`);
   if (r.semNota) linhas.push(`${plural(r.semNota, `${T.item} ${T.pago}`, `${T.itens} ${T.pagos}`)} ainda sem ${T.nota}.`);
   return linhas;
 }
@@ -131,6 +137,8 @@ export function assuntoDoResumo(r) {
   else if (r.hojeTotal) resumo = `${plural(r.hojeTotal, T.entrega, T.entregas)} hoje`;
   else if (r.amanhaTotal) resumo = `${plural(r.amanhaTotal, T.entrega, T.entregas)} amanhã`;
   else if (r.aReceber) resumo = `${plural(r.aReceber, T.item, T.itens)} para cobrar`;
+  else if (r.pacotes) resumo = `${plural(r.pacotes, "pacote mensal", "pacotes mensais")} para cobrar`;
+  else if (r.parcelas) resumo = `${plural(r.parcelas, "parcela", "parcelas")} para cobrar`;
   return `Seu resumo, ${ddmm(r.hoje)}: ${resumo}`;
 }
 
@@ -218,6 +226,7 @@ export function emailAprovado({ nome, email, assinatura = "Lucas", linkApp, link
     antes: [
       "Boa notícia: seu acesso ao beta do AmigoFreela foi liberado.",
       `Para entrar, abra o app e crie sua conta com o e-mail ${email}. Se for Gmail, dá para entrar direto com o Google.`,
+      "No celular, abra o link no Safari (iPhone) ou no Chrome (Android), entre na sua conta e siga o aviso para pôr o AmigoFreela na tela de início.",
       'Qualquer dúvida ou ideia, use o botão "Dar feedback" dentro do app. Obrigado por testar!',
       `${assinatura} do AmigoFreela`,
     ],

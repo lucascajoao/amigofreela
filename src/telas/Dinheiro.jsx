@@ -4,6 +4,8 @@ import { ir } from "../lib/rota.js";
 import { BotaoQueExplica, CartaoProjeto, Contador } from "../components/ui.jsx";
 import { comoPaga, previsaoEntrada } from "../lib/insights.js";
 import { useTermos } from "../lib/profissoes.js";
+import { ehPacote, ehPagamento } from "../lib/pacote.js";
+import { ehParcela } from "../lib/parcelas.js";
 import { semFuturas } from "../lib/serie.js";
 import { TrocaDinheiro } from "./Notas.jsx";
 import { CartaoHora } from "../components/Hora.jsx";
@@ -148,7 +150,7 @@ export default function Dinheiro({ freelas, todosFreelas = freelas, clientes, cl
   const abrir = (f) => ir(`/projeto/${f.id}`);
 
   // O que se repete daqui para a frente ainda não é dívida: entra só na previsão.
-  const abertos = semFuturas(freelas).filter((f) => !f.pago);
+  const abertos = semFuturas(freelas).filter((f) => !f.pago && !f.noPacote && !f.parcelado);
   const aReceber = soma(abertos);
   const ano = String(new Date().getFullYear());
   const recebidoAno = soma(freelas.filter((f) => f.pago && (f.pago_em || f.prazo || "").startsWith(ano)));
@@ -161,7 +163,7 @@ export default function Dinheiro({ freelas, todosFreelas = freelas, clientes, cl
     .filter((d) => d.itens.length)
     .sort((a, b) => soma(b.itens) - soma(a.itens));
 
-  const doMes = contam.filter((f) => mesKey(f.prazo) === mesSel).sort((a, b) => (a.prazo || "").localeCompare(b.prazo || ""));
+  const doMes = contam.filter((f) => mesKey(f.prazo) === mesSel && !f.noPacote && !f.parcelado).sort((a, b) => (a.prazo || "").localeCompare(b.prazo || ""));
   const totalMes = soma(doMes);
   const recMes = soma(doMes.filter((f) => f.pago));
 
@@ -226,7 +228,7 @@ export default function Dinheiro({ freelas, todosFreelas = freelas, clientes, cl
           </div>
           {doMes.length === 0
             ? <p className="vazio">Nada com data em {nomeMes(mesSel).toLowerCase()}.</p>
-            : <div className="lista-projetos">{doMes.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} onPago={f.status === "Finalizado" ? onPago : undefined} semSelo />)}</div>}
+            : <div className="lista-projetos">{doMes.map((f) => <CartaoProjeto key={f.id} f={f} cliente={clientesPorId[f.client_id]} onAbrir={abrir} onPago={f.status === "Finalizado" || ehPagamento(f) ? onPago : undefined} semSelo />)}</div>}
         </section>
 
         <section className="secao">
@@ -239,8 +241,8 @@ export default function Dinheiro({ freelas, todosFreelas = freelas, clientes, cl
                   <li key={c.id || "sem"} style={{ "--cor": c.cor }}>
                     <strong>{c.id ? <button type="button" className="ligacao" style={{ color: "inherit", fontSize: "1rem" }} onClick={() => ir(`/cliente/${c.id}`)}>{c.nome}</button> : c.nome}</strong>
                     <span className="v">{brlCurto(soma(itens))}</span>
-                    <small>{itens.length} {itens.length === 1 ? T.item : T.itens}{(() => { const e = itens.filter((f) => f.status === "Finalizado").length; return e ? ` · ${e} já ${e === 1 ? T.entregue : T.entregues}, falta pagar` : ""; })()}</small>
-                    {c.id && (() => { const p = comoPaga(todosFreelas, c.id); const partes = [p.diasTipicos != null && `costuma pagar ${p.diasTipicos === 0 ? `no dia ${T.daEntrega}` : `uns ${p.diasTipicos} dias depois ${T.daEntrega}`}`, p.devendoHa && `${T.entregue} há ${p.devendoHa} ${p.devendoHa === 1 ? "dia" : "dias"}`].filter(Boolean); return partes.length ? <small className="como-paga">{partes.join(" · ")}</small> : null; })()}
+                    <small>{(() => { const p = itens.filter(ehPacote).length, x = itens.filter(ehParcela).length, a = itens.length - p - x; return [p && `${p} ${p === 1 ? "mês" : "meses"} do pacote`, x && `${x} ${x === 1 ? "parcela" : "parcelas"}`, a && `${a} ${a === 1 ? T.item : T.itens}`].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " e $1"); })()}{(() => { const e = itens.filter((f) => f.status === "Finalizado").length; return e ? ` · ${e} já ${e === 1 ? T.entregue : T.entregues}, falta pagar` : ""; })()}</small>
+                    {c.id && (() => { const p = comoPaga(todosFreelas, c.id); const partes = [p.diasTipicos != null && `costuma pagar ${p.diasTipicos === 0 ? `no dia ${p.porPacote ? "do vencimento" : T.daEntrega}` : `uns ${p.diasTipicos} dias depois ${p.porPacote ? "do vencimento" : T.daEntrega}`}`, p.devendoHa && `${p.devendoTipo === "trabalho" ? T.entregue : p.devendoTipo === "parcela" ? "parcela vencida" : "venceu"} há ${p.devendoHa} ${p.devendoHa === 1 ? "dia" : "dias"}`].filter(Boolean); return partes.length ? <small className="como-paga">{partes.join(" · ")}</small> : null; })()}
                   </li>
                 ))}
               </ul>

@@ -5,7 +5,8 @@ import { useState } from "react";
 import { fmtCurto, hojeISO, isoDe, nomeMes, parseISODate, prazoEfetivo } from "../lib/prazos.js";
 import { diaDaSemana, etiquetaRepete, maisDias } from "../lib/serie.js";
 import { ir } from "../lib/rota.js";
-import { cap, retornoGratis, useTermos } from "../lib/profissoes.js";
+import { cap, useTermos } from "../lib/profissoes.js";
+import { semCobranca } from "../lib/pacote.js";
 import { Icone, STATUS_COR } from "./ui.jsx";
 
 const CHAVE = "amigofreela-agenda";
@@ -134,8 +135,8 @@ export default function Agenda({ freelas, clientesPorId, diaInicial, onStatus, o
               {T.agenda && !feito && f.status !== "Orçamento" && prazoEfetivo(f) <= hoje && (
                 <button type="button" className="rapido" aria-label={`${T.status.Finalizado}: ${c?.nome || f.projeto}`} onClick={() => onStatus(f, "Finalizado")}><Icone nome="check" /> {T.status.Finalizado}</button>
               )}
-              {T.agenda && feito && !f.pago && !retornoGratis(T, f) && <button type="button" className="rapido" aria-label={`Recebi: ${c?.nome || f.projeto}`} onClick={() => onPago(f)}>Recebi</button>}
-              {f.pago && !retornoGratis(T, f) && <span className="agenda-pago"><Icone nome="check" /> Pago</span>}
+              {T.agenda && feito && !f.pago && !semCobranca(T, f) && <button type="button" className="rapido" aria-label={`Recebi: ${c?.nome || f.projeto}`} onClick={() => onPago(f)}>Recebi</button>}
+              {f.pago && !semCobranca(T, f) && <span className="agenda-pago"><Icone nome="check" /> Pago</span>}
             </div>
           );
         })}
