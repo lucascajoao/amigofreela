@@ -1,5 +1,5 @@
--- Liga o relógio da DM do beta. Rodar UMA vez, depois da migracao-v24.sql, dos segredos
--- INSTAGRAM_TOKEN e INSTAGRAM_APP_SECRET e da função dm publicada.
+-- Liga o relógio da DM do beta. Rodar UMA vez, depois da migracao-v24.sql, do segredo
+-- INSTAGRAM_TOKEN e da função dm publicada.
 -- O relógio sozinho não manda DM: o envio continua desligado até alguém ligar no Painel.
 select vault.create_secret('https://jpgrtvdwxphmwxzqvpqb.supabase.co/functions/v1/dm', 'dm_url', 'Endereço da função dm')
 where not exists (select 1 from vault.secrets where name = 'dm_url');

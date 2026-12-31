@@ -114,13 +114,30 @@ describe("DM do beta: conversa com a Meta", () => {
   const resposta = (corpo, status = 200) => ({ ok: status < 400, status, json: async () => corpo });
   it("manda no formato da Meta, com o token só no cabeçalho", async () => {
     const vistos = [];
-    const ig = criarInstagram({ token: "SEGREDO", buscar: async (u, o) => { vistos.push([u, o]); return resposta({}); } });
+    const ig = criarInstagram({ token: "EAASEGREDO", buscar: async (u, o) => { vistos.push([u, o]); return resposta({}); } });
     await ig.mandarDM("100", "c1", "Oi");
     await ig.responder("c1", "Na DM");
     expect(vistos[0][0]).toMatch(/\/100\/messages$/);
     expect(JSON.parse(vistos[0][1].body)).toEqual({ recipient: { comment_id: "c1" }, message: { text: "Oi" } });
     expect(vistos[1][0]).toMatch(/\/c1\/replies$/);
-    expect(vistos.every(([u, o]) => !u.includes("SEGREDO") && o.headers.Authorization === "Bearer SEGREDO")).toBe(true);
+    expect(vistos.every(([u, o]) => u.startsWith("https://graph.facebook.com/") && !u.includes("SEGREDO") && o.headers.Authorization === "Bearer EAASEGREDO")).toBe(true);
+  });
+  it("acha só a conta do AmigoFreela, no acesso novo e no antigo", async () => {
+    const vistos = [];
+    const com = (token, corpo) => criarInstagram({ token, buscar: async (u) => { vistos.push(u); return resposta(corpo); } });
+    const lista = { data: [{ id: "7", username: "olucasjoao" }, { id: "100", username: "amigofreela" }] };
+    expect(await com("EAAx", lista).conta()).toEqual({ user_id: "100", username: "amigofreela" });
+    expect(vistos[0]).toContain("graph.facebook.com/v26.0/me/assigned_instagram_accounts");
+    expect(await com("IGx", { user_id: "100", id: "9", username: "amigofreela" }).conta()).toEqual({ user_id: "100", username: "amigofreela" });
+    expect(vistos[1]).toContain("graph.instagram.com/");
+    await com("EAAx", { data: [] }).posts("100");
+    expect(vistos[2]).toContain("/100/media?");
+    await expect(com("EAAx", { data: [lista.data[0]] }).conta()).rejects.toThrow("outra conta (@olucasjoao)");
+    await expect(com("EAAx", { data: [] }).conta()).rejects.toThrow("não alcança");
+  });
+  it("o acesso novo é usado como veio, sem tentar renovar", async () => {
+    const r = await tokenEmDia({ semente: "EAAx", guardado: null, guardar: async () => { throw new Error("não guarda"); }, buscar: async () => { throw new Error("não busca"); }, agora: 99 * 86400e3 });
+    expect(r).toEqual({ token: "EAAx", vence: null });
   });
   it("lê todas as páginas de comentários", async () => {
     const ig = criarInstagram({ token: "t", buscar: async (u) => resposta(u.includes("after=") ? { data: [{ id: "2" }] } : { data: [{ id: "1" }], paging: { next: "x", cursors: { after: "a" } } }) });
@@ -131,19 +148,19 @@ describe("DM do beta: conversa com a Meta", () => {
     const pedidos = [];
     const buscar = async (u) => { pedidos.push(u); return resposta({ access_token: `novo${pedidos.length}`, expires_in: 5184000 }); };
     const t = (semente, agora, extra = {}) => tokenEmDia({ semente, guardado, guardar: async (n) => { guardado = n; }, buscar, agora, ...extra });
-    expect((await t("a", 0)).token).toBe("a");
-    expect((await t("a", 3600e3)).token).toBe("a");
+    expect((await t("IGa", 0)).token).toBe("IGa");
+    expect((await t("IGa", 3600e3)).token).toBe("IGa");
     expect(pedidos).toHaveLength(0);
-    expect((await t("a", 26 * 3600e3)).token).toBe("novo1");
-    expect((await t("a", 27 * 3600e3)).token).toBe("novo1");
-    expect((await t("b", 28 * 3600e3)).token).toBe("b");
-    expect((await t("c", 29 * 3600e3, { segredoDoApp: "s" })).token).toBe("novo2");
-    expect(JSON.stringify(guardado)).not.toContain('"c"');
+    expect((await t("IGa", 26 * 3600e3)).token).toBe("novo1");
+    expect((await t("IGa", 27 * 3600e3)).token).toBe("novo1");
+    expect((await t("IGb", 28 * 3600e3)).token).toBe("IGb");
+    expect((await t("IGc", 29 * 3600e3, { segredoDoApp: "s" })).token).toBe("novo2");
+    expect(JSON.stringify(guardado)).not.toContain('"IGc"');
     await expect(t("", 0)).rejects.toThrow("INSTAGRAM_TOKEN");
   });
   it("se a renovação falhar, segue com o token atual e avisa", async () => {
-    const marca = await codigoDaPessoa("semente", "a");
-    const r = await tokenEmDia({ semente: "a", guardado: { marca, token: "velho", em: 0, vence: 1 }, guardar: async () => {}, agora: 8 * 86400e3, buscar: async () => resposta({ error: { code: 190, message: "vencido" } }, 400) });
+    const marca = await codigoDaPessoa("semente", "IGa");
+    const r = await tokenEmDia({ semente: "IGa", guardado: { marca, token: "velho", em: 0, vence: 1 }, guardar: async () => {}, agora: 8 * 86400e3, buscar: async () => resposta({ error: { code: 190, message: "vencido" } }, 400) });
     expect(r).toMatchObject({ token: "velho", aviso: expect.stringContaining("vencido") });
   });
 });

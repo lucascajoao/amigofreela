@@ -94,7 +94,7 @@ Para pôr no ar, nesta ordem:
 
 Se o envio de um e-mail falhar, ele não é repetido (o banco marca antes de mandar, para nunca mandar dois iguais). Os erros aparecem nos logs da função.
 
-## DM do beta (branch `dm-do-beta`, ainda não publicado)
+## DM do beta
 
 Quem comenta a palavra combinada (BETA) num post do @amigofreela recebe por DM o link do convite e uma resposta pública. Liga, desliga, edita e acompanha em Painel → DM do beta. Nasce desligado e para sozinho na data escolhida.
 
@@ -103,5 +103,5 @@ Quem comenta a palavra combinada (BETA) num post do @amigofreela recebe por DM o
 - De quem comentou, guarda só o número do comentário, o post, a hora e um código que não revela a pessoa. Apaga em 90 dias.
 - Os cliques vêm dos números do site: o link leva `?ref=dm`.
 
-Para publicar, nesta ordem: `supabase/migracao-v24.sql`; função `dm` (`supabase functions deploy dm --no-verify-jwt`); app; segredos `INSTAGRAM_TOKEN` e `INSTAGRAM_APP_SECRET` no Supabase; `supabase/agendar-dm.sql`. Só depois, Ligar no Painel.
+Para publicar, nesta ordem: `supabase/migracao-v24.sql`; função `dm` (`supabase functions deploy dm --no-verify-jwt`); app; segredo `INSTAGRAM_TOKEN` no Supabase (o app da Meta é o AmigoFreela BETA, com Unified login; o token sai de Use cases → Instagram → API setup with Unified login → Generate access tokens); `supabase/agendar-dm.sql`. Só depois, Ligar no Painel.
 Peças: `supabase/functions/_shared/dm.js` (regras, com testes em `src/lib/dm.test.js`), `supabase/functions/dm`, `src/telas/PainelDM.jsx`.

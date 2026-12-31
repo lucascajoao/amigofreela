@@ -5,7 +5,14 @@
 // Por que consultar de tempos em tempos, e não receber avisos (webhooks) da Meta:
 // os avisos de comentário exigem Advanced Access, que passa por análise da Meta. Ler os
 // comentários da própria conta pede só Standard Access.
-export const API = "https://graph.instagram.com/v26.0";
+//
+// A Meta tem dois tipos de acesso. Apps criados desde o fim de outubro de 2026 só têm o
+// "Unified login": o token começa com EAA, fala com graph.facebook.com e a conta vem da lista
+// de contas ligadas a ele. Os apps mais antigos usam o login do Instagram (token IG...).
+export const CONTA = "amigofreela"; // nunca mandar em nome de outra conta que o mesmo acesso alcance
+const ANTIGO = "https://graph.instagram.com/v26.0";
+const NOVO = "https://graph.facebook.com/v26.0";
+export const tokenAntigo = (token) => String(token).startsWith("IG");
 const DIA = 86400000;
 export const JANELA_DIAS = 7; // a Meta aceita a DM até 7 dias depois do comentário
 
@@ -33,9 +40,11 @@ export class ErroDaMeta extends Error {
 }
 
 export function criarInstagram({ token, buscar = fetch, espera = 15000 }) {
+  const antigo = tokenAntigo(token);
+  const API = antigo ? ANTIGO : NOVO;
   // O token vai sempre no cabeçalho, para não aparecer em endereço nem em registro de erro.
   async function chamar(caminho, { metodo = "GET", corpo } = {}) {
-    const r = await buscar(caminho.startsWith("https://") ? caminho : `${API}${caminho}`, {
+    const r = await buscar(`${API}${caminho}`, {
       method: metodo,
       headers: { Authorization: `Bearer ${token}`, ...(corpo ? { "Content-Type": "application/json" } : {}) },
       ...(corpo ? { body: JSON.stringify(corpo) } : {}),
@@ -46,8 +55,13 @@ export function criarInstagram({ token, buscar = fetch, espera = 15000 }) {
     return dados;
   }
   return {
-    conta: () => chamar("/me?fields=user_id,username"),
-    posts: async () => (await chamar("/me/media?fields=id,permalink,caption,timestamp,comments_count&limit=25"))?.data || [],
+    async conta() {
+      const contas = antigo ? [await chamar("/me?fields=user_id,username")] : (await chamar("/me/assigned_instagram_accounts?fields=id,username&limit=50"))?.data || [];
+      const c = contas.find((x) => limpar(x.username) === CONTA);
+      if (!c) throw new Error(contas.length ? `O acesso é de outra conta (${contas.map((x) => `@${x.username}`).join(", ").slice(0, 100)}), não de @${CONTA}` : `O acesso não alcança a conta @${CONTA}`);
+      return { user_id: String(c.user_id || c.id), username: c.username };
+    },
+    posts: async (conta) => (await chamar(`/${conta}/media?fields=id,permalink,caption,timestamp,comments_count&limit=25`))?.data || [],
     async comentarios(post, paginas = 6) {
       const todos = [];
       let depois = "";
@@ -95,7 +109,7 @@ export async function rodada({ banco, ig, chave, agora = Date.now(), pausa = 400
   // 1. Lê só os posts em que o número de comentários mudou desde a última vez.
   const vistos = await banco.postsVistos();
   let falhaDeLeitura = null;
-  for (const post of await ig.posts()) {
+  for (const post of await ig.posts(conta.user_id)) {
     const n = Number(post.comments_count || 0);
     if (!n || vistos[post.id] === n) continue;
     try {
@@ -141,8 +155,10 @@ export async function rodada({ banco, ig, chave, agora = Date.now(), pausa = 400
 
 // Token: Lucas cola um no segredo INSTAGRAM_TOKEN; daí em diante o servidor renova sozinho e
 // guarda o novo no cofre. A Meta dá 60 dias e só renova token com mais de 24 horas.
+// Isso vale só para o acesso antigo. O novo (EAA) não se renova assim: usa-se como veio.
 export async function tokenEmDia({ semente, segredoDoApp = "", guardado, guardar, buscar = fetch, agora = Date.now() }) {
   if (!semente) throw new Error("Falta o segredo INSTAGRAM_TOKEN");
+  if (!tokenAntigo(semente)) return { token: semente, vence: null };
   const marca = await codigoDaPessoa("semente", semente);
   const pedir = async (url) => {
     const r = await buscar(url, { signal: AbortSignal.timeout(15000) });

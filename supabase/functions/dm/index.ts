@@ -6,7 +6,7 @@
 //
 // Segredos (Supabase → Edge Functions → Secrets):
 //   INSTAGRAM_TOKEN        o token gerado no painel da Meta (obrigatório)
-//   INSTAGRAM_APP_SECRET   a chave secreta do app do Instagram (recomendado; ver _shared/dm.js)
+//   INSTAGRAM_APP_SECRET   só para apps antigos da Meta, com token IG... (ver _shared/dm.js)
 // Nenhum dos dois vai para o código, para o banco aberto ou para os registros.
 //
 // Publicar com: supabase functions deploy dm --no-verify-jwt
