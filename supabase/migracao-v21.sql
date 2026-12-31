@@ -6,7 +6,7 @@
 -- Nome, cliente, valor e observações são cifrados no aparelho e nunca saem por aqui.
 -- Sem linha nesta tabela = desligado, que é como todo mundo começa.
 -- Desligar apaga a linha; trocar o endereço apaga e cria outra. O endereço antigo morre na hora.
--- Não depende da v20. Rodar ANTES de publicar a função "agenda" e o app novo.
+-- Não depende da v20 em diante. Rodar ANTES de publicar a função "agenda" e o app novo.
 
 create table if not exists public.agenda_assinaturas (
   user_id uuid primary key default auth.uid() references auth.users (id) on delete cascade,
@@ -64,7 +64,8 @@ create trigger agenda_conferir_fuso
 -- O que o calendário recebe. Usada só pela função "agenda" (chave service_role).
 -- Devolve null quando o endereço não existe, foi trocado ou desligado.
 -- Entra: o que é da profissão atual, de 60 dias atrás até um ano à frente.
--- Fica de fora: sem data; em Validação (com o cliente, prazo suspenso); entrega já feita
+-- Fica de fora: sem data; em Validação (com o cliente, prazo suspenso);
+-- pacote mensal e parcelas; entrega já feita
 -- (freelancer) e o que foi concluído antes do dia.
 create or replace function public.agenda_do_endereco(p_token text)
 returns jsonb
@@ -105,6 +106,8 @@ begin
     where f.user_id = a.user_id
       and (f.profissao is null or f.profissao = v_prof or (v_prof = 'saude' and f.profissao = 'psicologia'))
       and f.status <> 'Validação'
+      -- Mês do pacote e parcela são só pagamentos, não horários nem entregas.
+      and not coalesce(f.serie_regra ? 'pacote' or f.serie_regra ? 'parcela', false)
   ) i
   where i.dia between hoje - 60 and hoje + 366
     and not (i.status = 'Finalizado' and (v_prof = 'freela' or i.dia > hoje));
