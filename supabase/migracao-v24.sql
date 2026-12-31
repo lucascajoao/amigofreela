@@ -178,7 +178,7 @@ $$;
 create or replace function public.dm_estado(p_conta text, p_erro text, p_vence timestamptz) returns void
 language sql security definer set search_path = '' as $$
   update public.dm_ajustes set conferido_em = now(), erro = left(coalesce(p_erro, ''), 300),
-    conta = coalesce(nullif(p_conta, ''), conta), token_vence = coalesce(p_vence, token_vence);
+    conta = coalesce(nullif(p_conta, ''), conta), token_vence = coalesce(p_vence, token_vence) where id; -- o Supabase recusa update sem where
 $$;
 
 -- ── Painel (só quem administra) ──────────────────────────────────────────────
@@ -209,7 +209,8 @@ language plpgsql security definer set search_path = '' as $$
 begin
   if not public.is_admin() then raise exception 'Só para administradores.'; end if;
   update public.dm_ajustes set palavra = trim(p_palavra), dm = trim(p_dm), ate = p_ate,
-    respostas = coalesce((select array_agg(trim(r) order by i) from unnest(p_respostas) with ordinality as t(r, i) where trim(r) <> ''), '{}');
+    respostas = coalesce((select array_agg(trim(r) order by i) from unnest(p_respostas) with ordinality as t(r, i) where trim(r) <> ''), '{}')
+  where id;
 end;
 $$;
 
@@ -219,8 +220,8 @@ create or replace function public.dm_ligar(p_ligado boolean) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   if not public.is_admin() then raise exception 'Só para administradores.'; end if;
-  update public.dm_ajustes set desde = case when p_ligado and not ligado then now() else desde end, ligado = p_ligado;
-  update public.dm_posts set comentarios = 0;
+  update public.dm_ajustes set desde = case when p_ligado and not ligado then now() else desde end, ligado = p_ligado where id;
+  update public.dm_posts set comentarios = 0 where comentarios <> 0;
   if not p_ligado then
     delete from public.dm_envios where situacao = 'fila';
   end if;
